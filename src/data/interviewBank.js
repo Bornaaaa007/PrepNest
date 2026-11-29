@@ -1,0 +1,101 @@
+// Interview question bank (mock). In production this lives in the admin-managed bank (see requirements §5):
+// designation-wise technical, HR and situational questions with model answers and scoring rubrics.
+// kind: intro | cv | tech | situational | hr | salary | open.   `keys` are rubric keywords used by the demo scorer.
+const Q = (id, kind, en, bn, modelEn, modelBn, keysEn, keysBn = []) => ({ id, kind, en, bn, model: { en: modelEn, bn: modelBn }, keys: { en: keysEn, bn: keysBn } });
+
+export const common = {
+  intro: Q('intro', 'intro', 'Please tell me about yourself.', 'আপনার সম্পর্কে একটু বলুন।',
+    'Start with your name and education, then your key skills or experience, one achievement, and why you are applying for this post. Keep it to about a minute.',
+    'নাম ও শিক্ষাগত যোগ্যতা দিয়ে শুরু করুন, তারপর দক্ষতা বা অভিজ্ঞতা, একটি অর্জন এবং এই পদে আবেদনের কারণ বলুন। প্রায় এক মিনিটের মধ্যে শেষ করুন।',
+    ['name', 'study', 'graduate', 'degree', 'skill', 'experience', 'project', 'goal', 'apply', 'position'], ['নাম', 'পড়া', 'স্নাতক', 'দক্ষতা', 'অভিজ্ঞতা', 'লক্ষ্য', 'পদ']),
+  situational: Q('sit', 'situational', 'A colleague is not finishing his part of a shared task and the deadline is close. What will you do?', 'একজন সহকর্মী যৌথ কাজের নিজের অংশ শেষ করছেন না, অথচ সময় প্রায় শেষ। আপনি কী করবেন?',
+    'Talk to the colleague privately to understand the problem, offer help, and agree a plan. If it still does not move, inform the supervisor calmly with facts, and make sure the deadline is met.',
+    'প্রথমে সহকর্মীর সঙ্গে ব্যক্তিগতভাবে কথা বলে সমস্যা বুঝুন, সাহায্যের প্রস্তাব দিন এবং পরিকল্পনা ঠিক করুন। তাতেও কাজ না এগোলে শান্তভাবে তথ্যসহ সুপারভাইজারকে জানান এবং সময়সীমা রক্ষা নিশ্চিত করুন।',
+    ['talk', 'understand', 'help', 'plan', 'supervisor', 'manager', 'deadline', 'team', 'communicate', 'support'], ['কথা', 'সাহায্য', 'পরিকল্পনা', 'সুপারভাইজার', 'সময়', 'দল']),
+  hr: Q('hr', 'hr', 'What are your biggest strength and one weakness?', 'আপনার সবচেয়ে বড় শক্তি এবং একটি দুর্বলতা কী?',
+    'Name a real strength with a short example, then a real weakness and the steps you are taking to improve it.',
+    'একটি সত্যিকারের শক্তি উদাহরণসহ বলুন, তারপর একটি সত্যিকারের দুর্বলতা এবং তা কাটাতে আপনি কী করছেন তা জানান।',
+    ['strength', 'weakness', 'example', 'improve', 'learn', 'working on', 'practice'], ['শক্তি', 'দুর্বলতা', 'উদাহরণ', 'উন্নতি', 'শিখ']),
+  salary: Q('sal', 'salary', 'What salary do you expect, and why?', 'আপনি কত বেতন আশা করেন এবং কেন?',
+    'Show you have researched the pay scale for the post, state a reasonable range, and say you are open to the organization\'s standard scale and growth.',
+    'পদটির বেতন কাঠামো জানেন তা দেখান, যুক্তিসঙ্গত একটি পরিসর বলুন এবং প্রতিষ্ঠানের নির্ধারিত স্কেল ও বিকাশের সুযোগে আপনি নমনীয় তা জানান।',
+    ['scale', 'range', 'market', 'experience', 'negotiable', 'growth', 'research', 'according'], ['স্কেল', 'পরিসর', 'অভিজ্ঞতা', 'বেতন', 'প্রতিষ্ঠান']),
+  open: Q('open', 'open', 'Why should we select you for this post? Do you want to ask us anything?', 'এই পদে আমরা কেন আপনাকে নির্বাচন করব? আপনার কি আমাদের কিছু জিজ্ঞাসা আছে?',
+    'Link your skills to the needs of the post, give one proof point, and close with one thoughtful question about the role or training.',
+    'পদের চাহিদার সঙ্গে আপনার দক্ষতা মেলান, একটি প্রমাণ দিন এবং কাজ বা প্রশিক্ষণ নিয়ে একটি ভাবনাচিন্তাপূর্ণ প্রশ্ন দিয়ে শেষ করুন।',
+    ['skill', 'contribute', 'learn', 'dedicated', 'fit', 'value', 'question', 'training', 'role'], ['দক্ষতা', 'অবদান', 'শিখ', 'নিষ্ঠা', 'প্রশ্ন', 'প্রশিক্ষণ']),
+  followup: { id: 'fu', kind: 'followup', en: 'Could you give a specific example to support that?', bn: 'আপনার কথার সমর্থনে একটি নির্দিষ্ট উদাহরণ দিতে পারবেন?',
+    model: { en: 'Use a real situation: what was the task, what did you do, and what was the result.', bn: 'একটি বাস্তব ঘটনা বলুন: কাজটি কী ছিল, আপনি কী করেছেন এবং ফল কী হয়েছে।' }, keys: { en: ['example', 'when', 'result', 'task', 'did'], bn: ['উদাহরণ', 'যখন', 'ফল', 'কাজ'] } },
+};
+
+export const technical = {
+  bcs: [
+    Q('bcs1', 'tech', 'Why do you want to serve in the public administration of Bangladesh?', 'বাংলাদেশের জনপ্রশাসনে কাজ করতে চান কেন?',
+      'Explain a genuine motivation for public service, link it to service delivery and accountability, and show awareness of the responsibilities that come with the post.',
+      'জনসেবার প্রকৃত অনুপ্রেরণা ব্যাখ্যা করুন, সেবা প্রদান ও জবাবদিহির সঙ্গে যুক্ত করুন এবং পদের দায়িত্ব সম্পর্কে সচেতনতা দেখান।',
+      ['public', 'service', 'people', 'citizen', 'accountab', 'responsib', 'development', 'country', 'serve'], ['জনসেবা', 'জনগণ', 'দেশ', 'জবাবদিহি', 'দায়িত্ব', 'উন্নয়ন']),
+    Q('bcs2', 'tech', 'What are the Sustainable Development Goals, and which one matters most for Bangladesh?', 'টেকসই উন্নয়ন অভীষ্ট (এসডিজি) কী এবং বাংলাদেশের জন্য কোনটি সবচেয়ে গুরুত্বপূর্ণ?',
+      'The SDGs are 17 global goals to be achieved by 2030, covering poverty, health, education, climate and more. Pick one (for example climate action or quality education), and justify it with national context.',
+      'এসডিজি হলো ২০৩০ সালের মধ্যে অর্জনের জন্য ১৭টি বৈশ্বিক লক্ষ্য, যেখানে দারিদ্র্য, স্বাস্থ্য, শিক্ষা, জলবায়ু ইত্যাদি আছে। একটি লক্ষ্য বেছে দেশের প্রেক্ষাপটে যুক্তি দিন।',
+      ['17', '2030', 'goal', 'poverty', 'education', 'climate', 'health', 'sustainable', 'global'], ['১৭', '২০৩০', 'লক্ষ্য', 'দারিদ্র্য', 'শিক্ষা', 'জলবায়ু', 'স্বাস্থ্য']),
+    Q('bcs3', 'tech', 'Explain how the Padma Bridge can change the economy of the south-west region.', 'পদ্মা সেতু দক্ষিণ-পশ্চিমাঞ্চলের অর্থনীতি কীভাবে বদলাতে পারে?',
+      'Better road connectivity to Dhaka, lower transport cost and time, growth in agriculture, industry and tourism, and new jobs. Mention a limitation such as the need for supporting infrastructure.',
+      'ঢাকার সঙ্গে সড়ক যোগাযোগ উন্নত হবে, পরিবহন খরচ ও সময় কমবে, কৃষি-শিল্প-পর্যটন বাড়বে এবং কর্মসংস্থান তৈরি হবে। সহায়ক অবকাঠামোর প্রয়োজনের মতো একটি সীমাবদ্ধতাও বলুন।',
+      ['connect', 'transport', 'cost', 'time', 'agriculture', 'industry', 'tourism', 'job', 'gdp', 'south'], ['যোগাযোগ', 'পরিবহন', 'কৃষি', 'শিল্প', 'পর্যটন', 'কর্মসংস্থান', 'জিডিপি']),
+  ],
+  bank: [
+    Q('bank1', 'tech', 'What is the difference between a commercial bank and the central bank?', 'বাণিজ্যিক ব্যাংক ও কেন্দ্রীয় ব্যাংকের মধ্যে পার্থক্য কী?',
+      'A commercial bank takes deposits and gives loans to the public. The central bank issues currency, sets monetary policy, regulates banks and acts as the banker to the government and banks.',
+      'বাণিজ্যিক ব্যাংক জনগণের আমানত নেয় ও ঋণ দেয়। কেন্দ্রীয় ব্যাংক মুদ্রা ইস্যু করে, মুদ্রানীতি ঠিক করে, ব্যাংক নিয়ন্ত্রণ করে এবং সরকার ও ব্যাংকের ব্যাংকার হিসেবে কাজ করে।',
+      ['deposit', 'loan', 'currency', 'monetary', 'policy', 'regulat', 'central', 'commercial', 'government'], ['আমানত', 'ঋণ', 'মুদ্রা', 'মুদ্রানীতি', 'নিয়ন্ত্রণ', 'কেন্দ্রীয়', 'বাণিজ্যিক']),
+    Q('bank2', 'tech', 'What is KYC, and why does it matter for a bank?', 'কেওয়াইসি কী এবং ব্যাংকের জন্য এটি গুরুত্বপূর্ণ কেন?',
+      'KYC means Know Your Customer: verifying identity and risk profile. It prevents fraud, money laundering and terror financing, and is required by regulators.',
+      'কেওয়াইসি মানে গ্রাহককে জানা: পরিচয় ও ঝুঁকির তথ্য যাচাই। এটি জালিয়াতি, মানি লন্ডারিং ও সন্ত্রাসে অর্থায়ন রোধ করে এবং নিয়ন্ত্রক সংস্থার বাধ্যতামূলক শর্ত।',
+      ['know your customer', 'identity', 'verify', 'fraud', 'money laundering', 'risk', 'regulat', 'compliance'], ['গ্রাহক', 'পরিচয়', 'যাচাই', 'জালিয়াতি', 'মানি লন্ডারিং', 'ঝুঁকি']),
+    Q('bank3', 'tech', 'How does a bank earn its profit?', 'ব্যাংক কীভাবে মুনাফা অর্জন করে?',
+      'Mainly from the gap between the interest it charges on loans and the interest it pays on deposits (net interest margin), plus fees, commissions and investment income.',
+      'প্রধানত ঋণের সুদ ও আমানতের সুদের ব্যবধান (নেট ইন্টারেস্ট মার্জিন), এর সঙ্গে ফি, কমিশন ও বিনিয়োগ আয় থেকে।',
+      ['interest', 'margin', 'spread', 'loan', 'deposit', 'fee', 'commission', 'investment'], ['সুদ', 'ব্যবধান', 'ঋণ', 'আমানত', 'ফি', 'কমিশন', 'বিনিয়োগ']),
+  ],
+  tech: [
+    Q('tech1', 'tech', 'What is the difference between an array and a linked list?', 'অ্যারে ও লিঙ্কড লিস্টের মধ্যে পার্থক্য কী?',
+      'An array stores items in contiguous memory with O(1) index access but costly insertion in the middle. A linked list stores nodes with pointers, so insertion and deletion are cheap but access is O(n).',
+      'অ্যারে ধারাবাহিক মেমরিতে আইটেম রাখে, ইন্ডেক্স দিয়ে O(1) সময়ে পাওয়া যায় কিন্তু মাঝখানে ঢোকানো ব্যয়বহুল। লিঙ্কড লিস্টে নোড পয়েন্টার দিয়ে যুক্ত থাকে, তাই ঢোকানো ও মোছা সহজ কিন্তু অ্যাক্সেস O(n)।',
+      ['memory', 'index', 'pointer', 'node', 'insert', 'delete', 'access', 'o(1)', 'o(n)', 'contiguous'], ['মেমরি', 'ইন্ডেক্স', 'পয়েন্টার', 'নোড', 'ঢোকানো', 'মোছা']),
+    Q('tech2', 'tech', 'What is a REST API? Explain what happens when a browser requests a web page.', 'রেস্ট এপিআই কী? ব্রাউজার ওয়েব পেজ চাইলে কী ঘটে ব্যাখ্যা করুন।',
+      'A REST API exposes resources over HTTP using methods like GET and POST and returns data such as JSON. A browser resolves the domain through DNS, opens a connection, sends an HTTP request, and renders the response.',
+      'রেস্ট এপিআই এইচটিটিপির মাধ্যমে GET, POST ইত্যাদি মেথড দিয়ে রিসোর্স দেয় এবং JSON এর মতো ডেটা ফেরত দেয়। ব্রাউজার ডিএনএসের মাধ্যমে ডোমেইন খুঁজে সংযোগ খোলে, এইচটিটিপি রিকোয়েস্ট পাঠায় এবং রেসপন্স রেন্ডার করে।',
+      ['http', 'get', 'post', 'json', 'dns', 'server', 'request', 'response', 'resource', 'stateless'], ['এইচটিটিপি', 'ডিএনএস', 'সার্ভার', 'রিকোয়েস্ট', 'রেসপন্স', 'ডেটা']),
+    Q('tech3', 'tech', 'What is database normalization and why is it used?', 'ডেটাবেস নরমালাইজেশন কী এবং কেন ব্যবহার করা হয়?',
+      'Normalization organizes tables to reduce redundancy and avoid update, insert and delete anomalies, using normal forms such as 1NF, 2NF and 3NF. Sometimes you denormalize for read performance.',
+      'নরমালাইজেশন টেবিল সাজিয়ে পুনরাবৃত্তি কমায় এবং আপডেট, ইনসার্ট ও ডিলিট অসংগতি এড়ায়, যেমন ১এনএফ, ২এনএফ, ৩এনএফ। পড়ার গতির জন্য কখনও ডিনরমালাইজ করা হয়।',
+      ['redundan', 'duplicate', 'anomal', '1nf', '2nf', '3nf', 'table', 'key', 'consisten'], ['পুনরাবৃত্তি', 'অসংগতি', 'টেবিল', 'কী', 'সামঞ্জস্য']),
+  ],
+};
+
+export const LENGTHS = { 10: 5, 15: 7, 20: 9 }; // interview minutes -> number of main questions
+
+/** Builds the question list for a session. `cv` = confirmed CV fields (skills, projects, gapYears, education). */
+export function buildQuestions({ track, minutes, cv }) {
+  const tech = technical[track] || technical.bcs;
+  const n = LENGTHS[minutes] || 7;
+  const cvQ = cvQuestion(cv);
+  const order = [common.intro, cvQ, tech[0], tech[1], common.situational, tech[2], common.hr, common.salary, common.open].filter(Boolean);
+  // trim from the middle so the opening and the closing questions always stay
+  while (order.length > n) order.splice(order.length - 3, 1);
+  return order;
+}
+
+function cvQuestion(cv) {
+  if (!cv) return null;
+  if (cv.gapYears > 0) return Q('cvgap', 'cv', `I see a gap of ${cv.gapYears} year(s) in your CV. What did you do during that time?`, `আপনার সিভিতে ${cv.gapYears} বছরের বিরতি দেখছি। ওই সময়ে আপনি কী করেছেন?`,
+    'Be honest and specific: what you did (study, preparation, work, family reasons), what you learned, and how you are ready now.', 'সৎ ও নির্দিষ্ট হোন: কী করেছেন (পড়াশোনা, প্রস্তুতি, কাজ, পারিবারিক কারণ), কী শিখেছেন এবং এখন কীভাবে প্রস্তুত।',
+    ['learn', 'prepar', 'study', 'work', 'course', 'skill', 'family', 'ready', 'experience'], ['শিখ', 'প্রস্তুতি', 'পড়া', 'কাজ', 'কোর্স', 'দক্ষতা', 'অভিজ্ঞতা']);
+  if (cv.projects?.trim()) {
+    const p = cv.projects.split(/[,\n;]/)[0].trim();
+    return Q('cvproj', 'cv', `Your CV mentions "${p}". What was your role, and what did you learn from it?`, `আপনার সিভিতে "${p}" আছে। এতে আপনার ভূমিকা কী ছিল এবং কী শিখেছেন?`,
+      'Describe the goal, your own role, the tools or method, the result, and one lesson learned.', 'লক্ষ্য, আপনার নিজের ভূমিকা, ব্যবহৃত টুল বা পদ্ধতি, ফল এবং একটি শিক্ষা বর্ণনা করুন।',
+      ['role', 'responsib', 'team', 'tool', 'result', 'learn', 'challenge', 'built', 'developed', 'led'], ['ভূমিকা', 'দায়িত্ব', 'দল', 'ফল', 'শিখ', 'চ্যালেঞ্জ']);
+  }
+  return null;
+}

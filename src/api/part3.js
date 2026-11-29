@@ -1,0 +1,251 @@
+// Mock API for Part 3: readiness check, AI mock interview, coins and streaks.
+// Same rule as the other api files: keep function names, swap bodies for fetch() calls later.
+// NOTE: interview scoring here is a simple keyword/heuristic DEMO. The real system sends the transcript to an LLM with the rubric.
+import { updateUser } from './index';
+import { basics, levelFor } from '../data/basics';
+import { buildQuestions, common } from '../data/interviewBank';
+
+const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
+const read = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } };
+const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const uid = (p) => `${p}_${Math.random().toString(36).slice(2, 9)}`;
+const fail = (code, message) => Object.assign(new Error(message), { code });
+const clamp = (n, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n));
+
+// =====================================================================
+// 1. Cross-field readiness check (FR-4.2 to FR-4.4)
+// =====================================================================
+export function gradeBasics(domain, answers) {
+  const qs = basics[domain];
+  const correct = qs.filter((q) => answers[q.id] === q.answer).length;
+  const ratio = correct / qs.length;
+  const weakTopics = qs.filter((q) => answers[q.id] !== q.answer).map((q) => q.topic);
+  return { domain, correct, total: qs.length, level: levelFor(ratio), weakTopics, at: Date.now() };
+}
+
+// =====================================================================
+// 2. AI mock interview
+// =====================================================================
+export const FILLERS_EN = ['um', 'uh', 'umm', 'uhh', 'er', 'like', 'you know', 'basically', 'actually', 'i mean', 'sort of', 'kind of'];
+export const FILLERS_BN = ['মানে', 'ইয়ে', 'আসলে', 'এই যে', 'ধরেন'];
+const GRAMMAR_RULES = [ // [regex, tip key]
+  [/\bi am agree\b/i, 'am_agree'], [/\bdiscuss about\b/i, 'discuss_about'], [/\bmore better\b/i, 'more_better'],
+  [/\bi have done my (graduation|bba|mba)\b/i, 'done_graduation'], [/\b(he|she|it) (have|do|go)\b/i, 'subject_verb'],
+  [/\bi (is|are)\b/i, 'i_is'], [/\bmyself\s+[A-Z][a-z]+/, 'myself_name'], [/(^|[.!?]\s+)i\s/, 'lower_i'],
+];
+
+/** Parses a CV the demo way: derive editable fields from the user's profile. Real build: upload + parser service (FR-6.1). */
+export async function parseCv(file, user, majorLabel) {
+  await delay(900);
+  const track = user.prep?.track;
+  const skills = { tech: 'JavaScript, SQL, problem solving', bank: 'MS Excel, communication, numeracy', bcs: 'Research, writing, public speaking' }[track] || 'Communication, teamwork';
+  return { fileName: file.name, education: majorLabel || '', skills, projects: track === 'tech' ? 'Final year project' : '', gapYears: 0, experience: '' };
+}
+
+export async function createInterview(user, { lang, subtitles, minutes, audioOnly, cv, allowRecording }) {
+  await delay(300);
+  if (user.quota.interview <= 0) throw fail('quota', 'No mock interviews left.');
+  const track = user.prep?.track || 'bcs';
+  const questions = buildQuestions({ track, minutes, cv });
+  const session = {
+    id: uid('i'), userId: user.id, lang, subtitles, minutes, audioOnly: !!audioOnly, allowRecording: !!allowRecording,
+    cv: cv || null, track, designation: user.prep?.designation, employer: user.prep?.employer,
+    questions, answers: [], alerts: [], index: 0, followupsUsed: 0, elapsed: 0, status: 'active', createdAt: Date.now(),
+  };
+  write(`vm_interview_${session.id}`, session);
+  const updated = await updateUser(user.id, { quota: { ...user.quota, interview: user.quota.interview - 1 } });
+  return { session, user: updated };
+}
+export async function getInterview(id) { return read(`vm_interview_${id}`, null); }
+export async function saveInterview(s) { write(`vm_interview_${s.id}`, s); }
+export async function findActiveInterview(userId) {
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k?.startsWith('vm_interview_')) { const s = read(k, null); if (s && s.userId === userId && s.status === 'active') return s; }
+  }
+  return null;
+}
+
+/** FR-6.7: decides if a short answer should get a follow-up question. Max 2 per session. */
+export function needsFollowUp(session, text) {
+  const words = countWords(text);
+  const last = session.questions[session.index];
+  return session.followupsUsed < 2 && words > 0 && words < 15 && ['tech', 'cv', 'situational'].includes(last.kind);
+}
+export const followUpQuestion = () => ({ ...common.followup, id: `fu_${Math.random().toString(36).slice(2, 6)}` });
+
+const countWords = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+const norm = (s) => s.toLowerCase();
+
+function scoreAnswer(q, text, lang) {
+  const words = countWords(text);
+  if (!words) return { content: 0, relevance: 0, completeness: 0, structure: 0, overall: 0, verdict: 'skipped', hints: ['skipped'] };
+  const t = norm(text);
+  const keys = [...(q.keys?.en || []), ...(q.keys?.bn || [])];
+  const hits = keys.filter((k) => t.includes(norm(k))).length;
+  const need = Math.max(3, Math.min(6, Math.ceil(keys.length / 2)));
+  const content = clamp(Math.round((hits / need) * 100));
+  const completeness = clamp(Math.round((words / (q.kind === 'followup' ? 30 : 55)) * 100));
+  const sentences = text.split(/[.!?।]+/).filter((s) => s.trim()).length;
+  const connectors = /(first|second|then|finally|because|for example|for instance|therefore|as a result|however|প্রথমে|তারপর|কারণ|উদাহরণ|অবশেষে|তাই)/i.test(text);
+  const structure = clamp(Math.round(Math.min(sentences, 4) * 18 + (connectors ? 28 : 0)));
+  const relevance = clamp(Math.round(content * 0.7 + Math.min(words, 40) * 0.75));
+  const overall = Math.round(content * 0.4 + relevance * 0.25 + completeness * 0.2 + structure * 0.15);
+  const hints = [];
+  if (words < 20) hints.push('short');
+  if (hits < 2 && q.kind === 'tech') hints.push('keywords');
+  if (!connectors && words > 25) hints.push('structure');
+  if (q.kind === 'tech' && content >= 60) hints.push('good_tech');
+  if (!hints.length) hints.push('good');
+  return { content, relevance, completeness, structure, overall, verdict: overall >= 65 ? 'correct' : overall >= 40 ? 'acceptable' : 'weak', hints };
+}
+
+function analyseDelivery(session, answers) {
+  const all = answers.map((a) => a.text).join(' ');
+  const words = countWords(all);
+  const speakSecs = answers.reduce((a, x) => a + (x.speakSec || 0), 0);
+  let wpm = speakSecs > 3 && words > 3 ? Math.round(words / (speakSecs / 60)) : null;
+  if (wpm > 300) wpm = null; // pasted or instantly typed text, not real speech
+  const t = ` ${norm(all)} `;
+  const list = session.lang === 'bn' ? FILLERS_BN : FILLERS_EN;
+  const fillers = list.reduce((n, f) => n + (t.match(new RegExp(`(?<![\\p{L}])${f}(?![\\p{L}])`, 'gu')) || []).length, 0);
+  const toks = norm(all).replace(/[^\p{L}\s']/gu, '').split(/\s+/).filter(Boolean);
+  let repeats = 0;
+  for (let i = 1; i < toks.length; i++) if (toks[i] === toks[i - 1] && toks[i].length > 1) repeats++;
+  const pauses = answers.filter((a) => (a.delaySec || 0) > 6).length;
+  const alerts = session.alerts.length;
+  const posture = session.audioOnly ? null : clamp(100 - alerts * 8, 30, 100);
+  let pace = null;
+  if (wpm) pace = wpm < 90 ? 'slow' : wpm > 180 ? 'fast' : 'good';
+
+  let grammar = null; let fluency = null; let issues = [];
+  if (session.lang === 'en' && words > 10) {
+    issues = [...new Set(GRAMMAR_RULES.filter(([re]) => re.test(all)).map(([, k]) => k))];
+    const sentences = all.split(/[.!?]+/).filter((s) => s.trim());
+    const avg = words / Math.max(sentences.length, 1);
+    const diversity = new Set(toks).size / Math.max(toks.length, 1);
+    grammar = clamp(100 - issues.length * 12 - (avg > 35 ? 10 : 0));
+    fluency = clamp(Math.round(55 + diversity * 40 - fillers * 2 - repeats * 2 + (avg >= 8 && avg <= 25 ? 8 : 0)));
+  }
+  return { words, wpm, pace, fillers, repeats, pauses, alerts, posture, grammar, fluency, issues, speakSecs: Math.round(speakSecs) };
+}
+
+export async function finishInterview(session) {
+  await delay(900);
+  const answers = session.answers.map((a) => {
+    const q = session.questions.find((x) => x.id === a.qid) || a.question;
+    const s = scoreAnswer(q, a.text || '', session.lang);
+    return { ...a, question: q, scores: s };
+  });
+  const scored = answers.filter((a) => a.scores.verdict !== 'skipped');
+  const techs = answers.filter((a) => a.question.kind === 'tech');
+  const avg = scored.length ? scored.reduce((n, a) => n + a.scores.overall, 0) / scored.length : 0;
+  const delivery = analyseDelivery(session, answers);
+  const paceScore = delivery.pace === 'good' ? 100 : delivery.pace ? 65 : 80;
+  const extra = delivery.posture ?? delivery.fluency ?? 80;
+  const skippedPenalty = answers.length ? (answers.length - scored.length) / answers.length : 0;
+  const overall = clamp(Math.round((avg * 0.7 + paceScore * 0.1 + extra * 0.2) * (1 - skippedPenalty * 0.5)));
+  const report = {
+    id: session.id, userId: session.userId, createdAt: session.createdAt, finishedAt: Date.now(), lang: session.lang, minutes: session.minutes,
+    track: session.track, designation: session.designation, employer: session.employer, audioOnly: session.audioOnly,
+    overall, answers, delivery,
+    tech: { total: techs.length, correct: techs.filter((a) => a.scores.verdict === 'correct').length, acceptable: techs.filter((a) => a.scores.verdict === 'acceptable').length },
+    rating: null, recording: !!session.allowRecording,
+  };
+  const key = `vm_interviews_${session.userId}`;
+  write(key, [report, ...read(key, [])]);
+  write(`vm_interview_${session.id}`, { ...session, status: 'done' });
+  return report;
+}
+export async function listInterviews(userId) { return read(`vm_interviews_${userId}`, []); }
+export async function getInterviewReport(userId, id) { return read(`vm_interviews_${userId}`, []).find((r) => r.id === id) || null; }
+export async function rateInterview(userId, id, rating) {
+  const key = `vm_interviews_${userId}`;
+  write(key, read(key, []).map((r) => (r.id === id ? { ...r, rating } : r)));
+}
+export async function deleteInterview(userId, id) {
+  const key = `vm_interviews_${userId}`;
+  write(key, read(key, []).filter((r) => r.id !== id));
+}
+
+// In-memory only: the demo cannot store video in localStorage. Real build: encrypted object storage with a retention period (FR-6.18).
+export const recordings = new Map();
+
+// =====================================================================
+// 3. Coins and daily streak (section 4.9). Rules below are what an admin would configure.
+// =====================================================================
+export const COIN_RULES = {
+  baseDaily: 5, streakBonusPerDay: 1, maxDaily: 15, // day 1 = 5 coins, +1 each streak day, capped at 15
+  graceDays: 1,                                      // missing ONE day keeps the streak; missing more resets it (open question 3 in the requirements)
+  streakGoal: 30,                                    // streak days for a free session
+  profile: 20, mcqSession: 10, interviewSession: 25, // one-off and per-session earnings
+  redeemMcq: 100, redeemInterview: 250,              // conversion rules
+};
+
+// Streaks are counted by Bangladesh time (UTC+6). The demo clock offset lets you test multi-day streaks.
+const offsetDays = () => Number(localStorage.getItem('vm_clock_days') || 0);
+export const dayKey = (shift = 0) => new Date(Date.now() + (offsetDays() + shift) * 864e5 + 6 * 36e5).toISOString().slice(0, 10);
+const dayDiff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+export function advanceDemoDay() { localStorage.setItem('vm_clock_days', String(offsetDays() + 1)); }
+
+const blank = () => ({ balance: 0, streak: 0, best: 0, lastClaim: null, claimed: [], pendingFree: 0, history: [] });
+export const getRewards = (user) => ({ ...blank(), ...(user.coins || {}) });
+
+function addTx(c, type, amount, label) {
+  c.balance += amount;
+  c.history = [{ id: uid('tx'), type, amount, label, at: Date.now(), day: dayKey() }, ...c.history].slice(0, 100);
+}
+const save = (user, c) => updateUser(user.id, { coins: c });
+
+/** True if today's login reward is still available. */
+export const canClaim = (user) => getRewards(user).lastClaim !== dayKey();
+
+export async function claimDaily(user) {
+  await delay(200);
+  const c = getRewards(user);
+  const today = dayKey();
+  if (c.lastClaim === today) throw fail('claimed', 'Already claimed today.');
+  const gap = c.lastClaim ? dayDiff(c.lastClaim, today) : null;
+  const reset = gap === null || gap > 1 + COIN_RULES.graceDays;
+  const wasReset = gap !== null && reset;
+  c.streak = reset ? 1 : c.streak + 1;
+  c.best = Math.max(c.best, c.streak);
+  c.lastClaim = today; c.claimed = [...c.claimed, today].slice(-60);
+  const amount = Math.min(COIN_RULES.baseDaily + (c.streak - 1) * COIN_RULES.streakBonusPerDay, COIN_RULES.maxDaily);
+  addTx(c, 'daily', amount, `Day ${c.streak} login`);
+  const goalHit = c.streak % COIN_RULES.streakGoal === 0;
+  if (goalHit) c.pendingFree += 1;
+  return { user: await save(user, c), amount, streak: c.streak, goalHit, wasReset };
+}
+
+export async function chooseStreakReward(user, which) {
+  const c = getRewards(user);
+  if (c.pendingFree <= 0) throw fail('none', 'No streak reward waiting.');
+  c.pendingFree -= 1;
+  addTx(c, 'streak', 0, `${COIN_RULES.streakGoal}-day streak reward: free ${which === 'mcq' ? 'MCQ session' : 'mock interview'}`);
+  return updateUser(user.id, { coins: c, quota: { ...user.quota, [which]: user.quota[which] + 1 } });
+}
+
+/** once: a key so one-off rewards (profile setup) are only paid once. */
+export async function earnCoins(user, type, amount, label, once) {
+  const c = getRewards(user);
+  if (once && c.history.some((h) => h.type === once)) return user;
+  addTx(c, once || type, amount, label);
+  return save(user, c);
+}
+
+export async function redeem(user, which) {
+  await delay(200);
+  const cost = which === 'mcq' ? COIN_RULES.redeemMcq : COIN_RULES.redeemInterview;
+  const c = getRewards(user);
+  if (c.balance < cost) throw fail('funds', 'Not enough coins.');
+  addTx(c, 'redeem', -cost, `Redeemed for 1 ${which === 'mcq' ? 'MCQ session' : 'mock interview'}`);
+  return updateUser(user.id, { coins: c, quota: { ...user.quota, [which]: user.quota[which] + 1 } });
+}
+
+/** Demo only: jump the streak to N so the 30-day reward can be tried without waiting a month. */
+export async function demoSetStreak(user, n) {
+  const c = getRewards(user);
+  c.streak = n; c.best = Math.max(c.best, n); c.lastClaim = dayKey(-1);
+  return save(user, c);
+}

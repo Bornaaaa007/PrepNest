@@ -1,5 +1,4 @@
-<<<<<<< HEAD
-# VivaMaze (Part 1)
+# VivaMaze
 
 Frontend for the Mock Interview & MCQ Platform. **Part 1 = foundation → working MCQ product.** Part 2 continues from here.
 
@@ -97,6 +96,21 @@ Note: in production the correct `answer` should not be sent to the client in exa
 - Organization logo is not uploaded, only its file name is stored.
 - Question bank is ~30 sample questions, so topic sessions can be short.
 - No automated UI tests yet (the API logic was smoke-tested).
-=======
-# VivaMaze
->>>>>>> d65c4cbfec5a203ed8a7947f20c3e73a8b45f77c
+
+## Part 3 (added): readiness check, AI mock interview, rewards
+
+| Feature | Where |
+|---|---|
+| Cross-field readiness check (major vs designation, basics quiz, Ready / Needs basics / Not ready) | `pages/Readiness.jsx`, `data/basics.js`, `expectations` in `data/catalog.js` |
+| Interview setup: CV upload + editable parsed fields, device check, consent, optional recording | `pages/InterviewSetup.jsx` |
+| Interview room: mascot, TTS, speech-to-text (typed fallback), subtitles, repeat/skip/pause/end, follow-ups, live pace, rate-limited posture alerts, resume after refresh | `pages/InterviewRoom.jsx`, `components/Mascot.jsx` |
+| Interview report: overall score, answer-by-answer rubric, delivery metrics, English grammar/fluency, transcript, recording, rating | `pages/InterviewReport.jsx` |
+| Coins, daily streak (BD time), 30-day reward, redeem, history | `pages/Rewards.jsx`, `components/RewardCard.jsx` |
+| Mock API for all of the above (swap for `fetch()`) | `api/part3.js` |
+
+Demo notes: interview scoring is keyword/heuristic only; posture detection is simulated by buttons (real build: MediaPipe in the browser); recordings live in memory until the tab closes; the Rewards page has demo tools to skip days and set the streak. Speech works best in Chrome or Edge.
+
+Routes added: `/readiness`, `/interview/room/:id`, `/interview/report/:id`, `/rewards`.
+
+## Still to build
+IELTS module, full personal analytics, organization portal (plans, seats, student detail, batch analytics, PDF), payment history and invoices, notifications, admin panel.

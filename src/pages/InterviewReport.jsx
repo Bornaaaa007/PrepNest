@@ -1,0 +1,120 @@
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { getInterviewReport, rateInterview, recordings } from '../api/part3';
+import { Badge, Button, EmptyState, Loading, ProgressBar } from '../components/ui';
+import { findDesignation, findEmployer } from '../data/catalog';
+import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../i18n';
+
+const tone = { correct: '', acceptable: 'amber', weak: 'red', skipped: 'red' };
+
+function Metric({ label, value, sub }) {
+  return <div className="stat"><b>{value ?? '-'}</b>{label}{sub && <div className="muted" style={{ fontSize: '.8rem' }}>{sub}</div>}</div>;
+}
+function Bar({ label, value }) {
+  return <div><div className="row between"><span>{label}</span><b>{value}%</b></div><ProgressBar value={value} max={100} label={label} /></div>;
+}
+
+/** Interview report (requirements 4.6.4): overall score, answer-by-answer evaluation, delivery metrics, transcript, recording. */
+export default function InterviewReport() {
+  const { id } = useParams();
+  const { t, tr } = useI18n();
+  const { user } = useAuth();
+  const [r, setR] = useState(undefined);
+  const [rating, setRating] = useState(null);
+  const [video, setVideo] = useState(() => recordings.get(id) || null);
+  useEffect(() => { getInterviewReport(user.id, id).then((x) => { setR(x); setRating(x?.rating ?? null); }); }, [id, user.id]);
+
+  if (r === undefined) return <Loading />;
+  if (r === null) return <div className="page container"><EmptyState title={t('p3.rep.missing')} action={<Button to="/dashboard">{t('nav.dashboard')}</Button>} /></div>;
+
+  const d = r.delivery;
+  const emp = findEmployer(r.employer); const des = findDesignation(r.employer, r.designation);
+  const answered = r.answers.filter((a) => !a.skipped);
+  const rate = async (n) => { setRating(n); await rateInterview(user.id, id, n); };
+  const dropVideo = () => { URL.revokeObjectURL(video); recordings.delete(id); setVideo(null); };
+
+  return (
+    <div className="page container stack">
+      <div className="panel lift row" style={{ gap: '2rem' }}>
+        <div className="score-ring" style={{ '--pct': `${r.overall}%` }}><div><span>{r.overall}<small>/ 100</small></span></div></div>
+        <div>
+          <h1 style={{ fontSize: 'var(--step-3)' }}>{r.overall >= 70 ? t('p3.rep.great') : r.overall >= 45 ? t('p3.rep.ok') : t('p3.rep.low')}</h1>
+          <p className="muted" style={{ margin: 0 }}>{tr(emp)} · {tr(des)} · {r.lang === 'bn' ? 'বাংলা' : 'English'} · {new Date(r.finishedAt).toLocaleString()}</p>
+          <p className="muted" style={{ margin: '.4rem 0 0' }}>{t('p3.rep.demo')}</p>
+        </div>
+      </div>
+
+      <div className="grid three">
+        <Metric label={t('p3.rep.tech')} value={`${r.tech.correct}/${r.tech.total}`} sub={t('p3.rep.tech.sub', { n: r.tech.acceptable })} />
+        <Metric label={t('p3.rep.answered')} value={`${answered.length}/${r.answers.length}`} />
+        <Metric label={t('p3.rep.words')} value={d.words} />
+      </div>
+
+      <div className="panel">
+        <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.delivery')}</h2>
+        <div className="grid three">
+          <Metric label={t('p3.rep.wpm')} value={d.wpm} sub={d.pace && t(`p3.pace.${d.pace}`)} />
+          <Metric label={t('p3.rep.fillers')} value={d.fillers} />
+          <Metric label={t('p3.rep.repeats')} value={d.repeats} />
+          <Metric label={t('p3.rep.pauses')} value={d.pauses} sub={t('p3.rep.pauses.sub')} />
+          <Metric label={t('p3.rep.posture')} value={d.posture == null ? t('p3.rep.off') : `${d.posture}%`} sub={d.posture != null ? t('p3.rep.alerts', { n: d.alerts }) : t('p3.rep.audiosub')} />
+        </div>
+        {d.grammar != null && (
+          <div className="stack" style={{ marginTop: '1.2rem' }}>
+            <h3>{t('p3.rep.english')}</h3>
+            <div className="grid two"><Bar label={t('p3.rep.grammar')} value={d.grammar} /><Bar label={t('p3.rep.fluency')} value={d.fluency} /></div>
+            {d.issues.length > 0 && <ul>{d.issues.map((k) => <li key={k}>{t(`p3.gr.${k}`)}</li>)}</ul>}
+          </div>
+        )}
+      </div>
+
+      <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.byanswer')}</h2>
+      {r.answers.map((a, i) => (
+        <div className="panel" key={`${a.qid}${i}`}>
+          <div className="row between">
+            <strong>{i + 1}. {a.question[r.lang]}</strong>
+            <Badge tone={tone[a.scores.verdict]}>{t(`p3.verdict.${a.scores.verdict}`)}{a.scores.verdict !== 'skipped' ? ` · ${a.scores.overall}` : ''}</Badge>
+          </div>
+          {a.scores.verdict !== 'skipped' && (
+            <>
+              <p className="muted" style={{ margin: '.6rem 0' }}>{a.text}</p>
+              <div className="grid two">
+                {['content', 'relevance', 'completeness', 'structure'].map((k) => <Bar key={k} label={t(`p3.crit.${k}`)} value={a.scores[k]} />)}
+              </div>
+              <ul>{a.scores.hints.map((h) => <li key={h}>{t(`p3.hint.${h}`)}</li>)}</ul>
+            </>
+          )}
+          <div className="explain"><strong>{t('p3.rep.better')}</strong><p style={{ margin: '.3rem 0 0' }}>{a.question.model[r.lang]}</p></div>
+        </div>
+      ))}
+
+      <div className="panel">
+        <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.transcript')}</h2>
+        {r.answers.map((a, i) => (
+          <div key={i} className="review-item">
+            <p style={{ margin: 0 }}><strong>{t('p3.rep.interviewer')}:</strong> {a.question[r.lang]}</p>
+            <p style={{ margin: '.3rem 0 0' }}><strong>{t('p3.rep.you')}:</strong> {a.text || <em className="muted">{t('p3.verdict.skipped')}</em>}</p>
+          </div>
+        ))}
+      </div>
+
+      {r.recording && (
+        <div className="panel">
+          <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.recording')}</h2>
+          {video ? (<><video controls src={video} style={{ width: '100%', maxHeight: 360, borderRadius: 10, background: '#000' }} /><div style={{ marginTop: '.8rem' }}><Button variant="danger" size="small" onClick={dropVideo}>{t('p3.rep.recording.del')}</Button></div></>) : <p className="muted">{t('p3.rep.recording.none')}</p>}
+        </div>
+      )}
+
+      <div className="panel">
+        <h3>{t('p3.rep.rate')}</h3>
+        <div className="row" role="radiogroup" aria-label={t('p3.rep.rate')}>
+          {[1, 2, 3, 4, 5].map((n) => <button key={n} role="radio" aria-checked={rating === n} className={`btn small ${rating === n ? '' : 'secondary'}`} onClick={() => rate(n)}>{n}</button>)}
+        </div>
+        {rating && <p className="muted" style={{ margin: '.6rem 0 0' }}>{t('p3.rep.thanks')}</p>}
+      </div>
+
+      <div className="row"><Button to="/interview/setup">{t('p3.rep.again')}</Button><Button variant="secondary" to="/dashboard">{t('nav.dashboard')}</Button></div>
+    </div>
+  );
+}

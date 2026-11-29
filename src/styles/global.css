@@ -191,3 +191,43 @@ table.table { width: 100%; border-collapse: collapse; background: var(--white); 
 .score-ring > div { width: 118px; height: 118px; border-radius: 50%; background: var(--white); display: grid; place-items: center; text-align: center; font: 800 1.9rem/1 var(--font-head); }
 .score-ring small { display: block; font: 500 .75rem var(--font-body); color: var(--ink-soft); }
 .review-item { padding: 1.1rem 0; border-bottom: 1px solid var(--line); }
+
+/* ---------- Part 3: interview room ---------- */
+.mascot { max-width: 100%; }
+.mascot .m-antenna { transform-origin: 100px 17px; }
+.mascot.speaking .m-mouth { animation: talk .28s ease-in-out infinite alternate; transform-origin: 100px 126px; }
+.mascot.listening .m-antenna { animation: blink 1.2s ease-in-out infinite; }
+.mascot .m-eyes { animation: eyes 5s infinite; transform-origin: 100px 104px; }
+@keyframes talk { from { transform: scaleY(.4); } to { transform: scaleY(2.2); } }
+@keyframes blink { 50% { opacity: .25; } }
+@keyframes eyes { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+@media (prefers-reduced-motion: reduce) { .mascot * { animation: none !important; } }
+
+.room { min-height: 100vh; background: var(--green-950); color: var(--white); display: flex; flex-direction: column; }
+.room-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .7rem 1.2rem; background: var(--green-900); position: sticky; top: 0; z-index: 10; }
+.room-main { flex: 1; display: grid; grid-template-columns: 1fr 300px; gap: 1.2rem; padding: 1.2rem; width: min(100%, 1120px); margin-inline: auto; }
+.room-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .8rem; background: var(--green-900); border-radius: var(--r-lg); padding: 1.5rem; min-height: 340px; }
+.room-stage .caption { font: 600 clamp(1.15rem, 2.6vw, 1.6rem)/1.45 var(--font-head); max-width: 34ch; margin: 0; }
+.room-stage .caption.muted { color: var(--green-200); font-size: 1rem; }
+.room-side { display: grid; gap: .8rem; align-content: start; }
+.room-side .panel { background: var(--white); color: var(--ink); }
+.selfview { position: relative; background: #000; border-radius: var(--r-md); overflow: hidden; min-height: 160px; display: grid; place-items: center; text-align: center; padding: .5rem; }
+.selfview video { width: 100%; max-height: 220px; object-fit: cover; transform: scaleX(-1); }
+.posture-alert { position: absolute; left: .5rem; right: .5rem; bottom: .5rem; background: var(--amber-100); color: var(--amber); font-weight: 700; padding: .5rem .7rem; border-radius: var(--r-sm); border-left: 5px solid var(--amber); }
+.room-pace .row { margin: .2rem 0; }
+.room-answer { width: min(100%, 1120px); margin-inline: auto; padding: 0 1.2rem 1.5rem; display: grid; gap: .8rem; }
+.room-answer .textarea { background: var(--white); color: var(--ink); resize: vertical; }
+.room .paused, .room-main.paused { filter: blur(6px); pointer-events: none; }
+.room .check { color: var(--green-100); }
+.room .btn.secondary { background: transparent; color: #fff; border-color: #fff; }
+.room .btn.secondary:hover { background: rgba(255,255,255,.1); }
+.room-side .panel .btn.secondary, .room .modal .btn.secondary { color: var(--green-900); border-color: var(--green-900); background: transparent; }
+.room details summary { cursor: pointer; font-weight: 600; }
+@media (max-width: 860px) { .room-main { grid-template-columns: 1fr; padding: .8rem; } .room-stage { min-height: 260px; } .room-answer { padding: 0 .8rem 1.2rem; } }
+
+/* ---------- Part 3: rewards calendar ---------- */
+.cal { display: grid; grid-template-columns: repeat(10, 1fr); gap: .35rem; margin-top: .8rem; }
+.cal span { aspect-ratio: 1; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--green-100); color: var(--ink-soft); font: 600 .78rem var(--font-head); }
+.cal span.on { background: var(--green-700); color: var(--white); }
+.cal span.today { outline: 3px solid var(--red); outline-offset: 1px; }
+@media (max-width: 560px) { .cal { grid-template-columns: repeat(6, 1fr); } }

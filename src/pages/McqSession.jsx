@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import * as api from '../api';
+import { earnCoins, COIN_RULES } from '../api/part3';
 import { Button, Loading, Logo, Modal } from '../components/ui';
 import ReportModal from '../components/ReportModal';
 import { useAuth } from '../context/AuthContext';
@@ -11,7 +12,7 @@ const fmt = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(
 export default function McqSession() {
   const { id } = useParams();
   const { t } = useI18n();
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   const nav = useNavigate();
   const [s, setS] = useState(null);
   const [paused, setPaused] = useState(false);
@@ -44,8 +45,9 @@ export default function McqSession() {
     if (submitting.current) return;
     submitting.current = true; setBusy(true);
     await api.submitSession(session);
+    if (!session.retry) setUser(await earnCoins(user, 'mcq', COIN_RULES.mcqSession, 'MCQ session completed')); // coins for finishing a session
     nav(`/practice/result/${session.id}`, { replace: true });
-  }, [nav]);
+  }, [nav, user, setUser]);
 
   const left = s?.durationSec ? s.durationSec - s.elapsed : null;
   useEffect(() => { if (s && left !== null && left <= 0) submit(s); }, [left, s, submit]);
