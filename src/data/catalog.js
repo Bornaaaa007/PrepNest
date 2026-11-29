@@ -70,3 +70,30 @@ export const findEmployer = (id) => employers.find((e) => e.id === id);
 export const findDesignation = (empId, desId) =>
   findEmployer(empId)?.designations.find((d) => d.id === desId);
 export const findMajor = (id) => majors.find((m) => m.id === id);
+
+// ---------- cross-field mapping (FR-4.1) ----------
+// designation id -> { majors it normally suits, basics domain used for the readiness check }.
+// `majors: null` means any major is normal (for example general administration posts).
+const BANKING_MAJORS = ['bba', 'accounting', 'finance', 'economics', 'management', 'marketing'];
+const TECH_MAJORS = ['cse', 'eee'];
+export const expectations = {
+  'bcs-admin': { majors: null }, 'bcs-police': { majors: null }, 'bcs-edu': { majors: null },
+  'bcs-tech': { majors: TECH_MAJORS, basics: 'tech' },
+  'bb-ad': { majors: BANKING_MAJORS, basics: 'banking' },
+  'bb-ap': { majors: TECH_MAJORS, basics: 'tech' },
+  'bb-officer': { majors: null }, 'sob-so': { majors: null }, 'sob-officer': { majors: null },
+  'sob-ap': { majors: TECH_MAJORS, basics: 'tech' },
+  'petro-am': { majors: [...BANKING_MAJORS, 'law'], basics: 'banking' },
+  'petro-acc': { majors: ['accounting', 'finance', 'bba', 'management'], basics: 'accounting' },
+  'gov-officer': { majors: null },
+  'gov-acc': { majors: ['accounting', 'finance', 'bba', 'management'], basics: 'accounting' },
+  'tech-swe': { majors: TECH_MAJORS, basics: 'tech' },
+  'tech-ba': { majors: [...TECH_MAJORS, 'bba', 'management', 'economics', 'finance'], basics: 'tech' },
+  'tech-qa': { majors: TECH_MAJORS, basics: 'tech' },
+};
+/** Returns the basics domain ('accounting' | 'tech' | 'banking') if the major does not normally fit the designation, else null. */
+export function crossFieldDomain(majorId, designationId) {
+  const e = expectations[designationId];
+  if (!e || !e.majors || !e.basics) return null;
+  return e.majors.includes(majorId) ? null : e.basics;
+}

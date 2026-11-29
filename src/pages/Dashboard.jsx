@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as api from '../api';
+import { listInterviews } from '../api/part3';
+import RewardCard from '../components/RewardCard';
 import { Badge, Button, EmptyState, Loading, ProgressBar } from '../components/ui';
 import { findDesignation, findEmployer } from '../data/catalog';
 import { useAuth } from '../context/AuthContext';
@@ -12,10 +14,12 @@ export default function Dashboard() {
   const [results, setResults] = useState(null);
   const [mistakes, setMistakes] = useState(0);
   const [active, setActive] = useState(null);
+  const [interviews, setInterviews] = useState([]);
   useEffect(() => {
     api.listResults(user.id).then(setResults);
     api.getMistakes(user.id).then((m) => setMistakes(m.length));
     api.findActiveSession(user.id).then(setActive);
+    listInterviews(user.id).then(setInterviews);
   }, [user.id]);
   if (!results) return <Loading />;
 
@@ -31,7 +35,7 @@ export default function Dashboard() {
           <h1 style={{ fontSize: 'var(--step-3)', marginBottom: '.2rem' }}>{t('dash.hi', { name: user.name.split(' ')[0] })}</h1>
           <p className="muted" style={{ margin: 0 }}>{t('dash.target')}: <strong>{tr(emp)} · {tr(des)}</strong> <Link to="/onboarding">{t('dash.change')}</Link></p>
         </div>
-        <Button to="/practice/setup" disabled={out}>{t('dash.start')}</Button>
+        <div className="row"><Button to="/practice/setup" disabled={out}>{t('dash.start')}</Button><Button to="/interview/setup" variant="secondary">{t('p3.dash.interview')}</Button></div>
       </div>
 
       {active && (
@@ -42,6 +46,8 @@ export default function Dashboard() {
       )}
 
       {user.org && <Badge>{t('dash.org', { org: user.org.name })}</Badge>}
+      {user.prep.readiness && user.prep.readiness.level !== 'skipped' && <p style={{ margin: 0 }}><Badge tone={{ ready: '', needs: 'amber', not: 'red' }[user.prep.readiness.level]}>{t(`p3.rd.level.${user.prep.readiness.level}`)}</Badge> <span className="muted">{t('p3.dash.readiness')}</span></p>}
+      <RewardCard />
 
       <div className="grid three">
         <div className={`stat ${out ? 'warn' : ''}`}><b>{user.quota.mcq}</b>{t('dash.q.mcq')}</div>
@@ -55,9 +61,21 @@ export default function Dashboard() {
         <p className="muted">{t('dash.unlock.p')}</p>
         <div className="grid two">
           <div><div className="row between"><span>{t('dash.unlock.mcq')}</span><b>{Math.min(real.length, api.UNLOCK_MCQ)}/{api.UNLOCK_MCQ}</b></div><ProgressBar value={Math.min(real.length, api.UNLOCK_MCQ)} max={api.UNLOCK_MCQ} label={t('dash.unlock.mcq')} /></div>
-          <div><div className="row between"><span>{t('dash.unlock.int')}</span><b>0/{api.UNLOCK_INTERVIEW}</b></div><ProgressBar value={0} max={api.UNLOCK_INTERVIEW} label={t('dash.unlock.int')} /></div>
+          <div><div className="row between"><span>{t('dash.unlock.int')}</span><b>{Math.min(interviews.length, api.UNLOCK_INTERVIEW)}/{api.UNLOCK_INTERVIEW}</b></div><ProgressBar value={Math.min(interviews.length, api.UNLOCK_INTERVIEW)} max={api.UNLOCK_INTERVIEW} label={t('dash.unlock.int')} /></div>
         </div>
       </div>
+
+      <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.dash.interviews')}</h2>
+      {interviews.length === 0 ? (
+        <EmptyState title={t('p3.dash.int.empty')} text={t('p3.dash.int.empty.p')} action={<Button to="/interview/setup" disabled={user.quota.interview <= 0}>{t('p3.dash.interview')}</Button>} />
+      ) : (
+        <div className="scroll-x"><table className="table">
+          <thead><tr><th>{t('res.date')}</th><th>{t('p3.rep.lang')}</th><th>{t('res.score')}</th><th>{t('p3.rep.tech')}</th><th /></tr></thead>
+          <tbody>{interviews.slice(0, 5).map((r) => (
+            <tr key={r.id}><td>{new Date(r.finishedAt).toLocaleDateString()}</td><td>{r.lang === 'bn' ? 'বাংলা' : 'English'}</td><td>{r.overall}/100</td><td>{r.tech.correct}/{r.tech.total}</td><td><Link to={`/interview/report/${r.id}`}>{t('res.view')}</Link></td></tr>
+          ))}</tbody>
+        </table></div>
+      )}
 
       <h2 style={{ fontSize: 'var(--step-2)' }}>{t('dash.recent')}</h2>
       {results.length === 0 ? (

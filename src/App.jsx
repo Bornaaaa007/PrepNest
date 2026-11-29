@@ -16,6 +16,10 @@ import Checkout from './pages/Checkout';
 import OrgPortal from './pages/OrgPortal';
 import InterviewSetup from './pages/InterviewSetup';
 import { ComingSoon } from './pages/Placeholders';
+import Readiness from './pages/Readiness';
+import InterviewRoom from './pages/InterviewRoom';
+import InterviewReport from './pages/InterviewReport';
+import Rewards from './pages/Rewards';
 
 export default function App() {
   return (
@@ -30,13 +34,15 @@ export default function App() {
         <Route element={<RequireAuth role="personal" />}>
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/readiness" element={<Readiness />} />
           <Route element={<RequirePrep />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/practice/setup" element={<McqSetup />} />
             <Route path="/practice/result/:id" element={<McqResult />} />
             <Route path="/practice/mistakes" element={<MistakeNotebook />} />
             <Route path="/interview/setup" element={<InterviewSetup />} />
-            <Route path="/interview/room" element={<ComingSoon what="interview" />} />
+            <Route path="/interview/report/:id" element={<InterviewReport />} />
+            <Route path="/rewards" element={<Rewards />} />
             <Route path="/checkout/:planId" element={<Checkout />} />
             <Route path="/ielts" element={<ComingSoon what="ielts" />} />
           </Route>
@@ -60,6 +66,7 @@ export default function App() {
       <Route element={<RequireAuth role="personal" />}>
         <Route element={<FocusLayout />}>
           <Route path="/practice/session/:id" element={<McqSession />} />
+          <Route path="/interview/room/:id" element={<InterviewRoom />} />
         </Route>
       </Route>
       <Route path="/signup" element={<Navigate to="/join" replace />} />

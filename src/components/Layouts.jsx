@@ -20,6 +20,7 @@ function Navbar() {
           <NavLink to="/pricing">{t('nav.pricing')}</NavLink>
           <NavLink to="/samples">{t('nav.samples')}</NavLink>
           {user && <NavLink to={home}>{t('nav.dashboard')}</NavLink>}
+          {user?.role === 'personal' && <NavLink to="/rewards">{t('p3.nav.rewards')}</NavLink>}
           {user?.role === 'personal' && <NavLink to="/practice/mistakes">{t('nav.mistakes')}</NavLink>}
           {user?.role === 'personal' && <NavLink to="/profile">{t('nav.profile')}</NavLink>}
           <LangToggle />
