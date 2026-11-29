@@ -112,5 +112,64 @@ Demo notes: interview scoring is keyword/heuristic only; posture detection is si
 
 Routes added: `/readiness`, `/interview/room/:id`, `/interview/report/:id`, `/rewards`.
 
+## Part 4 (added): IELTS, analytics, billing, notifications, organization portal
+
+| Feature | Where |
+|---|---|
+| IELTS hub with credits (separate from job-prep quota), band progress chart, history, full 4-section mock | `pages/Ielts.jsx` (`/ielts`) |
+| Listening (browser text-to-speech, 2 plays), Reading (T/F/NG, MCQ, fill), auto-scored and converted to an estimated band | `pages/Ielts.jsx`, `data/ielts.js` |
+| Writing Task 1 + 2 with four-criteria estimate; Speaking Parts 1-3 with voice or typed answers | `pages/Ielts.jsx`, `api/part4.js` |
+| Full personal analytics: readiness score, trends, subject/difficulty accuracy, interview skills, practice plan. Locked until 5 MCQ + 5 interviews, with preview and a demo-data loader | `pages/Analytics.jsx` (`/analytics`) |
+| Payment history, failed attempts, refund request, bank-transfer confirm (demo), VAT invoice (print / save as PDF) | `pages/Billing.jsx` (`/billing`, `/billing/invoice/:id`) |
+| Notifications: bell, list, read/unread, per-type preferences, streak / reward / low balance / report / plan expiry / new student | `pages/Notifications.jsx`, `components/NotificationBell.jsx` |
+| Organization portal v2: plan purchase and top-up, seat and session pools, code regenerate / delete / usage log / suspicious-activity flag, student search + filter + sort, student detail, batch analytics, CSV and PDF export, demo students | `pages/OrgPortal.jsx` |
+| Mock API for all of the above | `api/part4.js` |
+| Part 4 strings (English + Bangla) | `i18n/p4.en.js`, `i18n/p4.bn.js` |
+
+Demo notes:
+- IELTS: every new account has 3 credits; the IELTS pack (Tk 300, placeholder) adds 5 through checkout. Writing and speaking scoring is a keyword/heuristic estimate; the real build sends the text to an LLM with the IELTS rubric. Listening audio uses the browser voice. Pronunciation uses the speech-recognition confidence score when the browser provides it (Chrome/Edge), otherwise it is shown as "not measured".
+- Analytics: on the Analytics page press "Load demo sessions" to fill the account with sample data. Demo rows show a "demo" badge on the dashboard.
+- Organization: sign up as an organization, press "Approve (demo only)", buy a plan (placeholder prices), create a code, then use "Load 18 demo students" in the Students tab. Pay with any wallet number, or choose bank transfer and confirm it from the Billing tab.
+- Payment demo rule from Part 2 still applies: an account number ending in 0000 is declined, and the failed attempt shows in billing history.
+- Organization pools are shown and tracked in the portal. Deducting from the organization pool before a student's personal quota (FR-10.6) must be enforced on the server.
+
+## Part 5 (in progress): Admin panel
+
+Batch 1 (done):
+
+| Feature | Where |
+|---|---|
+| Admin shell with sidebar, role guard (`RequireStaff`), platform admin vs content editor roles | `components/AdminLayout.jsx`, `components/Guards.jsx` |
+| Overview: key counts, 14-day sign-up chart, work queues, recent audit entries | `pages/admin/AdminOverview.jsx` (`/admin`) |
+| Users: search, filter, suspend / reactivate (suspended users cannot log in), adjust quota | `pages/admin/AdminUsers.jsx` (`/admin/users`) |
+| Organizations: approve / reject / suspend with reason, detail view | `pages/admin/AdminOrgs.jsx` (`/admin/orgs`) |
+| Question bank: filters, add / edit, approve / archive (single and bulk), CSV import with row validation and template, CSV export | `pages/admin/AdminQuestions.jsx` (`/admin/questions`) |
+| Flagged questions: open / closed, fix (deep link to the editor), resolve or dismiss with note | `pages/admin/AdminFlags.jsx` (`/admin/flags`) |
+| Mock API + audit log writer (every admin action is logged) | `api/admin.js` |
+| Strings (English + Bangla) | `i18n/p5.en.js`, `i18n/p5.bn.js` |
+
+Demo logins (log in at `/login`): `admin@vivamaze.test` / `admin123` (full access) and `editor@vivamaze.test` / `editor123` (editors only see Question bank and Flagged questions). Demo users, organizations, questions and flags are seeded on first open and marked "demo". Real sign-ups on this browser also appear in Users and Organizations. Questions a learner reports from a session appear in Flagged questions.
+
+Not connected yet: approved admin questions are not yet served to MCQ sessions (those still read `data/questions.js`); wire `getQuestion` and `createMcqSession` to the approved bank when the backend exists.
+
+Batch 2 (done):
+
+| Feature | Where |
+|---|---|
+| Content catalog: majors, employers + designations, subjects + topics. Add, edit, archive / restore, English + Bangla names, question track | `pages/admin/AdminCatalog.jsx` (`/admin/catalog`, editors allowed) |
+| Pricing and rules: personal plans, organization plans, top-up prices, free quotas and analytics unlock thresholds, coin and streak rules, validation, reset to defaults | `pages/admin/AdminPricing.jsx` (`/admin/pricing`) |
+| Payments and reports: payment list with filters + CSV, refund queue (approve / deny with reason), bank transfer confirmation, revenue charts (daily, by method, by plan), usage report | `pages/admin/AdminPayments.jsx` (`/admin/payments`) |
+| AI interview quality: auto-flags (low rating, very low score, many skipped, rating vs score mismatch, inflated score, posture noise), answer-level detail, mark fine or escalate with note | `pages/admin/AdminInterviews.jsx` (`/admin/interviews`) |
+| Staff accounts: add staff, change role (admin / editor), deactivate. Guards: cannot change yourself, at least one active admin must remain | `pages/admin/AdminStaff.jsx` (`/admin/staff`) |
+| Audit log: search, filter by person, CSV export | `pages/admin/AdminAudit.jsx` (`/admin/audit`) |
+| Mock API (own store `vm_adm2`) | `api/admin2.js` |
+| Strings (English + Bangla) | `i18n/p5b.en.js`, `i18n/p5b.bn.js` |
+
+Notes:
+- Real orders from the learner checkout appear in Payments next to demo orders. Approving a refund sets the real order to `refunded`, which the learner's Billing page shows.
+- Pricing and rules changes are saved and audit-logged, but learner pages still read the built-in constants (`PLANS`, `COIN_RULES`, `FREE_*`). When the backend exists, serve this configuration to the learner app.
+- Interview scoring in the demo is heuristic. The flags here are rule-based and meant to be replaced or supplemented by real LLM quality signals.
+- The admin panel is now feature-complete against section 4.12 of the requirements (frontend with demo data).
+
 ## Still to build
-IELTS module, full personal analytics, organization portal (plans, seats, student detail, batch analytics, PDF), payment history and invoices, notifications, admin panel.
+Optional: real audio for IELTS listening, in-browser posture detection (MediaPipe), two-factor login for organization admins, serving admin-managed content (approved questions, catalog, pricing) to the learner app once a backend exists.

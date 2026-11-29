@@ -1,8 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import en from './en';
 import bn from './bn';
+import p4en from './p4.en';
+import p4bn from './p4.bn';
+import p5en from './p5.en';
+import p5bn from './p5.bn';
+import p5ben from './p5b.en';
+import p5bbn from './p5b.bn';
 
-const dicts = { en, bn };
+const dicts = { en: { ...en, ...p4en, ...p5en, ...p5ben }, bn: { ...bn, ...p4bn, ...p5bn, ...p5bbn } };
 const Ctx = createContext(null);
 
 export function I18nProvider({ children }) {

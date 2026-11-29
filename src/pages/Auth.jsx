@@ -9,7 +9,7 @@ import { useI18n } from '../i18n';
 const isPhone = (v) => /^(\+?88)?01[3-9]\d{8}$/.test(v.replace(/[\s-]/g, ''));
 const isEmail = (v) => /^\S+@\S+\.\S+$/.test(v);
 export const isContact = (v) => isPhone(v) || isEmail(v);
-const home = (u) => (u.role === 'org' ? '/org' : u.prep ? '/dashboard' : '/onboarding');
+const home = (u) => (u.role === 'admin' ? '/admin' : u.role === 'org' ? '/org' : u.prep ? '/dashboard' : '/onboarding');
 
 function GoogleButton() {
   const { t } = useI18n();

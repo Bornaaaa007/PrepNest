@@ -35,7 +35,7 @@ export default function Dashboard() {
           <h1 style={{ fontSize: 'var(--step-3)', marginBottom: '.2rem' }}>{t('dash.hi', { name: user.name.split(' ')[0] })}</h1>
           <p className="muted" style={{ margin: 0 }}>{t('dash.target')}: <strong>{tr(emp)} · {tr(des)}</strong> <Link to="/onboarding">{t('dash.change')}</Link></p>
         </div>
-        <div className="row"><Button to="/practice/setup" disabled={out}>{t('dash.start')}</Button><Button to="/interview/setup" variant="secondary">{t('p3.dash.interview')}</Button></div>
+        <div className="row"><Button to="/practice/setup" disabled={out}>{t('dash.start')}</Button><Button to="/interview/setup" variant="secondary">{t('p3.dash.interview')}</Button><Button to="/ielts" variant="secondary">{t('p4.dash.ielts')}</Button></div>
       </div>
 
       {active && (
@@ -56,6 +56,8 @@ export default function Dashboard() {
       </div>
       {out && <div className="panel rule"><strong>{t('dash.out')}</strong> <Link to="/pricing">{t('nav.pricing')}</Link></div>}
 
+      <div className="panel row between"><div><strong>{t('p4.dash.analytics')}</strong><div className="muted">{t('p4.dash.analytics.p')}</div></div><Button to="/analytics" variant="secondary" size="small">{t('p4.nav.analytics')}</Button></div>
+
       <div className="panel">
         <h3>{t('dash.unlock.h')}</h3>
         <p className="muted">{t('dash.unlock.p')}</p>
@@ -72,7 +74,7 @@ export default function Dashboard() {
         <div className="scroll-x"><table className="table">
           <thead><tr><th>{t('res.date')}</th><th>{t('p3.rep.lang')}</th><th>{t('res.score')}</th><th>{t('p3.rep.tech')}</th><th /></tr></thead>
           <tbody>{interviews.slice(0, 5).map((r) => (
-            <tr key={r.id}><td>{new Date(r.finishedAt).toLocaleDateString()}</td><td>{r.lang === 'bn' ? 'বাংলা' : 'English'}</td><td>{r.overall}/100</td><td>{r.tech.correct}/{r.tech.total}</td><td><Link to={`/interview/report/${r.id}`}>{t('res.view')}</Link></td></tr>
+            <tr key={r.id}><td>{new Date(r.finishedAt).toLocaleDateString()}</td><td>{r.lang === 'bn' ? 'বাংলা' : 'English'}</td><td>{r.overall}/100</td><td>{r.tech.correct}/{r.tech.total}</td><td>{r.demo ? <Badge tone="amber">demo</Badge> : <Link to={`/interview/report/${r.id}`}>{t('res.view')}</Link>}</td></tr>
           ))}</tbody>
         </table></div>
       )}
@@ -91,7 +93,7 @@ export default function Dashboard() {
                   <td>{t(`mode.${r.mode}`)}{r.retry ? ` (${t('mode.retry')})` : ''}</td>
                   <td>{r.score}/{r.total}</td>
                   <td>{Math.round((r.correct / r.total) * 100)}%</td>
-                  <td><Link to={`/practice/result/${r.id}`}>{t('res.view')}</Link></td>
+                  <td>{r.demo ? <Badge tone="amber">demo</Badge> : <Link to={`/practice/result/${r.id}`}>{t('res.view')}</Link>}</td>
                 </tr>
               ))}
             </tbody>
