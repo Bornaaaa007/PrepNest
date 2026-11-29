@@ -1,0 +1,25 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import en from './en';
+import bn from './bn';
+
+const dicts = { en, bn };
+const Ctx = createContext(null);
+
+export function I18nProvider({ children }) {
+  const [lang, setLang] = useState(() => localStorage.getItem('vm_lang') || 'en');
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    localStorage.setItem('vm_lang', lang);
+  }, [lang]);
+
+  const t = useCallback((key, vars) => {
+    let s = dicts[lang][key] ?? dicts.en[key] ?? key;
+    if (vars) Object.entries(vars).forEach(([k, v]) => { s = s.split(`{${k}}`).join(v); });
+    return s;
+  }, [lang]);
+  // tr({en, bn}) picks the right language from catalog-style objects
+  const tr = useCallback((obj) => (obj ? obj[lang] || obj.en : ''), [lang]);
+  const value = useMemo(() => ({ lang, setLang, t, tr }), [lang, t, tr]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+export const useI18n = () => useContext(Ctx);

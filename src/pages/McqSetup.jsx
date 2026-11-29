@@ -1,0 +1,71 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import * as api from '../api';
+import { Button, Field, Modal } from '../components/ui';
+import { topicsFor } from '../data/questions';
+import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../i18n';
+
+export default function McqSetup() {
+  const { t } = useI18n();
+  const { user, setUser } = useAuth();
+  const nav = useNavigate();
+  const track = user.prep.track;
+  const topics = useMemo(() => topicsFor(track), [track]);
+  const [mode, setMode] = useState('practice');
+  const [count, setCount] = useState(10);
+  const [subject, setSubject] = useState(topics[0]?.subject || '');
+  const [lang, setLang] = useState('both');
+  const [negative, setNegative] = useState(track === 'bcs');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [paywall, setPaywall] = useState(user.quota.mcq <= 0);
+
+  const start = async () => {
+    setBusy(true); setErr('');
+    try {
+      const { session, user: u } = await api.createMcqSession(user, { track, mode, count: Number(count), subject, negative, lang });
+      setUser(u);
+      nav(`/practice/session/${session.id}`);
+    } catch (e) { if (e.code === 'quota') setPaywall(true); else setErr(e.message); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="page narrow stack">
+      <h1 style={{ fontSize: 'var(--step-3)' }}>{t('setup.h')}</h1>
+      <p className="muted">{t('setup.p', { n: user.quota.mcq })}</p>
+
+      <div className="choice-grid" role="radiogroup" aria-label={t('setup.mode')}>
+        {['practice', 'exam', 'topic'].map((m) => (
+          <button key={m} role="radio" aria-checked={mode === m} className={`choice ${mode === m ? 'selected' : ''}`} onClick={() => setMode(m)}>
+            <h3>{t(`mode.${m}`)}</h3><p className="muted" style={{ margin: 0 }}>{t(`mode.${m}.p`)}</p>
+          </button>
+        ))}
+      </div>
+
+      <div className="panel">
+        {mode === 'topic' && (
+          <Field label={t('setup.topic')} as="select" value={subject} onChange={(e) => setSubject(e.target.value)}>
+            {topics.map((x) => <option key={x.subject} value={x.subject}>{x.subject} ({x.count})</option>)}
+          </Field>
+        )}
+        <Field label={t('setup.count')} as="select" value={count} onChange={(e) => setCount(e.target.value)} hint={mode === 'exam' ? t('setup.time', { m: count }) : undefined}>
+          {[5, 10, 15, 20].map((n) => <option key={n} value={n}>{n}</option>)}
+        </Field>
+        <Field label={t('setup.lang')} as="select" value={lang} onChange={(e) => setLang(e.target.value)}>
+          <option value="both">{t('setup.lang.both')}</option><option value="en">English</option><option value="bn">বাংলা</option>
+        </Field>
+        <label className="check"><input type="checkbox" checked={negative} onChange={(e) => setNegative(e.target.checked)} /><span>{t('setup.neg')}</span></label>
+      </div>
+
+      {err && <p role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{err}</p>}
+      <Button loading={busy} onClick={start}>{t('setup.start')}</Button>
+
+      {paywall && (
+        <Modal title={t('pay.h')} onClose={() => setPaywall(false)} actions={<><Button variant="secondary" onClick={() => nav('/practice/mistakes')}>{t('nav.mistakes')}</Button><Button to="/pricing">{t('nav.pricing')}</Button></>}>
+          <p>{t('pay.p')}</p>
+        </Modal>
+      )}
+    </div>
+  );
+}

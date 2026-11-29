@@ -1,0 +1,62 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { AppLayout, AuthLayout, FocusLayout } from './components/Layouts';
+import { GuestOnly, RequireAuth, RequirePrep } from './components/Guards';
+import Landing from './pages/Landing';
+import { Pricing, Samples, Legal, NotFound } from './pages/Public';
+import { ChooseAccount, Login, SignupPersonal, SignupOrg, Forgot } from './pages/Auth';
+import Onboarding from './pages/Onboarding';
+import Dashboard from './pages/Dashboard';
+import Profile from './pages/Profile';
+import McqSetup from './pages/McqSetup';
+import McqSession from './pages/McqSession';
+import McqResult from './pages/McqResult';
+import MistakeNotebook from './pages/MistakeNotebook';
+import { ComingSoon, OrgHome } from './pages/Placeholders';
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<AppLayout />}>
+        <Route path="/" element={<Landing />} />
+        <Route path="/pricing" element={<Pricing />} />
+        <Route path="/samples" element={<Samples />} />
+        <Route path="/privacy" element={<Legal kind="privacy" />} />
+        <Route path="/terms" element={<Legal kind="terms" />} />
+
+        <Route element={<RequireAuth role="personal" />}>
+          <Route path="/onboarding" element={<Onboarding />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route element={<RequirePrep />}>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/practice/setup" element={<McqSetup />} />
+            <Route path="/practice/result/:id" element={<McqResult />} />
+            <Route path="/practice/mistakes" element={<MistakeNotebook />} />
+            <Route path="/interview/setup" element={<ComingSoon what="interview" />} />
+            <Route path="/ielts" element={<ComingSoon what="ielts" />} />
+          </Route>
+        </Route>
+        <Route element={<RequireAuth role="org" />}>
+          <Route path="/org" element={<OrgHome />} />
+        </Route>
+        <Route path="*" element={<NotFound />} />
+      </Route>
+
+      <Route element={<GuestOnly />}>
+        <Route element={<AuthLayout />}>
+          <Route path="/join" element={<ChooseAccount />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup/personal" element={<SignupPersonal />} />
+          <Route path="/signup/organization" element={<SignupOrg />} />
+          <Route path="/forgot" element={<Forgot />} />
+        </Route>
+      </Route>
+
+      <Route element={<RequireAuth role="personal" />}>
+        <Route element={<FocusLayout />}>
+          <Route path="/practice/session/:id" element={<McqSession />} />
+        </Route>
+      </Route>
+      <Route path="/signup" element={<Navigate to="/join" replace />} />
+    </Routes>
+  );
+}
