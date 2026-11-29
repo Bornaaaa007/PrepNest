@@ -4,6 +4,7 @@ import DeviceCheck from '../components/DeviceCheck';
 import { Badge, Button, Field } from '../components/ui';
 import { createInterview, parseCv } from '../api/part3';
 import { findMajor } from '../data/catalog';
+import { available, orgAllowance } from '../api/quota';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 
@@ -44,7 +45,7 @@ export default function InterviewSetup() {
     } catch (e) { setErr(e.message); setBusy(false); }
   };
 
-  if (user.quota.interview <= 0) return (
+  if (available(user, 'interview') <= 0) return (
     <div className="page narrow"><div className="empty"><h2>{t('p2.int.out')}</h2><Button to="/pricing">{t('nav.pricing')}</Button></div></div>
   );
 
@@ -52,7 +53,8 @@ export default function InterviewSetup() {
   return (
     <div className="page narrow stack">
       <h1 style={{ fontSize: 'var(--step-3)' }}>{t('p2.int.h')}</h1>
-      <p className="muted">{t('p2.int.left', { n: user.quota.interview })}</p>
+      <p className="muted">{t('p2.int.left', { n: available(user, 'interview') })}</p>
+      {orgAllowance(user)?.interview > 0 && <p style={{ margin: 0 }}><Badge>{t('p6.pool.used', { org: user.org.name, n: orgAllowance(user).interview })}</Badge></p>}
 
       <div className="panel">
         <h3>1. {t('p2.int.settings')}</h3>

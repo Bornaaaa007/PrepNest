@@ -1,7 +1,7 @@
 // Mock API for the Admin Panel (Batch 1: users, organizations, question bank, flagged questions, audit log).
 // Same rule as the other api files: keep function names, swap bodies for fetch() calls later.
 // Demo data lives in localStorage key `vm_adm`; real sign-ups from `vm_users` are merged in so you can moderate them too.
-import { questions as baseQuestions } from '../data/questions';
+import { questions } from '../data/questions';
 
 const delay = (ms = 200) => new Promise((r) => setTimeout(r, ms));
 const read = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } };
@@ -10,6 +10,7 @@ const uid = (p) => `${p}_${Math.random().toString(36).slice(2, 9)}`;
 const fail = (code, message) => Object.assign(new Error(message), { code });
 const DAY = 864e5;
 const KEY = 'vm_adm';
+const baseQuestions = structuredClone(questions); // built-in bank, before admin changes are overlaid
 
 // ---------- demo staff accounts (seeded into vm_users on first login attempt) ----------
 export const STAFF_DEMO = [
@@ -73,8 +74,8 @@ function seed() {
   const audit = [{ id: uid('a'), at: now - 2 * DAY, actor: 'system', role: 'system', action: 'seed', target: 'demo data', detail: 'Demo data created' }];
   return { v: 1, users, orgs, questions, flags, flagState: {}, audit };
 }
-function load() { let s = read(KEY, null); if (!s) { s = seed(); write(KEY, s); } return s; }
-const save = (s) => write(KEY, s);
+function load() { let s = read(KEY, null); if (!s) { s = seed(); save(s); } return s; }
+const save = (s) => { write(KEY, s); window.dispatchEvent(new Event('vm:content')); };
 export async function resetAdminDemo() { localStorage.removeItem(KEY); load(); }
 
 function logAudit(s, actor, action, target, detail = '') {

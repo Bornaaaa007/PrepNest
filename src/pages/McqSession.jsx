@@ -26,6 +26,7 @@ export default function McqSession() {
   useEffect(() => {
     api.getSession(id).then((x) => {
       if (!x || x.userId !== user.id) nav('/dashboard', { replace: true });
+      else if (x.status === 'void') nav('/dashboard', { replace: true });
       else if (x.status === 'done') nav(`/practice/result/${id}`, { replace: true });
       else setS(x);
     });

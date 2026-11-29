@@ -7,8 +7,10 @@ import p5en from './p5.en';
 import p5bn from './p5.bn';
 import p5ben from './p5b.en';
 import p5bbn from './p5b.bn';
+import p6en from './p6.en';
+import p6bn from './p6.bn';
 
-const dicts = { en: { ...en, ...p4en, ...p5en, ...p5ben }, bn: { ...bn, ...p4bn, ...p5bn, ...p5bbn } };
+const dicts = { en: { ...en, ...p4en, ...p5en, ...p5ben, ...p6en }, bn: { ...bn, ...p4bn, ...p5bn, ...p5bbn, ...p6bn } };
 const Ctx = createContext(null);
 
 export function I18nProvider({ children }) {

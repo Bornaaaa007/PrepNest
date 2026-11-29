@@ -3,7 +3,8 @@
  * To go live: keep the function names, replace each body with a fetch() call.
  * Demo values: OTP is always 123456. Referral codes: DEMO100 (valid), FULL001 (seats full), OLD2020 (expired).
  */
-import { questions } from '../data/questions';
+import { questions, bank } from '../data/questions';
+import { available, spend } from './quota';
 import { ensureStaffSeed } from './admin';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
@@ -22,10 +23,13 @@ const REFERRALS = {
   FULL001: { org: 'Motijheel Coaching Hub', status: 'full' },
   OLD2020: { org: 'Old Batch Institute', status: 'expired' },
 };
-export const FREE_MCQ = 2;
-export const FREE_INTERVIEW = 1;
-export const UNLOCK_MCQ = 5;
-export const UNLOCK_INTERVIEW = 5;
+export let FREE_MCQ = 2;
+export let FREE_INTERVIEW = 1;
+export let UNLOCK_MCQ = 5;
+export let UNLOCK_INTERVIEW = 5;
+export function setQuotas(q) {
+  FREE_MCQ = q.freeMcq; FREE_INTERVIEW = q.freeInterview; UNLOCK_MCQ = q.unlockMcq; UNLOCK_INTERVIEW = q.unlockInterview;
+}
 
 // ---------- auth ----------
 export async function sendOtp(target) {
@@ -85,13 +89,35 @@ export async function signupOrg(form) {
   write('vm_users', [...users, user]);
   return publicUser(user);
 }
-export async function login(identifier, password) {
+export async function login(identifier, password, otp) {
   await delay();
   ensureStaffSeed(hash); // demo staff: admin@vivamaze.test / admin123, editor@vivamaze.test / editor123
   const user = read('vm_users', []).find((u) => u.key === normalize(identifier));
   if (!user || user.password !== hash(password)) throw fail('credentials', 'Phone, email or password is incorrect.');
   if (user.suspended) throw fail('suspended', 'This account is suspended. Contact support.');
+  if (user.twoFactor) { // FR-1.5: second step for organization admins
+    if (!otp) throw fail('2fa', 'Enter your verification code.');
+    const backup = hash(otp.trim().toUpperCase());
+    if (user.twoFactor.backup.includes(backup)) { // each backup code works once
+      const next = { ...user.twoFactor, backup: user.twoFactor.backup.filter((x) => x !== backup) };
+      return updateUser(user.id, { twoFactor: next });
+    }
+    if (otp !== OTP_DEMO) throw fail('otp', 'That code is not correct. Check the code and try again.');
+  }
   return publicUser(user);
+}
+/** Turns 2FA on after the code is verified. Returns the one-time backup codes (shown once). */
+export async function enableTwoFactor(id, otp) {
+  await delay();
+  if (otp !== OTP_DEMO) throw fail('otp', 'That code is not correct. Check the code and try again.');
+  const codes = Array.from({ length: 5 }, () => Math.random().toString(36).slice(2, 10).toUpperCase().padEnd(8, 'X'));
+  const user = await updateUser(id, { twoFactor: { enabledAt: Date.now(), backup: codes.map(hash) } });
+  return { user, codes };
+}
+export async function disableTwoFactor(id, otp) {
+  await delay();
+  if (otp !== OTP_DEMO) throw fail('otp', 'That code is not correct. Check the code and try again.');
+  return updateUser(id, { twoFactor: null });
 }
 export async function resetPassword(identifier, newPassword) {
   await delay();
@@ -142,11 +168,11 @@ export async function exportUserData(id) {
 
 // ---------- MCQ ----------
 const shuffle = (a) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
-export const getQuestion = (id) => questions.find((x) => x.id === id);
+export const getQuestion = (id) => bank.get(id);
 
 export async function createMcqSession(user, { track, mode, count, subject, negative, lang }) {
   await delay(200);
-  if (user.quota.mcq <= 0) throw fail('quota', 'No free MCQ sessions left.');
+  if (available(user, 'mcq') <= 0) throw fail('quota', 'No free MCQ sessions left.');
   let pool = questions.filter((x) => x.tracks.includes(track));
   if (subject && mode === 'topic') pool = pool.filter((x) => x.subject === subject);
   if (lang && lang !== 'both') pool = pool.filter((x) => x.lang === lang);
@@ -165,13 +191,17 @@ async function startSession(user, { ids, mode, negative, label, retry }) {
     answers: {}, marked: [], index: 0, elapsed: 0,
     durationSec: mode === 'exam' ? ids.length * 60 : null, status: 'active', createdAt: Date.now(),
   };
+  // Retry sessions do not use up a session; they are revision. Otherwise the organization pool is used first (FR-10.6).
+  const charge = retry ? null : spend(user, 'mcq');
+  if (charge) session.funding = charge.source;
   write(`vm_session_${session.id}`, session);
-  // Retry sessions do not use up a free session; they are revision.
-  const updatedUser = retry ? user : await updateUser(user.id, { quota: { ...user.quota, mcq: user.quota.mcq - 1 } });
+  const updatedUser = charge ? await updateUser(user.id, charge.patch) : user;
   return { session, user: updatedUser };
 }
 export async function getSession(id) { return read(`vm_session_${id}`, null); }
-export async function saveSession(session) { write(`vm_session_${session.id}`, session); }
+export async function saveSession(session) {
+  if (read(`vm_session_${session.id}`, null)?.status !== 'void') write(`vm_session_${session.id}`, session); // an admin may have cancelled it
+}
 
 export async function submitSession(session) {
   await delay(300);

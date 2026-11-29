@@ -5,6 +5,7 @@ import { getUser, updateUser, listResults, getQuestion, getMistakes } from './in
 import { listInterviews, getRewards, canClaim } from './part3';
 import { listOrders, PLANS } from './part2';
 import { questions } from '../data/questions';
+import { available } from './quota';
 import { rawToBand, roundBand } from '../data/ielts';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
@@ -18,7 +19,8 @@ const DAY = 864e5;
 // =====================================================================
 // 1. IELTS (FR-7.1 to FR-7.7). IELTS credits are separate from job-prep quotas (FR-7.7).
 // =====================================================================
-export const IELTS_FREE = 3;
+export let IELTS_FREE = 3;
+export const setIeltsFree = (n) => { IELTS_FREE = n; };
 export const IELTS_PACK = { id: 'ielts-pack', en: 'IELTS pack', bn: 'আইইএলটিএস প্যাক', mcq: 0, interview: 0, ielts: 5, price: 300 };
 export const ieltsCredits = (user) => user.ieltsQuota ?? IELTS_FREE;
 
@@ -236,7 +238,7 @@ export async function syncNotifications(user) {
   const rw = getRewards(user);
   if (canClaim(user)) pushNotification(id, { key: `streak_${today}`, type: 'streak', title: { en: 'Claim today\'s coins', bn: 'আজকের কয়েন নিন' }, body: { en: rw.streak ? `Keep your ${rw.streak}-day streak going.` : 'Log in each day to build a streak.', bn: rw.streak ? `আপনার ${rw.streak} দিনের স্ট্রিক ধরে রাখুন।` : 'স্ট্রিক গড়তে প্রতিদিন লগইন করুন।' }, link: '/rewards' });
   if (rw.pendingFree > 0) pushNotification(id, { key: `reward_${rw.pendingFree}_${rw.best}`, type: 'reward', title: { en: 'A free session is waiting', bn: 'একটি ফ্রি সেশন অপেক্ষা করছে' }, body: { en: 'Your streak reward is ready. Choose it on the Rewards page.', bn: 'আপনার স্ট্রিক রিওয়ার্ড প্রস্তুত। রিওয়ার্ড পেজে বেছে নিন।' }, link: '/rewards' });
-  if (user.quota.mcq <= 1 || user.quota.interview <= 0) pushNotification(id, { key: `low_${user.quota.mcq}_${user.quota.interview}`, type: 'balance', title: { en: 'Sessions running low', bn: 'সেশন কমে আসছে' }, body: { en: `You have ${user.quota.mcq} MCQ and ${user.quota.interview} interview sessions left.`, bn: `আপনার ${user.quota.mcq}টি MCQ ও ${user.quota.interview}টি ইন্টারভিউ সেশন বাকি।` }, link: '/pricing' });
+  if (available(user, 'mcq') <= 1 || available(user, 'interview') <= 0) pushNotification(id, { key: `low_${available(user, 'mcq')}_${available(user, 'interview')}`, type: 'balance', title: { en: 'Sessions running low', bn: 'সেশন কমে আসছে' }, body: { en: `You have ${available(user, 'mcq')} MCQ and ${available(user, 'interview')} interview sessions left.`, bn: `আপনার ${available(user, 'mcq')}টি MCQ ও ${available(user, 'interview')}টি ইন্টারভিউ সেশন বাকি।` }, link: '/pricing' });
   (await listInterviews(id)).filter((r) => !r.demo).forEach((r) => pushNotification(id, { key: `rep_${r.id}`, type: 'report', title: { en: 'Interview report ready', bn: 'ইন্টারভিউ রিপোর্ট প্রস্তুত' }, body: { en: `Your interview scored ${r.overall}/100.`, bn: `আপনার ইন্টারভিউ স্কোর ${r.overall}/100।` }, link: `/interview/report/${r.id}` }));
   (await listOrders(id)).forEach((o) => {
     if (o.status === 'paid') pushNotification(id, { key: `pay_${o.id}`, type: 'payment', title: { en: 'Payment received', bn: 'পেমেন্ট গৃহীত হয়েছে' }, body: { en: `Tk ${o.amount} paid. Invoice is ready.`, bn: `Tk ${o.amount} পরিশোধিত। ইনভয়েস প্রস্তুত।` }, link: `/billing/invoice/${o.id}` });
