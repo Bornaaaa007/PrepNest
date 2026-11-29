@@ -171,5 +171,20 @@ Notes:
 - Interview scoring in the demo is heuristic. The flags here are rule-based and meant to be replaced or supplemented by real LLM quality signals.
 - The admin panel is now feature-complete against section 4.12 of the requirements (frontend with demo data).
 
+## Part 6, batch 1 (done)
+
+| Feature | Where |
+|---|---|
+| Approved admin questions are served to MCQ sessions; archived questions, subjects and topics are hidden but old results still open | `api/live.js`, `data/questions.js` |
+| Admin catalog, plans, organization plans, top-up prices, free quotas, unlock thresholds and coin rules now apply to learner pages | `api/live.js` |
+| Organization students use the organization allowance before personal sessions, with a notice when it runs out (FR-10.6) | `api/quota.js`, dashboard and setup pages |
+| Optional two-factor login for organization admins, with one-time backup codes (FR-1.5) | `components/TwoFactorPanel.jsx`, `/org` Security tab, `pages/Auth.jsx` |
+| Admin referral codes: all codes, usage log, suspicious flag, activate / deactivate with reason, CSV | `pages/admin/AdminCodes.jsx` (`/admin/codes`) |
+| Admin sessions: MCQ and interview list, refund or cancel with reason, CSV | `pages/admin/AdminSessions.jsx` (`/admin/sessions`), `api/admin3.js` |
+
+Demo notes:
+- This replaces the earlier "not connected yet" notes about admin questions, pricing and catalog. Fixed marketing text (for example on the landing page) does not follow the quota settings yet.
+- Two-factor demo code is `123456`. Seats go to students in joining order. Quota and 2FA checks must be enforced by the server in production.
+
 ## Still to build
-Optional: real audio for IELTS listening, in-browser posture detection (MediaPipe), two-factor login for organization admins, serving admin-managed content (approved questions, catalog, pricing) to the learner app once a backend exists.
+In-browser posture detection (MediaPipe), real audio for IELTS listening, math and code snippets in questions (FR-5.4), and a full check of Bangla coverage and mobile layout.

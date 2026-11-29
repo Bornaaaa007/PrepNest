@@ -12,7 +12,7 @@ export default function Checkout() {
   const { planId } = useParams();
   const { t, tr } = useI18n();
   const { user, setUser } = useAuth();
-  const plan = PLANS.find((p) => p.id === planId);
+  const plan = PLANS.find((p) => p.id === planId && p.active !== false);
   const [method, setMethod] = useState('bkash');
   const [account, setAccount] = useState('');
   const [status, setStatus] = useState('form'); // form | processing | success | failed

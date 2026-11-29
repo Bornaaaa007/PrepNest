@@ -1,0 +1,52 @@
+// Serves admin-managed content (approved questions, catalog, pricing and rules) to the learner app.
+// Demo: reads the admin stores in localStorage. Real build: replace with GET /content and GET /config.
+import { questions, bank } from '../data/questions';
+import { majors, employers } from '../data/catalog';
+import { PLANS } from './part2';
+import { COIN_RULES } from './part3';
+import { ORG_PLANS, TOPUP, ANALYTICS_MIN, setIeltsFree, IELTS_FREE } from './part4';
+import { setQuotas, FREE_MCQ, FREE_INTERVIEW, UNLOCK_MCQ, UNLOCK_INTERVIEW } from './index';
+
+const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const swap = (target, next) => target.splice(0, target.length, ...next);
+let base; // built-in defaults, captured before the first overlay
+
+export function applyLive() {
+  base ||= structuredClone({
+    questions, majors, employers, PLANS, ORG_PLANS, TOPUP, COIN_RULES,
+    quotas: { freeMcq: FREE_MCQ, freeInterview: FREE_INTERVIEW, freeIelts: IELTS_FREE, unlockMcq: UNLOCK_MCQ, unlockInterview: UNLOCK_INTERVIEW },
+  });
+  const content = read('vm_adm');
+  const admin = read('vm_adm2');
+  const catalog = admin?.catalog;
+  const config = admin?.config;
+
+  // Archived subjects / topics hide their questions from new sessions.
+  const off = new Set();
+  catalog?.subjects.forEach((s) => {
+    if (s.active === false) off.add(s.en);
+    s.topics.forEach((x) => { if (x.active === false) off.add(`${s.en}/${x.en}`); });
+  });
+  const all = content?.questions || base.questions;
+  bank.clear();
+  [...base.questions, ...all].forEach((q) => bank.set(q.id, q)); // old results can still open archived questions
+  swap(questions, all.filter((q) => (!q.status || q.status === 'approved') && !off.has(q.subject) && !off.has(`${q.subject}/${q.topic}`)));
+
+  swap(majors, catalog?.majors || base.majors);
+  swap(employers, catalog?.employers || base.employers);
+
+  swap(PLANS, config?.plans || base.PLANS);
+  swap(ORG_PLANS, config?.orgPlans || base.ORG_PLANS);
+  Object.assign(TOPUP, base.TOPUP, config?.topup);
+  Object.assign(COIN_RULES, base.COIN_RULES, config?.coins);
+  const q = { ...base.quotas, ...config?.quotas };
+  setQuotas(q);
+  setIeltsFree(q.freeIelts);
+  Object.assign(ANALYTICS_MIN, { mcq: q.unlockMcq, interview: q.unlockInterview });
+}
+
+export function startLiveContent() {
+  applyLive();
+  window.addEventListener('vm:content', applyLive); // saved in this tab
+  window.addEventListener('storage', applyLive); // saved in another tab
+}

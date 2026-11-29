@@ -6,6 +6,9 @@ import { I18nProvider } from './i18n';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './components/Toast';
 import './styles/global.css';
+import { startLiveContent } from './api/live';
+
+startLiveContent();
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>

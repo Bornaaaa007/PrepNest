@@ -44,17 +44,17 @@ export default function Onboarding() {
 
       {step === 0 && (
         <div className="option-list">
-          {majors.map((m) => <button key={m.id} className={`choice ${sel.major === m.id ? 'selected' : ''}`} onClick={() => pick({ major: m.id, readiness: null })}>{tr(m)}</button>)}
+          {majors.filter((m) => m.active !== false).map((m) => <button key={m.id} className={`choice ${sel.major === m.id ? 'selected' : ''}`} onClick={() => pick({ major: m.id, readiness: null })}>{tr(m)}</button>)}
         </div>
       )}
       {step === 1 && (
         <div className="option-list">
-          {employers.map((e) => <button key={e.id} className={`choice ${sel.employer === e.id ? 'selected' : ''}`} onClick={() => pick({ employer: e.id, designation: '', readiness: null })}>{tr(e)}</button>)}
+          {employers.filter((e) => e.active !== false && e.designations.some((d) => d.active !== false)).map((e) => <button key={e.id} className={`choice ${sel.employer === e.id ? 'selected' : ''}`} onClick={() => pick({ employer: e.id, designation: '', readiness: null })}>{tr(e)}</button>)}
         </div>
       )}
       {step === 2 && (
         <div className="option-list">
-          {employer.designations.map((d) => <button key={d.id} className={`choice ${sel.designation === d.id ? 'selected' : ''}`} onClick={() => pickDesignation(d)}>{tr(d)}</button>)}
+          {employer.designations.filter((d) => d.active !== false).map((d) => <button key={d.id} className={`choice ${sel.designation === d.id ? 'selected' : ''}`} onClick={() => pickDesignation(d)}>{tr(d)}</button>)}
         </div>
       )}
       {step === 3 && (

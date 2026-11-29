@@ -43,6 +43,9 @@ export const questions = [
   q('q31', ['tech'], 'Operating Systems', 'Scheduling', 'hard', 'en', 'Which scheduling algorithm can cause starvation of long processes?', ['Round Robin', 'First Come First Served', 'Shortest Job First', 'None of these'], 2, 'If short jobs keep arriving, Shortest Job First may never schedule a long job.'),
 ];
 
+// Every known question by id (includes archived ones, filled by api/live.js).
+export const bank = new Map(questions.map((x) => [x.id, x]));
+
 export const topicsFor = (track) => {
   const map = new Map();
   questions.filter((x) => x.tracks.includes(track)).forEach((x) => {

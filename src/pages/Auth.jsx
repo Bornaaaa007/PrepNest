@@ -50,15 +50,29 @@ export function Login() {
   const [f, setF] = useState({ id: '', pw: '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [second, setSecond] = useState(false); // two-factor step
+  const [otp, setOtp] = useState('');
   const submit = async (e) => {
     e.preventDefault();
     setErr(''); setBusy(true);
     try {
-      const u = await api.login(f.id, f.pw);
+      const u = await api.login(f.id, f.pw, second ? otp.trim() : undefined);
       signIn(u);
       nav(loc.state?.from && u.role === 'personal' ? loc.state.from : home(u), { replace: true });
-    } catch (ex) { setErr(ex.message); } finally { setBusy(false); }
+    } catch (ex) {
+      if (ex.code === '2fa') setSecond(true); else setErr(ex.message);
+    } finally { setBusy(false); }
   };
+  if (second) return (
+    <form onSubmit={submit} className="stack">
+      <h1 style={{ fontSize: 'var(--step-3)' }}>{t('p6.2fa.h')}</h1>
+      <p>{t('p6.2fa.login')}</p>
+      <Field label={t('p6.2fa.code')} value={otp} onChange={(e) => setOtp(e.target.value)} error={err} autoComplete="one-time-code" autoFocus />
+      <p className="hint muted">{t('auth.otp.demo', { code: api.OTP_DEMO })}</p>
+      <Button block loading={busy} disabled={otp.trim().length < 6}>{t('auth.otp.cta')}</Button>
+      <Button type="button" variant="ghost" onClick={() => { setSecond(false); setOtp(''); setErr(''); }}>{t('auth.back')}</Button>
+    </form>
+  );
   return (
     <form onSubmit={submit} noValidate>
       <h1 style={{ fontSize: 'var(--step-3)' }}>{t('auth.login.h')}</h1>

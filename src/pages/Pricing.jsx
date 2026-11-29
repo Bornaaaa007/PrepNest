@@ -19,7 +19,7 @@ export default function Pricing() {
           <p>{t('pricing.free.p')}</p>
           <Button to="/join" block>{t('landing.cta')}</Button>
         </div>
-        {PLANS.map((p) => (
+        {PLANS.filter((p) => p.active !== false).map((p) => (
           <div className="panel" key={p.id}>
             <h3>{tr(p)}</h3>
             <p style={{ font: '800 2rem var(--font-head)', margin: '0 0 .4rem' }}>Tk {p.price}</p>

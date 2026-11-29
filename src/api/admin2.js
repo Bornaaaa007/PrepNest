@@ -18,18 +18,21 @@ const fail = (code, message) => Object.assign(new Error(message), { code });
 const slug = (s) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || uid('x');
 const DAY = 864e5;
 const KEY = 'vm_adm2';
+// built-in defaults, copied before admin changes are overlaid on the shared objects
+const BASE = structuredClone({ majors, employers, questions, PLANS, ORG_PLANS, TOPUP, COIN_RULES });
+const BASE_QUOTAS = { freeMcq: FREE_MCQ, freeInterview: FREE_INTERVIEW, freeIelts: IELTS_FREE, unlockMcq: UNLOCK_MCQ, unlockInterview: UNLOCK_INTERVIEW };
 const rng = (seed) => { let s = seed; return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296; };
 const act = (x) => ({ ...x, active: x.active !== false });
 
 // =====================================================================
 // Seed
 // =====================================================================
-const defaultConfig = () => ({
-  plans: PLANS.map((p) => ({ ...p, active: true })),
-  orgPlans: ORG_PLANS.map((p) => ({ ...p, active: true })),
-  topup: { ...TOPUP },
-  quotas: { freeMcq: FREE_MCQ, freeInterview: FREE_INTERVIEW, freeIelts: IELTS_FREE, unlockMcq: UNLOCK_MCQ, unlockInterview: UNLOCK_INTERVIEW },
-  coins: { ...COIN_RULES },
+const defaultConfig = () => structuredClone({
+  plans: BASE.PLANS.map((p) => ({ ...p, active: true })),
+  orgPlans: BASE.ORG_PLANS.map((p) => ({ ...p, active: true })),
+  topup: BASE.TOPUP,
+  quotas: BASE_QUOTAS,
+  coins: BASE.COIN_RULES,
 });
 const NAMES = ['Rahim Uddin', 'Nusrat Jahan', 'Tanvir Ahmed', 'Sadia Islam', 'Mahmudul Hasan', 'Farhana Akter', 'Imran Hossain', 'Sabbir Khan', 'Tasnim Sultana', 'Arif Chowdhury'];
 const METHODS = ['bkash', 'nagad', 'rocket', 'card', 'bank'];
@@ -37,13 +40,13 @@ const METHODS = ['bkash', 'nagad', 'rocket', 'card', 'bank'];
 function seed() {
   const r = rng(7); const now = Date.now();
   const subjects = {};
-  questions.forEach((q) => { (subjects[q.subject] ||= new Set()).add(q.topic); });
+  BASE.questions.forEach((q) => { (subjects[q.subject] ||= new Set()).add(q.topic); });
   const catalog = {
-    majors: majors.map((m) => act(m)),
-    employers: employers.map((e) => act({ ...e, designations: e.designations.map(act) })),
+    majors: BASE.majors.map((m) => act(m)),
+    employers: BASE.employers.map((e) => act({ ...e, designations: e.designations.map(act) })),
     subjects: Object.entries(subjects).map(([name, topics]) => ({ id: slug(name), en: name, bn: '', active: true, topics: [...topics].map((t) => ({ id: slug(t), en: t, bn: '', active: true })) })),
   };
-  const sale = PLANS.filter((p) => p.price);
+  const sale = BASE.PLANS.filter((p) => p.price);
   const orders = Array.from({ length: 30 }, (_, i) => {
     const plan = sale[Math.floor(r() * sale.length)]; const method = METHODS[Math.floor(r() * METHODS.length)];
     let status = 'paid';
@@ -66,8 +69,8 @@ function seed() {
   }));
   return { v: 1, catalog, config: defaultConfig(), orders, interviews, orderState: {}, reviews: {} };
 }
-function load() { let s = read(KEY, null); if (!s) { s = seed(); write(KEY, s); } return s; }
-const save = (s) => write(KEY, s);
+function load() { let s = read(KEY, null); if (!s) { s = seed(); save(s); } return s; }
+const save = (s) => { write(KEY, s); window.dispatchEvent(new Event('vm:content')); };
 export async function resetAdmin2Demo() { localStorage.removeItem(KEY); load(); }
 
 // =====================================================================

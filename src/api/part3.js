@@ -2,6 +2,7 @@
 // Same rule as the other api files: keep function names, swap bodies for fetch() calls later.
 // NOTE: interview scoring here is a simple keyword/heuristic DEMO. The real system sends the transcript to an LLM with the rubric.
 import { updateUser } from './index';
+import { available, spend } from './quota';
 import { basics, levelFor } from '../data/basics';
 import { buildQuestions, common } from '../data/interviewBank';
 
@@ -44,7 +45,7 @@ export async function parseCv(file, user, majorLabel) {
 
 export async function createInterview(user, { lang, subtitles, minutes, audioOnly, cv, allowRecording }) {
   await delay(300);
-  if (user.quota.interview <= 0) throw fail('quota', 'No mock interviews left.');
+  if (available(user, 'interview') <= 0) throw fail('quota', 'No mock interviews left.');
   const track = user.prep?.track || 'bcs';
   const questions = buildQuestions({ track, minutes, cv });
   const session = {
@@ -52,12 +53,16 @@ export async function createInterview(user, { lang, subtitles, minutes, audioOnl
     cv: cv || null, track, designation: user.prep?.designation, employer: user.prep?.employer,
     questions, answers: [], alerts: [], index: 0, followupsUsed: 0, elapsed: 0, status: 'active', createdAt: Date.now(),
   };
+  const charge = spend(user, 'interview');
+  session.funding = charge.source;
   write(`vm_interview_${session.id}`, session);
-  const updated = await updateUser(user.id, { quota: { ...user.quota, interview: user.quota.interview - 1 } });
+  const updated = await updateUser(user.id, charge.patch);
   return { session, user: updated };
 }
 export async function getInterview(id) { return read(`vm_interview_${id}`, null); }
-export async function saveInterview(s) { write(`vm_interview_${s.id}`, s); }
+export async function saveInterview(s) {
+  if (read(`vm_interview_${s.id}`, null)?.status !== 'void') write(`vm_interview_${s.id}`, s);
+}
 export async function findActiveInterview(userId) {
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);

@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as api from '../api';
-import { Button, Field, Modal } from '../components/ui';
+import { Badge, Button, Field, Modal } from '../components/ui';
 import { topicsFor } from '../data/questions';
+import { available, orgAllowance } from '../api/quota';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 
@@ -19,7 +20,7 @@ export default function McqSetup() {
   const [negative, setNegative] = useState(track === 'bcs');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [paywall, setPaywall] = useState(user.quota.mcq <= 0);
+  const [paywall, setPaywall] = useState(available(user, 'mcq') <= 0);
 
   const start = async () => {
     setBusy(true); setErr('');
@@ -33,7 +34,8 @@ export default function McqSetup() {
   return (
     <div className="page narrow stack">
       <h1 style={{ fontSize: 'var(--step-3)' }}>{t('setup.h')}</h1>
-      <p className="muted">{t('setup.p', { n: user.quota.mcq })}</p>
+      <p className="muted">{t('setup.p', { n: available(user, 'mcq') })}</p>
+      {orgAllowance(user)?.mcq > 0 && <p style={{ margin: 0 }}><Badge>{t('p6.pool.used', { org: user.org.name, n: orgAllowance(user).mcq })}</Badge></p>}
 
       <div className="choice-grid" role="radiogroup" aria-label={t('setup.mode')}>
         {['practice', 'exam', 'topic'].map((m) => (

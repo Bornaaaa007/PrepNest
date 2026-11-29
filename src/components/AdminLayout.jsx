@@ -8,6 +8,8 @@ export const ADMIN_NAV = [
   { to: '/admin', key: 'overview', end: true, roles: ['admin'] },
   { to: '/admin/users', key: 'users', roles: ['admin'] },
   { to: '/admin/orgs', key: 'orgs', roles: ['admin'] },
+  { to: '/admin/codes', key: 'codes', roles: ['admin'] },
+  { to: '/admin/sessions', key: 'sessions', roles: ['admin'] },
   { to: '/admin/questions', key: 'questions', roles: ['admin', 'editor'] },
   { to: '/admin/flags', key: 'flags', roles: ['admin', 'editor'] },
   { to: '/admin/catalog', key: 'catalog', roles: ['admin', 'editor'] },

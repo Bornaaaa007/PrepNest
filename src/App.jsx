@@ -13,6 +13,8 @@ import AdminPayments from './pages/admin/AdminPayments';
 import AdminInterviews from './pages/admin/AdminInterviews';
 import AdminStaff from './pages/admin/AdminStaff';
 import AdminAudit from './pages/admin/AdminAudit';
+import AdminCodes from './pages/admin/AdminCodes';
+import AdminSessions from './pages/admin/AdminSessions';
 import Landing from './pages/Landing';
 import { ChooseAccount, Login, SignupPersonal, SignupOrg, Forgot } from './pages/Auth';
 import Onboarding from './pages/Onboarding';
@@ -101,6 +103,8 @@ export default function App() {
             <Route path="payments" element={<AdminPayments />} />
             <Route path="pricing" element={<AdminPricing />} />
             <Route path="staff" element={<AdminStaff />} />
+            <Route path="codes" element={<AdminCodes />} />
+            <Route path="sessions" element={<AdminSessions />} />
             <Route path="audit" element={<AdminAudit />} />
           </Route>
           <Route path="questions" element={<AdminQuestions />} />

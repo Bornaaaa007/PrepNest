@@ -4,6 +4,7 @@ import * as p4 from '../api/part4';
 import { getUser } from '../api';
 import { BarList, LineChart } from '../components/charts';
 import { BillingTable } from './Billing';
+import TwoFactorPanel from '../components/TwoFactorPanel';
 import { Badge, Button, EmptyState, Field, Loading, Modal, ProgressBar } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -19,7 +20,7 @@ function downloadCsv(rows, name) {
   URL.revokeObjectURL(url);
 }
 
-const TABS = ['overview', 'plan', 'codes', 'students', 'analytics', 'billing'];
+const TABS = ['overview', 'plan', 'codes', 'students', 'analytics', 'billing', 'security'];
 
 export default function OrgPortal() {
   const { t, tr } = useI18n();
@@ -60,16 +61,17 @@ export default function OrgPortal() {
         <div className="row"><Badge>{t('p2.approved')}</Badge>{plan && <Badge tone={daysLeft < 8 ? 'amber' : ''}>{t('p4.org.expires', { n: Math.max(daysLeft, 0) })}</Badge>}</div>
       </div>
       <div className="row no-print" role="tablist">
-        {TABS.map((k) => <button key={k} role="tab" aria-selected={tab === k} className={`btn small ${tab === k ? '' : 'secondary'}`} onClick={() => setTab(k)}>{t(`p4.org.tab.${k}`)}</button>)}
+        {TABS.map((k) => <button key={k} role="tab" aria-selected={tab === k} className={`btn small ${tab === k ? '' : 'secondary'}`} onClick={() => setTab(k)}>{t(k === 'security' ? 'p6.org.security' : `p4.org.tab.${k}`)}</button>)}
       </div>
 
-      {!plan && tab !== 'plan' && tab !== 'billing' && <div className="panel rule row between"><span>{t('p4.org.noplan')}</span><Button size="small" onClick={() => setTab('plan')}>{t('p4.org.tab.plan')}</Button></div>}
+      {!plan && tab !== 'plan' && tab !== 'billing' && tab !== 'security' && <div className="panel rule row between"><span>{t('p4.org.noplan')}</span><Button size="small" onClick={() => setTab('plan')}>{t('p4.org.tab.plan')}</Button></div>}
       {tab === 'overview' && <Overview {...{ students, codes, plan, usedMcq, usedInt, batch, daysLeft, t }} />}
       {tab === 'plan' && <PlanTab {...{ user, plan, students, reload: load, t, tr, toast }} />}
       {tab === 'codes' && <CodesTab {...{ user, codes, plan, students, reload: load, t, toast }} />}
       {tab === 'students' && <StudentsTab {...{ user, students, codes, reload: load, t, toast }} />}
       {tab === 'analytics' && <BatchTab {...{ students, batch, t }} />}
       {tab === 'billing' && <BillingTable compact />}
+      {tab === 'security' && <TwoFactorPanel />}
     </div>
   );
 }
@@ -121,7 +123,7 @@ function PlanTab({ user, plan, students, reload, t, tr, toast }) {
       )}
       {methods}
       <div className="grid three">
-        {p4.ORG_PLANS.map((p) => (
+        {p4.ORG_PLANS.filter((p) => p.active !== false).map((p) => (
           <div className="panel" key={p.id}>
             <h3>{tr(p)}</h3>
             <p style={{ font: '800 1.8rem var(--font-head)', margin: '0 0 .4rem' }}>Tk {p.price.toLocaleString()}</p>

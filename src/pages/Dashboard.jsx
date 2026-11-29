@@ -5,6 +5,7 @@ import { listInterviews } from '../api/part3';
 import RewardCard from '../components/RewardCard';
 import { Badge, Button, EmptyState, Loading, ProgressBar } from '../components/ui';
 import { findDesignation, findEmployer } from '../data/catalog';
+import { available, orgAllowance } from '../api/quota';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 
@@ -26,7 +27,8 @@ export default function Dashboard() {
   const real = results.filter((r) => !r.retry);
   const emp = findEmployer(user.prep.employer);
   const des = findDesignation(user.prep.employer, user.prep.designation);
-  const out = user.quota.mcq <= 0;
+  const out = available(user, 'mcq') <= 0;
+  const pool = orgAllowance(user);
 
   return (
     <div className="page container stack">
@@ -46,12 +48,13 @@ export default function Dashboard() {
       )}
 
       {user.org && <Badge>{t('dash.org', { org: user.org.name })}</Badge>}
+      {pool && <p className="muted" style={{ margin: 0 }}>{t('p6.pool.left', { m: pool.mcq, i: pool.interview, d: new Date(pool.expiresAt).toLocaleDateString() })}</p>}
       {user.prep.readiness && user.prep.readiness.level !== 'skipped' && <p style={{ margin: 0 }}><Badge tone={{ ready: '', needs: 'amber', not: 'red' }[user.prep.readiness.level]}>{t(`p3.rd.level.${user.prep.readiness.level}`)}</Badge> <span className="muted">{t('p3.dash.readiness')}</span></p>}
       <RewardCard />
 
       <div className="grid three">
-        <div className={`stat ${out ? 'warn' : ''}`}><b>{user.quota.mcq}</b>{t('dash.q.mcq')}</div>
-        <div className="stat"><b>{user.quota.interview}</b>{t('dash.q.interview')}</div>
+        <div className={`stat ${out ? 'warn' : ''}`}><b>{available(user, 'mcq')}</b>{t('dash.q.mcq')}</div>
+        <div className="stat"><b>{available(user, 'interview')}</b>{t('dash.q.interview')}</div>
         <div className="stat"><b>{mistakes}</b><Link to="/practice/mistakes">{t('dash.mistakes')}</Link></div>
       </div>
       {out && <div className="panel rule"><strong>{t('dash.out')}</strong> <Link to="/pricing">{t('nav.pricing')}</Link></div>}
@@ -69,7 +72,7 @@ export default function Dashboard() {
 
       <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.dash.interviews')}</h2>
       {interviews.length === 0 ? (
-        <EmptyState title={t('p3.dash.int.empty')} text={t('p3.dash.int.empty.p')} action={<Button to="/interview/setup" disabled={user.quota.interview <= 0}>{t('p3.dash.interview')}</Button>} />
+        <EmptyState title={t('p3.dash.int.empty')} text={t('p3.dash.int.empty.p')} action={<Button to="/interview/setup" disabled={available(user, 'interview') <= 0}>{t('p3.dash.interview')}</Button>} />
       ) : (
         <div className="scroll-x"><table className="table">
           <thead><tr><th>{t('res.date')}</th><th>{t('p3.rep.lang')}</th><th>{t('res.score')}</th><th>{t('p3.rep.tech')}</th><th /></tr></thead>
