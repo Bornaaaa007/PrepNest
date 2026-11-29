@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # VivaMaze (Part 1)
 
 Frontend for the Mock Interview & MCQ Platform. **Part 1 = foundation → working MCQ product.** Part 2 continues from here.
@@ -96,3 +97,6 @@ Note: in production the correct `answer` should not be sent to the client in exa
 - Organization logo is not uploaded, only its file name is stored.
 - Question bank is ~30 sample questions, so topic sessions can be short.
 - No automated UI tests yet (the API logic was smoke-tested).
+=======
+# VivaMaze
+>>>>>>> d65c4cbfec5a203ed8a7947f20c3e73a8b45f77c
