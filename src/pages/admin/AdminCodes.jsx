@@ -42,7 +42,7 @@ export default function AdminCodes() {
           <thead><tr><th>{t('p6.codes.code')}</th><th>{t('p5.org.name')}</th><th>{t('p6.codes.used')}</th><th>{t('p6.codes.expiry')}</th><th>{t('p5.status')}</th><th /></tr></thead>
           <tbody>{shown.map((c) => (
             <tr key={c.code}>
-              <td><strong>{c.code}</strong> {c.demo && <Badge tone="amber">demo</Badge>}</td><td>{c.orgName}</td>
+              <td><strong>{c.code}</strong> {c.demo && <Badge tone="amber">{t('p7.demo')}</Badge>}</td><td>{c.orgName}</td>
               <td>{c.used}/{c.limit || '∞'}</td><td>{day(c.expiresAt)}</td>
               <td><Badge tone={TONE[c.status]}>{t(`p6.st.${c.status}`)}</Badge> {c.suspicious && <Badge tone="amber">{t('p6.st.flagged')}</Badge>}</td>
               <td className="row"><Button size="small" variant="ghost" onClick={() => setView(c)}>{t('p5.view')}</Button>

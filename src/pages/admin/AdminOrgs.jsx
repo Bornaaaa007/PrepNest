@@ -39,7 +39,7 @@ export default function AdminOrgs() {
             <thead><tr><th>{t('p5.org.name')}</th><th>{t('p5.org.contact')}</th><th>{t('p5.org.students')}</th><th>{t('p5.org.license')}</th><th>{t('p5.status')}</th><th /></tr></thead>
             <tbody>{shown.map((o) => (
               <tr key={o.id}>
-                <td>{o.name} {o.demo && <Badge tone="amber">demo</Badge>}<br /><small className="muted">{new Date(o.createdAt).toLocaleDateString()}</small></td>
+                <td>{o.name} {o.demo && <Badge tone="amber">{t('p7.demo')}</Badge>}<br /><small className="muted">{new Date(o.createdAt).toLocaleDateString()}</small></td>
                 <td>{o.contactPerson}<br /><small className="muted">{o.email}</small></td>
                 <td>{o.students}</td><td>{o.license || <span className="muted">{t('p5.org.nolicense')}</span>}</td>
                 <td><Badge tone={TONE[o.status]}>{t(`p5.org.st.${o.status}`)}</Badge></td>

@@ -169,7 +169,7 @@ table.table { width: 100%; border-collapse: collapse; background: var(--white); 
 .timer { font: 700 1.3rem var(--font-head); font-variant-numeric: tabular-nums; }
 .timer.low { color: #ffb3ac; }
 .mcq-layout { display: grid; grid-template-columns: 1fr 260px; gap: 1.5rem; padding: 1.5rem 0 3rem; align-items: start; }
-@media (max-width: 860px) { .mcq-layout { grid-template-columns: 1fr; } .navigator { order: -1; } }
+@media (max-width: 860px) { .mcq-layout { grid-template-columns: 1fr; } }
 .qtext { font: 600 1.35rem/1.45 var(--font-head); margin-bottom: 1.2rem; }
 .qtext.bn { font-family: var(--font-body); font-size: 1.4rem; }
 .opt { display: flex; gap: .8rem; align-items: flex-start; width: 100%; text-align: left; background: var(--white); border: 2px solid var(--line); border-radius: var(--r-md); padding: .85rem 1rem; margin-bottom: .6rem; font: inherit; color: inherit; cursor: pointer; }
@@ -181,10 +181,10 @@ table.table { width: 100%; border-collapse: collapse; background: var(--white); 
 .opt.wrong { border-color: var(--red); background: var(--red-100); }
 .explain { margin-top: 1rem; padding: 1rem; border-left: 6px solid var(--green-700); background: var(--green-100); border-radius: var(--r-sm); }
 .navigator .grid-q { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
-.navigator button { aspect-ratio: 1; border: 2px solid var(--line); border-radius: var(--r-sm); background: var(--white); font: 700 .85rem var(--font-head); cursor: pointer; }
-.navigator button.answered { background: var(--green-700); border-color: var(--green-700); color: var(--white); }
-.navigator button.marked { border-color: var(--amber); box-shadow: inset 0 0 0 3px var(--amber-100); }
-.navigator button.current { outline: 3px solid var(--red); outline-offset: 1px; }
+.navigator .grid-q button { aspect-ratio: 1; border: 2px solid var(--line); border-radius: var(--r-sm); background: var(--white); font: 700 .85rem var(--font-head); cursor: pointer; }
+.navigator .grid-q button.answered { background: var(--green-700); border-color: var(--green-700); color: var(--white); }
+.navigator .grid-q button.marked { border-color: var(--amber); box-shadow: inset 0 0 0 3px var(--amber-100); }
+.navigator .grid-q button.current { outline: 3px solid var(--red); outline-offset: 1px; }
 .legend { display: flex; gap: 1rem; flex-wrap: wrap; font-size: .8rem; margin-top: .8rem; }
 .paused { filter: blur(8px); pointer-events: none; user-select: none; }
 .score-ring { width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--green-700) var(--pct), var(--green-100) 0); }
@@ -268,3 +268,16 @@ table.table { width: 100%; border-collapse: collapse; background: var(--white); 
   .adm-side { flex-direction: row; overflow-x: auto; }
   .adm-side a { white-space: nowrap; }
 }
+
+/* ---------- math and code in questions ---------- */
+.rich { overflow-wrap: anywhere; }
+.rich code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 500; }
+.rich code.inline { background: var(--green-100); color: var(--ink); border-radius: 4px; padding: .05em .35em; font-size: .9em; }
+.rich code.codeblock { display: block; background: var(--green-950); color: var(--white); border-radius: var(--r-sm); padding: .8rem 1rem; margin: .6rem 0; font-size: .95rem; line-height: 1.5; white-space: pre; overflow-x: auto; overflow-wrap: normal; text-align: left; }
+.rich .math.block { display: block; overflow-x: auto; }
+.posture-status { font-size: var(--step--1); color: var(--green-100); }
+/* long code lines scroll inside their box instead of widening the page */
+.mcq-layout > *, .stack > *, .grid > *, .opt > span:last-child { min-width: 0; }
+.rich code.codeblock { max-width: 100%; }
+@media (max-width: 860px) { .mcq-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .mcq-top .badge, .mcq-top .logo { display: none; } .mcq-top .row { flex-wrap: nowrap; } }

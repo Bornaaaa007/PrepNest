@@ -88,7 +88,7 @@ export function Login() {
 }
 
 export function SignupPersonal() {
-  const { t } = useI18n();
+  const { t, msg } = useI18n();
   const { signIn } = useAuth();
   const toast = useToast();
   const nav = useNavigate();
@@ -137,7 +137,7 @@ export function SignupPersonal() {
         <h1 style={{ fontSize: 'var(--step-3)' }}>{t('auth.otp.h')}</h1>
         <p>{t('auth.otp.p', { to: f.contact })}</p>
         <OtpInput value={otp} onChange={setOtp} />
-        {errs.otp && <p className="err" role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{errs.otp}</p>}
+        {errs.otp && <p className="err" role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{msg(errs.otp)}</p>}
         <p className="hint muted">{t('auth.otp.demo', { code: api.OTP_DEMO })}</p>
         <Button block loading={busy} disabled={otp.length < 6}>{t('auth.otp.cta')}</Button>
         <Button type="button" variant="ghost" onClick={() => setStep('form')}>{t('auth.back')}</Button>
@@ -208,7 +208,7 @@ export function SignupOrg() {
 }
 
 export function Forgot() {
-  const { t } = useI18n();
+  const { t, msg } = useI18n();
   const toast = useToast();
   const nav = useNavigate();
   const [step, setStep] = useState(0);
@@ -237,7 +237,7 @@ export function Forgot() {
     <form className="stack" onSubmit={run(async () => { await api.verifyOtp(id, otp); setStep(2); })}>
       <h1 style={{ fontSize: 'var(--step-3)' }}>{t('auth.otp.h')}</h1>
       <OtpInput value={otp} onChange={setOtp} />
-      {err && <p role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{err}</p>}
+      {err && <p role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{msg(err)}</p>}
       <p className="hint muted">{t('auth.otp.demo', { code: api.OTP_DEMO })}</p>
       <Button block loading={busy} disabled={otp.length < 6}>{t('auth.otp.cta')}</Button>
     </form>

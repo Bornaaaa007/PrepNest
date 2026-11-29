@@ -1,20 +1,8 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { Loading } from './components/ui';
 import { AppLayout, AuthLayout, FocusLayout } from './components/Layouts';
 import { GuestOnly, RequireAuth, RequirePrep, RequireStaff } from './components/Guards';
-import AdminLayout from './components/AdminLayout';
-import AdminOverview from './pages/admin/AdminOverview';
-import AdminUsers from './pages/admin/AdminUsers';
-import AdminOrgs from './pages/admin/AdminOrgs';
-import AdminQuestions from './pages/admin/AdminQuestions';
-import AdminFlags from './pages/admin/AdminFlags';
-import AdminCatalog from './pages/admin/AdminCatalog';
-import AdminPricing from './pages/admin/AdminPricing';
-import AdminPayments from './pages/admin/AdminPayments';
-import AdminInterviews from './pages/admin/AdminInterviews';
-import AdminStaff from './pages/admin/AdminStaff';
-import AdminAudit from './pages/admin/AdminAudit';
-import AdminCodes from './pages/admin/AdminCodes';
-import AdminSessions from './pages/admin/AdminSessions';
 import Landing from './pages/Landing';
 import { ChooseAccount, Login, SignupPersonal, SignupOrg, Forgot } from './pages/Auth';
 import Onboarding from './pages/Onboarding';
@@ -26,20 +14,39 @@ import McqResult from './pages/McqResult';
 import MistakeNotebook from './pages/MistakeNotebook';
 import { Samples, Legal, NotFound } from './pages/Public';
 import Pricing from './pages/Pricing';
-import Checkout from './pages/Checkout';
-import OrgPortal from './pages/OrgPortal';
-import InterviewSetup from './pages/InterviewSetup';
-import { IeltsHub, IeltsRunner } from './pages/Ielts';
-import Analytics from './pages/Analytics';
-import Billing, { Invoice } from './pages/Billing';
-import Notifications from './pages/Notifications';
-import Readiness from './pages/Readiness';
-import InterviewRoom from './pages/InterviewRoom';
-import InterviewReport from './pages/InterviewReport';
-import Rewards from './pages/Rewards';
+
+// Loaded on demand so the first visit stays small on slow connections (NFR 6.1).
+const AdminLayout = lazy(() => import('./components/AdminLayout'));
+const AdminOverview = lazy(() => import('./pages/admin/AdminOverview'));
+const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
+const AdminOrgs = lazy(() => import('./pages/admin/AdminOrgs'));
+const AdminQuestions = lazy(() => import('./pages/admin/AdminQuestions'));
+const AdminFlags = lazy(() => import('./pages/admin/AdminFlags'));
+const AdminCatalog = lazy(() => import('./pages/admin/AdminCatalog'));
+const AdminPricing = lazy(() => import('./pages/admin/AdminPricing'));
+const AdminPayments = lazy(() => import('./pages/admin/AdminPayments'));
+const AdminInterviews = lazy(() => import('./pages/admin/AdminInterviews'));
+const AdminStaff = lazy(() => import('./pages/admin/AdminStaff'));
+const AdminAudit = lazy(() => import('./pages/admin/AdminAudit'));
+const AdminCodes = lazy(() => import('./pages/admin/AdminCodes'));
+const AdminSessions = lazy(() => import('./pages/admin/AdminSessions'));
+const OrgPortal = lazy(() => import('./pages/OrgPortal'));
+const InterviewSetup = lazy(() => import('./pages/InterviewSetup'));
+const InterviewRoom = lazy(() => import('./pages/InterviewRoom'));
+const InterviewReport = lazy(() => import('./pages/InterviewReport'));
+const Analytics = lazy(() => import('./pages/Analytics'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const Readiness = lazy(() => import('./pages/Readiness'));
+const Rewards = lazy(() => import('./pages/Rewards'));
+const Checkout = lazy(() => import('./pages/Checkout'));
+const IeltsHub = lazy(() => import('./pages/Ielts').then((m) => ({ default: m.IeltsHub })));
+const IeltsRunner = lazy(() => import('./pages/Ielts').then((m) => ({ default: m.IeltsRunner })));
+const Invoice = lazy(() => import('./pages/Billing').then((m) => ({ default: m.Invoice })));
+const Billing = lazy(() => import('./pages/Billing'));
 
 export default function App() {
   return (
+    <Suspense fallback={<Loading />}>
     <Routes>
       <Route element={<AppLayout />}>
         <Route path="/" element={<Landing />} />
@@ -114,5 +121,6 @@ export default function App() {
       </Route>
       <Route path="/signup" element={<Navigate to="/join" replace />} />
     </Routes>
+    </Suspense>
   );
 }

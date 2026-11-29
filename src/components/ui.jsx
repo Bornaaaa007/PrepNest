@@ -17,6 +17,7 @@ export function Button({ to, variant = 'primary', size, block, loading, children
 /** Labelled form control. as = 'input' | 'select' | 'textarea' */
 export function Field({ label, error, hint, as = 'input', children, className = '', ...rest }) {
   const id = useId();
+  const { msg } = useI18n();
   const Tag = as;
   return (
     <div className="field">
@@ -25,7 +26,7 @@ export function Field({ label, error, hint, as = 'input', children, className = 
         {children}
       </Tag>
       {hint && !error && <span className="hint">{hint}</span>}
-      {error && <span id={`${id}-e`} className="err" role="alert">{error}</span>}
+      {error && <span id={`${id}-e`} className="err" role="alert">{msg(error)}</span>}
     </div>
   );
 }
@@ -50,7 +51,10 @@ export function Modal({ title, children, actions, onClose }) {
   );
 }
 
-export const Spinner = () => <span className="spinner" role="status" aria-label="Loading" />;
+export function Spinner() {
+  const { t } = useI18n();
+  return <span className="spinner" role="status" aria-label={t('p7.ui.loading')} />;
+}
 export const Loading = () => <div className="center-screen"><Spinner /></div>;
 export const Badge = ({ tone, children }) => <span className={`badge ${tone || ''}`}>{children}</span>;
 export const ProgressBar = ({ value, max, label }) => (
@@ -70,6 +74,7 @@ export function EmptyState({ title, text, action }) {
 
 /** Reusable 6-digit OTP input */
 export function OtpInput({ value, onChange, length = 6 }) {
+  const { t } = useI18n();
   const refs = useRef([]);
   const chars = value.padEnd(length, ' ').split('');
   const set = (i, c) => {
@@ -77,9 +82,9 @@ export function OtpInput({ value, onChange, length = 6 }) {
     onChange(next.slice(0, length));
   };
   return (
-    <div className="otp" role="group" aria-label="One-time code">
+    <div className="otp" role="group" aria-label={t('p7.ui.otp')}>
       {chars.map((c, i) => (
-        <input key={i} ref={(el) => (refs.current[i] = el)} inputMode="numeric" maxLength={1} aria-label={`Digit ${i + 1}`}
+        <input key={i} ref={(el) => (refs.current[i] = el)} inputMode="numeric" maxLength={1} aria-label={t('p7.ui.digit', { n: i + 1 })}
           value={c.trim()} onChange={(e) => { const d = e.target.value.replace(/\D/g, ''); set(i, d); if (d && refs.current[i + 1]) refs.current[i + 1].focus(); }}
           onKeyDown={(e) => { if (e.key === 'Backspace' && !chars[i].trim() && refs.current[i - 1]) refs.current[i - 1].focus(); }}
           onPaste={(e) => { e.preventDefault(); onChange(e.clipboardData.getData('text').replace(/\D/g, '').slice(0, length)); }} />
@@ -89,17 +94,18 @@ export function OtpInput({ value, onChange, length = 6 }) {
 }
 
 export function LangToggle() {
-  const { lang, setLang } = useI18n();
+  const { t, lang, setLang } = useI18n();
   return (
-    <button className="btn ghost small" onClick={() => setLang(lang === 'en' ? 'bn' : 'en')} aria-label="Switch language">
+    <button className="btn ghost small" onClick={() => setLang(lang === 'en' ? 'bn' : 'en')} aria-label={t('p7.ui.lang')}>
       {lang === 'en' ? 'বাংলা' : 'English'}
     </button>
   );
 }
 
 export function Logo({ to = '/' }) {
+  const { t } = useI18n();
   return (
-    <Link to={to} className="logo" aria-label="VivaMaze home">
+    <Link to={to} className="logo" aria-label={t('p7.ui.home')}>
       <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0c3b2e" /><path d="M6 6v14h10v-8h6v14" fill="none" stroke="#f4f7f5" strokeWidth="3" strokeLinecap="square" /><circle cx="22" cy="26" r="2.5" fill="#e0453a" /></svg>
       VivaMaze
     </Link>

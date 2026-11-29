@@ -12,7 +12,7 @@ const MAX_CV = 5 * 1024 * 1024;
 const CV_TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
 
 export default function InterviewSetup() {
-  const { t, tr, lang } = useI18n();
+  const { t, tr, lang, msg } = useI18n();
   const { user, setUser } = useAuth();
   const nav = useNavigate();
   const [s, setS] = useState({ lang, subtitles: true, minutes: 15, recording: false });
@@ -59,7 +59,7 @@ export default function InterviewSetup() {
       <div className="panel">
         <h3>1. {t('p2.int.settings')}</h3>
         <Field label={t('p2.int.lang')} as="select" value={s.lang} onChange={(e) => setS({ ...s, lang: e.target.value })}><option value="en">English</option><option value="bn">বাংলা</option></Field>
-        <Field label={t('p2.int.len')} as="select" value={s.minutes} onChange={(e) => setS({ ...s, minutes: Number(e.target.value) })}>{[10, 15, 20].map((m) => <option key={m} value={m}>{m} min</option>)}</Field>
+        <Field label={t('p2.int.len')} as="select" value={s.minutes} onChange={(e) => setS({ ...s, minutes: Number(e.target.value) })}>{[10, 15, 20].map((m) => <option key={m} value={m}>{t('p7.minutes', { n: m })}</option>)}</Field>
         <label className="check"><input type="checkbox" checked={s.subtitles} onChange={(e) => setS({ ...s, subtitles: e.target.checked })} /><span>{t('p2.int.subs')}</span></label>
       </div>
 
@@ -94,7 +94,7 @@ export default function InterviewSetup() {
         <label className="check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>{t('p2.consent.p')}</span></label>
       </div>
 
-      {err && <p className="err" role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{err}</p>}
+      {err && <p className="err" role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{msg(err)}</p>}
       <Button disabled={!canStart || parsing} loading={busy} onClick={start}>{t('p2.int.start')}</Button>
       {!canStart && <p className="muted" style={{ marginTop: '-.5rem' }}>{t('p2.int.needs')}</p>}
     </div>

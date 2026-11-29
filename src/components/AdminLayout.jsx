@@ -1,4 +1,5 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import PageOutlet from './PageOutlet';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import { Badge, Button, LangToggle, Logo } from './ui';
@@ -44,7 +45,7 @@ export default function AdminLayout() {
             <NavLink key={n.to} to={n.to} end={n.end}>{t(`p5.nav.${n.key}`)}</NavLink>
           ))}
         </nav>
-        <main className="adm-main"><Outlet /></main>
+        <main className="adm-main"><PageOutlet /></main>
       </div>
     </>
   );

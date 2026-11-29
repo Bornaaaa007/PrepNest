@@ -6,6 +6,11 @@ const q = (id, tracks, subject, topic, difficulty, lang, text, options, answer, 
 });
 
 export const questions = [
+  // ---- Math and code samples
+  q('qm01', G, 'Mathematics', 'Algebra', 'medium', 'en', 'If $x + \\frac{1}{x} = 3$, what is $x^2 + \\frac{1}{x^2}$?', ['$5$', '$7$', '$9$', '$11$'], 1, 'Square both sides: $x^2 + 2 + \\frac{1}{x^2} = 9$, so the value is $7$.'),
+  q('qm02', G, 'Mathematics', 'Geometry', 'easy', 'bn', 'একটি বৃত্তের ব্যাসার্ধ $r = 7$ সেমি হলে ক্ষেত্রফল কত? ($\\pi = \\frac{22}{7}$)', ['$44$ বর্গ সেমি', '$154$ বর্গ সেমি', '$49$ বর্গ সেমি', '$308$ বর্গ সেমি'], 1, 'ক্ষেত্রফল $= \\pi r^2 = \\frac{22}{7} \\times 49 = 154$ বর্গ সেমি।'),
+  q('qc01', ['tech'], 'Programming', 'JavaScript', 'easy', 'en', 'What does this code print?\n```js\nconst a = [1, 2, 3];\nconsole.log(a.map((n) => n * 2).length);\n```', ['2', '3', '6', '12'], 1, '`map` returns a new array with the same number of items, so the length is 3.'),
+  q('qc02', ['tech'], 'Programming', 'SQL', 'medium', 'en', 'Which query returns each department with more than five employees?\n```sql\nSELECT dept, COUNT(*) FROM employees\nGROUP BY dept\n___ COUNT(*) > 5;\n```', ['`WHERE`', '`HAVING`', '`ORDER BY`', '`LIMIT`'], 1, '`HAVING` filters groups after aggregation.'),
   // ---- General (all tracks)
   q('q05', G, 'Mathematics', 'Percentage', 'easy', 'en', 'If 15% of a number is 45, the number is', ['200', '250', '300', '350'], 2, '15% of x = 45, so x = 45 ÷ 0.15 = 300.'),
   q('q06', G, 'Mathematics', 'Time and speed', 'medium', 'en', 'A 150 m long train passes a pole in 10 seconds. Its speed in km/h is', ['45', '54', '60', '72'], 1, 'Speed = 150 ÷ 10 = 15 m/s. Multiply by 18/5 to get 54 km/h.'),

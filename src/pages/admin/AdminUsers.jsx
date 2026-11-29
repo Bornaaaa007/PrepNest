@@ -41,7 +41,7 @@ export default function AdminUsers() {
             <thead><tr><th>{t('p5.users.name')}</th><th>{t('p5.users.track')}</th><th>{t('p5.users.org')}</th><th>{t('p5.users.sessions')}</th><th>{t('p5.users.quota')}</th><th>{t('p5.users.joined')}</th><th>{t('p5.status')}</th><th /></tr></thead>
             <tbody>{shown.map((u) => (
               <tr key={u.id}>
-                <td>{u.name} {u.demo && <Badge tone="amber">demo</Badge>}<br /><small className="muted">{u.contact}</small></td>
+                <td>{u.name} {u.demo && <Badge tone="amber">{t('p7.demo')}</Badge>}<br /><small className="muted">{u.contact}</small></td>
                 <td>{u.track.toUpperCase()}</td><td>{u.org || '-'}</td><td>{u.sessions}</td>
                 <td>{u.quota.mcq} / {u.quota.interview}</td><td>{new Date(u.createdAt).toLocaleDateString()}</td>
                 <td><Badge tone={u.suspended ? 'red' : ''}>{t(u.suspended ? 'p5.st.suspended' : 'p5.st.active')}</Badge></td>

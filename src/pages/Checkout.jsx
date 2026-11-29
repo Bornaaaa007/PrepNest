@@ -10,7 +10,7 @@ const wallets = ['bkash', 'nagad', 'rocket'];
 
 export default function Checkout() {
   const { planId } = useParams();
-  const { t, tr } = useI18n();
+  const { t, tr, msg } = useI18n();
   const { user, setUser } = useAuth();
   const plan = PLANS.find((p) => p.id === planId && p.active !== false);
   const [method, setMethod] = useState('bkash');
@@ -66,7 +66,7 @@ export default function Checkout() {
       {method === 'card' && <Field label={t('p2.card.no')} value={account} onChange={(e) => setAccount(e.target.value)} inputMode="numeric" placeholder="0000 0000 0000 0000" hint={t('p2.demo')} error={status !== 'failed' ? error : ''} />}
       {method === 'bank' && <div className="panel"><p style={{ margin: 0 }}>{t('p2.bank.p')}</p></div>}
 
-      {status === 'failed' && <div className="panel rule" role="alert" style={{ borderLeftColor: 'var(--red)' }}><strong>{t('p2.failed')}</strong><p style={{ margin: '.3rem 0 0' }}>{error}</p></div>}
+      {status === 'failed' && <div className="panel rule" role="alert" style={{ borderLeftColor: 'var(--red)' }}><strong>{t('p2.failed')}</strong><p style={{ margin: '.3rem 0 0' }}>{msg(error)}</p></div>}
 
       <Button loading={status === 'processing'} onClick={pay}>{status === 'failed' ? t('p2.retry') : t('p2.pay', { n: plan.price })}</Button>
       <Link to="/pricing">{t('auth.back')}</Link>

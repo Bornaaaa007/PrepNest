@@ -5,6 +5,7 @@ import { Badge, Button, EmptyState, Loading } from '../components/ui';
 import ReportModal from '../components/ReportModal';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
+import RichText from '../components/RichText';
 
 const fmt = (sec) => `${Math.floor(sec / 60)}m ${sec % 60}s`;
 
@@ -53,10 +54,10 @@ export default function McqResult() {
           return (
             <div key={i.id} className="review-item">
               <div className="row"><Badge tone={i.correct ? '' : i.skipped ? 'amber' : 'red'}>{i.correct ? t('res.correct') : i.skipped ? t('res.skipped') : t('res.wrong')}</Badge><span className="muted">{q.subject}</span></div>
-              <p className={`qtext ${q.lang}`} style={{ fontSize: '1.1rem', margin: '.4rem 0' }}>{q.text}</p>
-              {!i.correct && !i.skipped && <p style={{ margin: 0 }}>{t('res.yours')}: <strong style={{ color: 'var(--red)' }}>{q.options[i.picked]}</strong></p>}
-              <p style={{ margin: 0 }}>{t('res.right')}: <strong style={{ color: 'var(--green-700)' }}>{q.options[q.answer]}</strong></p>
-              <div className="explain">{q.explanation}</div>
+              <div className={`qtext ${q.lang}`} style={{ fontSize: '1.1rem', margin: '.4rem 0' }}><RichText>{q.text}</RichText></div>
+              {!i.correct && !i.skipped && <p style={{ margin: 0 }}>{t('res.yours')}: <strong style={{ color: 'var(--red)' }}><RichText>{q.options[i.picked]}</RichText></strong></p>}
+              <p style={{ margin: 0 }}>{t('res.right')}: <strong style={{ color: 'var(--green-700)' }}><RichText>{q.options[q.answer]}</RichText></strong></p>
+              <div className="explain"><RichText>{q.explanation}</RichText></div>
               <Button size="small" variant="ghost" onClick={() => setReport(q.id)}>{t('report.h')}</Button>
             </div>
           );

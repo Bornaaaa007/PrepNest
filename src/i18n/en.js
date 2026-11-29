@@ -163,7 +163,7 @@ export default {
   'p3.room.pace': 'Live delivery', 'p3.room.wpm': 'Words per minute', 'p3.room.fillers': 'Filler words', 'p3.room.words': 'Words so far',
   'p3.pace.slow': 'A little slow. Try to speak more smoothly.', 'p3.pace.fast': 'A little fast. Take a breath between ideas.', 'p3.pace.good': 'Good pace.',
   'p3.room.alerts': 'Show gentle posture alerts', 'p3.room.limited': 'A posture alert was held back to keep things calm.',
-  'p3.room.demo': 'Demo: simulate posture events', 'p3.room.demo.p': 'This demo has no camera model. These buttons trigger the same alerts the real posture detector will.',
+  'p3.room.demo': 'Demo: simulate posture events', 'p3.room.demo.p': 'These buttons raise the same alerts as the camera detector. Use them to try the alerts.',
   'p3.demo.slouch': 'Slouch', 'p3.demo.lean': 'Lean', 'p3.demo.away': 'Look away', 'p3.demo.frame': 'Leave frame',
   'p3.alert.slouch': 'Please sit upright.', 'p3.alert.lean': 'Try not to lean to one side.', 'p3.alert.away': 'Please look at the camera.', 'p3.alert.frame': 'Please stay in the frame.',
   'p3.room.answer': 'Your answer', 'p3.room.speak': 'Speak now. Your words appear here and you can edit them.', 'p3.room.type': 'Type your answer here.',

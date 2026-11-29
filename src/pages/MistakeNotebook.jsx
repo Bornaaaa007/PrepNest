@@ -5,6 +5,7 @@ import { Badge, Button, EmptyState, Loading } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
+import RichText from '../components/RichText';
 
 export default function MistakeNotebook() {
   const { t } = useI18n();
@@ -34,13 +35,13 @@ export default function MistakeNotebook() {
       ) : list.map((q) => (
         <div className="panel rule" key={q.id}>
           <Badge>{q.subject}</Badge>
-          <p className={`qtext ${q.lang}`} style={{ fontSize: '1.1rem', margin: '.5rem 0' }}>{q.text}</p>
+          <div className={`qtext ${q.lang}`} style={{ fontSize: '1.1rem', margin: '.5rem 0' }}><RichText>{q.text}</RichText></div>
           <div className="row">
             <Button size="small" variant="secondary" onClick={() => setOpen({ ...open, [q.id]: !open[q.id] })}>{open[q.id] ? t('mn.hide') : t('mn.show')}</Button>
             <Button size="small" variant="ghost" onClick={async () => { await api.removeMistake(user.id, q.id); setList(list.filter((x) => x.id !== q.id)); }}>{t('mn.remove')}</Button>
           </div>
           {open[q.id] && (
-            <div className="explain"><strong>{q.options[q.answer]}</strong><br />{q.explanation}</div>
+            <div className="explain"><strong><RichText>{q.options[q.answer]}</RichText></strong><br /><RichText>{q.explanation}</RichText></div>
           )}
         </div>
       ))}

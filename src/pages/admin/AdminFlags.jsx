@@ -4,6 +4,7 @@ import { Badge, Button, EmptyState, Field, Loading, Modal } from '../../componen
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n';
+import RichText from '../../components/RichText';
 
 const TONE = { open: 'amber', resolved: '', dismissed: '' };
 
@@ -28,13 +29,13 @@ export default function AdminFlags() {
       {!shown.length ? <EmptyState title={t('p5.flag.empty')} /> : shown.map((f) => (
         <article key={f.key} className="panel rule stack">
           <div className="row between">
-            <div className="row"><Badge tone={TONE[f.status]}>{t(`p5.flag.st.${f.status}`)}</Badge><Badge tone="red">{t(`p5.flag.reason.${f.reason}`) === `p5.flag.reason.${f.reason}` ? f.reason : t(`p5.flag.reason.${f.reason}`)}</Badge>{f.demo && <Badge tone="amber">demo</Badge>}</div>
+            <div className="row"><Badge tone={TONE[f.status]}>{t(`p5.flag.st.${f.status}`)}</Badge><Badge tone="red">{t(`p5.flag.reason.${f.reason}`) === `p5.flag.reason.${f.reason}` ? f.reason : t(`p5.flag.reason.${f.reason}`)}</Badge>{f.demo && <Badge tone="amber">{t('p7.demo')}</Badge>}</div>
             <small className="muted">{f.userName} · {new Date(f.at).toLocaleString()}</small>
           </div>
           {f.question ? (
             <>
-              <p><b>{f.question.text}</b></p>
-              <ol className="opt-list" type="A">{f.question.options.map((o, i) => <li key={i} className={i === f.question.answer ? 'ok' : ''}>{o}</li>)}</ol>
+              <p><b><RichText>{f.question.text}</RichText></b></p>
+              <ol className="opt-list" type="A">{f.question.options.map((o, i) => <li key={i} className={i === f.question.answer ? 'ok' : ''}><RichText>{o}</RichText></li>)}</ol>
               <small className="muted">{f.question.subject} · {f.question.topic} · {f.qid}</small>
             </>
           ) : <p className="muted">{t('p5.flag.missingq', { id: f.qid })}</p>}

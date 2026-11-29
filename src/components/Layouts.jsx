@@ -1,5 +1,6 @@
+import PageOutlet from './PageOutlet';
 import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import { Button, LangToggle, Logo, MazeArt, Modal } from './ui';
@@ -16,7 +17,7 @@ function Navbar() {
     <header className="nav">
       <div className="container">
         <Logo />
-        <button className="btn ghost small burger" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">☰</button>
+        <button className="btn ghost small burger" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t('p7.ui.menu')}>☰</button>
         <nav className={`nav-links ${open ? 'open' : ''}`} onClick={close}>
           <NavLink to="/pricing">{t('nav.pricing')}</NavLink>
           <NavLink to="/samples">{t('nav.samples')}</NavLink>
@@ -74,7 +75,7 @@ export function AppLayout() {
     <>
       <Navbar />
       <TimeoutNotice />
-      <main><Outlet /></main>
+      <main><PageOutlet /></main>
       <Footer />
     </>
   );
@@ -92,7 +93,7 @@ export function AuthLayout() {
           <p>{t('auth.side.text')}</p>
           <div className="hide-sm" style={{ maxWidth: 220, marginTop: '1rem' }}><MazeArt /></div>
         </aside>
-        <section className="auth-main"><div className="auth-card"><Outlet /></div></section>
+        <section className="auth-main"><div className="auth-card"><PageOutlet /></div></section>
       </main>
     </>
   );
@@ -100,5 +101,5 @@ export function AuthLayout() {
 
 /** Distraction-free layout for tests */
 export function FocusLayout() {
-  return <main><Outlet /></main>;
+  return <main><PageOutlet /></main>;
 }

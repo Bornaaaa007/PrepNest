@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 
 export default function McqSetup() {
-  const { t } = useI18n();
+  const { t, msg } = useI18n();
   const { user, setUser } = useAuth();
   const nav = useNavigate();
   const track = user.prep.track;
@@ -60,7 +60,7 @@ export default function McqSetup() {
         <label className="check"><input type="checkbox" checked={negative} onChange={(e) => setNegative(e.target.checked)} /><span>{t('setup.neg')}</span></label>
       </div>
 
-      {err && <p role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{err}</p>}
+      {err && <p role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{msg(err)}</p>}
       <Button loading={busy} onClick={start}>{t('setup.start')}</Button>
 
       {paywall && (

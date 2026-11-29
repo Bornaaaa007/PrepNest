@@ -6,6 +6,7 @@ import { gradeBasics } from '../api/part3';
 import { Badge, Button, ProgressBar } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
+import RichText from '../components/RichText';
 
 // Cross-field readiness check (requirements 4.4). Shown when the major does not normally fit the designation.
 export default function Readiness() {
@@ -46,11 +47,11 @@ export default function Readiness() {
       <div className="page narrow stack">
         <div className="row between"><strong>{t('mcq.qof', { i: i + 1, n: qs.length })}</strong><Badge>{q.topic}</Badge></div>
         <ProgressBar value={i + 1} max={qs.length} label={t('mcq.qof', { i: i + 1, n: qs.length })} />
-        <div className="qtext">{q.text}</div>
+        <div className="qtext"><RichText>{q.text}</RichText></div>
         <div role="radiogroup" aria-label={q.text}>
           {q.options.map((o, k) => (
             <button key={k} role="radio" aria-checked={picked === k} className={`opt ${picked === k ? 'picked' : ''}`} onClick={() => setAnswers({ ...answers, [q.id]: k })}>
-              <span className="key">{'ABCD'[k]}</span><span>{o}</span>
+              <span className="key">{'ABCD'[k]}</span><span><RichText>{o}</RichText></span>
             </button>
           ))}
         </div>
@@ -74,10 +75,10 @@ export default function Readiness() {
       <h3>{t('res.review')}</h3>
       {qs.map((x) => (
         <div key={x.id} className="review-item">
-          <strong>{x.text}</strong>
+          <strong><RichText>{x.text}</RichText></strong>
           <p style={{ margin: '.3rem 0' }}>{t('res.yours')}: {x.options[answers[x.id]]} {answers[x.id] === x.answer ? <Badge>{t('res.correct')}</Badge> : <Badge tone="red">{t('res.wrong')}</Badge>}</p>
           {answers[x.id] !== x.answer && <p style={{ margin: 0 }}>{t('res.right')}: {x.options[x.answer]}</p>}
-          <p className="muted" style={{ margin: '.3rem 0 0' }}>{x.explanation}</p>
+          <p className="muted" style={{ margin: '.3rem 0 0' }}><RichText>{x.explanation}</RichText></p>
         </div>
       ))}
       <p className="muted">{t('p3.rd.adjust')}</p>

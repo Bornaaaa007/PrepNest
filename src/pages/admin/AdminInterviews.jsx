@@ -29,7 +29,7 @@ export default function AdminInterviews() {
         <div className="scroll-x"><table className="table">
           <thead><tr><th>{t('p5.users.name')}</th><th>{t('p5.int.role')}</th><th>{t('p5.int.score')}</th><th>{t('p5.int.rating')}</th><th>{t('p5.int.flags')}</th><th>{t('p5.when')}</th><th /></tr></thead>
           <tbody>{shown.map((r) => (
-            <tr key={r.id}><td>{r.userName} {r.demo && <Badge tone="amber">demo</Badge>}</td><td>{r.designation || '-'}<br /><small className="muted">{String(r.track || '').toUpperCase()} · {r.lang === 'bn' ? 'বাংলা' : 'EN'}</small></td>
+            <tr key={r.id}><td>{r.userName} {r.demo && <Badge tone="amber">{t('p7.demo')}</Badge>}</td><td>{r.designation || '-'}<br /><small className="muted">{String(r.track || '').toUpperCase()} · {r.lang === 'bn' ? 'বাংলা' : 'EN'}</small></td>
               <td><b>{r.overall}</b>/100</td><td>{r.rating ? `${r.rating}/5` : '-'}</td>
               <td className="row" style={{ gap: '.3rem' }}>{r.flags.length ? r.flags.map((k) => <Badge key={k} tone="red">{t(`p5.int.flag.${k}`)}</Badge>) : <span className="muted">-</span>}</td>
               <td>{new Date(r.createdAt).toLocaleDateString()}</td>

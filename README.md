@@ -186,5 +186,21 @@ Demo notes:
 - This replaces the earlier "not connected yet" notes about admin questions, pricing and catalog. Fixed marketing text (for example on the landing page) does not follow the quota settings yet.
 - Two-factor demo code is `123456`. Seats go to students in joining order. Quota and 2FA checks must be enforced by the server in production.
 
+## Part 6, batch 2 (done)
+
+| Feature | Where |
+|---|---|
+| Camera posture detection (MediaPipe, in the browser): slouch, lean, looking away, out of frame; calibrates to the user's own position (FR-6.11) | `utils/posture.js`, `components/usePostureDetector.js` |
+| Listening audio: plays a recording if one exists, else browser voices (separate voices per speaker where available), with progress and two plays | `components/ListeningPlayer.jsx`, `public/audio/README.md` |
+| Math (KaTeX) and code in questions, options and explanations, with admin preview and 4 sample questions (FR-5.4) | `components/RichText.jsx`, `utils/rich.js` |
+| Bangla: API errors and reward history translated, shared labels translated, `npm run check:i18n` | `i18n/messages.js`, `scripts/check-i18n.mjs` |
+| Pages load on demand with a retry message; mobile fixes for the test screen | `App.jsx`, `components/PageOutlet.jsx`, `styles/global.css` |
+
+Notes:
+- The posture detector downloads its model from Google storage and its runtime from jsDelivr. To self-host, set `VITE_POSE_MODEL` and `VITE_POSE_WASM`. **It has not been tested with a real camera and model yet**; tune `THRESHOLDS` in `utils/posture.js` after trying it.
+- No IELTS recording is included. Add `public/audio/ielts-L1.mp3`.
+- Question text syntax: `` `code` ``, triple-backtick blocks, `$math$`, `$$display math$$`, `\$` for a dollar sign.
+- Question content and subject names are shown in the language they were written in.
+
 ## Still to build
-In-browser posture detection (MediaPipe), real audio for IELTS listening, math and code snippets in questions (FR-5.4), and a full check of Bangla coverage and mobile layout.
+The backend: real authentication, server-side quotas, payments, speech and AI scoring (the frontend uses demo data for all of these).

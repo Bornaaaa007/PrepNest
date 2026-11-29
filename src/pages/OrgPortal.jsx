@@ -237,7 +237,7 @@ function StudentsTab({ user, students, codes, reload, t, toast }) {
           <thead><tr><th>{t('auth.name')}</th><th>{t('p4.org.joined')}</th><th>{t('p2.sort.sessions')}</th><th>{t('res.acc')}</th><th>{t('p4.org.interviews')}</th><th>{t('p2.last')}</th><th /></tr></thead>
           <tbody>{list.map((s) => (
             <tr key={s.id}>
-              <td>{s.name}{s.demo && <> <Badge tone="amber">demo</Badge></>}</td><td>{dateOf(s.joinedAt)}</td><td>{s.sessions}</td>
+              <td>{s.name}{s.demo && <> <Badge tone="amber">{t('p7.demo')}</Badge></>}</td><td>{dateOf(s.joinedAt)}</td><td>{s.sessions}</td>
               <td>{s.accuracy == null ? '-' : `${s.accuracy}%`}</td><td>{s.interviews.length}{s.interviewAvg != null && ` (${s.interviewAvg})`}</td><td>{dateOf(s.lastAt)}</td>
               <td><Button size="small" variant="secondary" onClick={() => setOpen(s)}>{t('res.view')}</Button></td>
             </tr>

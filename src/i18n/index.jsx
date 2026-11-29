@@ -9,8 +9,11 @@ import p5ben from './p5b.en';
 import p5bbn from './p5b.bn';
 import p6en from './p6.en';
 import p6bn from './p6.bn';
+import p7en from './p7.en';
+import p7bn from './p7.bn';
+import { toBangla } from './messages';
 
-const dicts = { en: { ...en, ...p4en, ...p5en, ...p5ben, ...p6en }, bn: { ...bn, ...p4bn, ...p5bn, ...p5bbn, ...p6bn } };
+const dicts = { en: { ...en, ...p4en, ...p5en, ...p5ben, ...p6en, ...p7en }, bn: { ...bn, ...p4bn, ...p5bn, ...p5bbn, ...p6bn, ...p7bn } };
 const Ctx = createContext(null);
 
 export function I18nProvider({ children }) {
@@ -27,7 +30,9 @@ export function I18nProvider({ children }) {
   }, [lang]);
   // tr({en, bn}) picks the right language from catalog-style objects
   const tr = useCallback((obj) => (obj ? obj[lang] || obj.en : ''), [lang]);
-  const value = useMemo(() => ({ lang, setLang, t, tr }), [lang, t, tr]);
+  // msg() translates text that comes from the API (errors, reward history)
+  const msg = useCallback((s) => (lang === 'bn' ? toBangla(s) : s), [lang]);
+  const value = useMemo(() => ({ lang, setLang, t, tr, msg }), [lang, t, tr, msg]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 export const useI18n = () => useContext(Ctx);

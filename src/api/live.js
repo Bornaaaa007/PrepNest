@@ -27,7 +27,9 @@ export function applyLive() {
     if (s.active === false) off.add(s.en);
     s.topics.forEach((x) => { if (x.active === false) off.add(`${s.en}/${x.en}`); });
   });
-  const all = content?.questions || base.questions;
+  const known = new Set(content?.questions?.map((q) => q.id));
+  // an admin store seeded before an app update does not hold the newer built-in questions, so add them
+  const all = content?.questions ? [...content.questions, ...base.questions.filter((q) => !known.has(q.id))] : base.questions;
   bank.clear();
   [...base.questions, ...all].forEach((q) => bank.set(q.id, q)); // old results can still open archived questions
   swap(questions, all.filter((q) => (!q.status || q.status === 'approved') && !off.has(q.subject) && !off.has(`${q.subject}/${q.topic}`)));

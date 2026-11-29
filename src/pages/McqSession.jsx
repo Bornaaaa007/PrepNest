@@ -6,6 +6,7 @@ import { Button, Loading, Logo, Modal } from '../components/ui';
 import ReportModal from '../components/ReportModal';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
+import RichText from '../components/RichText';
 
 const fmt = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 
@@ -107,18 +108,18 @@ export default function McqSession() {
             {s.negative && <span className="badge red">{t('mcq.neg')}</span>}
           </div>
           <div className="panel">
-            <p className={`qtext ${q.lang}`}>{q.text}</p>
+            <div className={`qtext ${q.lang}`}><RichText>{q.text}</RichText></div>
             {q.options.map((o, i) => {
               const cls = locked ? (i === q.answer ? 'right' : picked === i ? 'wrong' : '') : picked === i ? 'picked' : '';
               return (
                 <button key={i} className={`opt ${cls}`} onClick={() => choose(i)} disabled={locked} aria-pressed={picked === i}>
-                  <span className="key">{'ABCD'[i]}</span><span>{o}</span>
+                  <span className="key">{'ABCD'[i]}</span><span><RichText>{o}</RichText></span>
                 </button>
               );
             })}
             {locked && (
               <div className="explain" role="status">
-                <strong>{picked === q.answer ? t('mcq.correct') : t('mcq.wrong')}</strong> {q.explanation}
+                <strong>{picked === q.answer ? t('mcq.correct') : t('mcq.wrong')}</strong> <RichText>{q.explanation}</RichText>
               </div>
             )}
           </div>

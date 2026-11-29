@@ -5,6 +5,7 @@ import { Badge, Button, EmptyState, Field, Loading, Modal } from '../../componen
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n';
+import RichText from '../../components/RichText';
 
 const TONE = { approved: '', pending: 'amber', archived: 'red' };
 const PAGE = 25;
@@ -119,7 +120,8 @@ function Editor({ q: init, onClose, onSaved, actor, t, toast }) {
     <Modal title={t(q.id ? 'p5.q.edit' : 'p5.q.add')} onClose={onClose}
       actions={<><Button variant="secondary" onClick={onClose}>{t('p4.cancel')}</Button><Button loading={busy} onClick={save}>{t('p5.save')}</Button></>}>
       <div className="wide-form stack">
-        <Field as="textarea" rows="3" label={t('p5.q.question')} value={q.text} error={err('text')} onChange={(e) => up('text', e.target.value)} />
+        <Field as="textarea" rows="3" label={t('p5.q.question')} hint={t('p7.rich.hint')} value={q.text} error={err('text')} onChange={(e) => up('text', e.target.value)} />
+        {/[`$]/.test(q.text) && <div className="panel"><small className="muted">{t('p7.rich.preview')}</small><div><RichText>{q.text}</RichText></div></div>}
         {q.options.map((o, i) => (
           <Field key={i} label={`${t('p5.q.option')} ${'ABCD'[i]}`} value={o} error={i === 0 ? err('options') || err('duplicate') : undefined} onChange={(e) => up('options', q.options.map((x, j) => (j === i ? e.target.value : x)))} />
         ))}
