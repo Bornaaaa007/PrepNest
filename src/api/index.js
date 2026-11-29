@@ -4,6 +4,7 @@
  * Demo values: OTP is always 123456. Referral codes: DEMO100 (valid), FULL001 (seats full), OLD2020 (expired).
  */
 import { questions } from '../data/questions';
+import { ensureStaffSeed } from './admin';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const read = (k, fallback) => {
@@ -86,8 +87,10 @@ export async function signupOrg(form) {
 }
 export async function login(identifier, password) {
   await delay();
+  ensureStaffSeed(hash); // demo staff: admin@vivamaze.test / admin123, editor@vivamaze.test / editor123
   const user = read('vm_users', []).find((u) => u.key === normalize(identifier));
   if (!user || user.password !== hash(password)) throw fail('credentials', 'Phone, email or password is incorrect.');
+  if (user.suspended) throw fail('suspended', 'This account is suspended. Contact support.');
   return publicUser(user);
 }
 export async function resetPassword(identifier, newPassword) {

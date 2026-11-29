@@ -40,9 +40,9 @@ export default function Checkout() {
       <div className="panel lift">
         <Badge tone={order.status === 'paid' ? '' : 'amber'}>{t(`p2.status.${order.status}`)}</Badge>
         <h1 style={{ fontSize: 'var(--step-3)', marginTop: '.6rem' }}>{order.status === 'paid' ? t('p2.ok.h') : t('p2.pending.h')}</h1>
-        <p>{order.status === 'paid' ? t('p2.ok.p', { m: order.mcq, i: order.interview }) : t('p2.pending.p')}</p>
+        <p>{order.status === 'paid' ? (order.ielts ? t('p4.ok.ielts', { n: order.ielts }) : t('p2.ok.p', { m: order.mcq, i: order.interview })) : t('p2.pending.p')}</p>
         <p className="muted">{t('p2.order')}: {order.id} · Tk {order.amount} · {t(`p2.m.${order.method}`)}</p>
-        <Button to="/dashboard">{t('nav.dashboard')}</Button>
+        <div className="row"><Button to="/dashboard">{t('nav.dashboard')}</Button>{order.status === 'paid' && <Button to={`/billing/invoice/${order.id}`} variant="secondary">{t('p4.bill.invoice')}</Button>}</div>
       </div>
     </div>
   );
@@ -51,7 +51,7 @@ export default function Checkout() {
     <div className="page narrow stack">
       <h1 style={{ fontSize: 'var(--step-3)' }}>{t('p2.checkout')}</h1>
       <div className="panel rule row between">
-        <div><strong>{tr(plan)}</strong><div className="muted">{t('p2.plan.includes', { m: plan.mcq, i: plan.interview })}</div></div>
+        <div><strong>{tr(plan)}</strong><div className="muted">{plan.ielts ? t('p4.plan.ielts', { n: plan.ielts }) : t('p2.plan.includes', { m: plan.mcq, i: plan.interview })}</div></div>
         <b style={{ font: '800 1.6rem var(--font-head)' }}>Tk {plan.price}</b>
       </div>
 

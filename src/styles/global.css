@@ -231,3 +231,40 @@ table.table { width: 100%; border-collapse: collapse; background: var(--white); 
 .cal span.on { background: var(--green-700); color: var(--white); }
 .cal span.today { outline: 3px solid var(--red); outline-offset: 1px; }
 @media (max-width: 560px) { .cal { grid-template-columns: repeat(6, 1fr); } }
+
+/* ---------- part 4: print (invoices, analytics, org reports) ---------- */
+.invoice { background: var(--white); }
+.textarea { font: inherit; padding: .7rem .9rem; border: 1.5px solid var(--line); border-radius: var(--r-sm); background: var(--white); }
+.textarea:focus { outline: 3px solid var(--green-200); border-color: var(--green-700); }
+@media print {
+  .nav, .footer, .no-print, .toasts, .burger { display: none !important; }
+  body, .page { background: #fff !important; }
+  .page { padding: 0 !important; min-height: 0; }
+  .panel, .stat, .table { break-inside: avoid; box-shadow: none !important; }
+  .scroll-x { overflow: visible !important; }
+}
+
+/* ---------- admin panel ---------- */
+.adm { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 64px); }
+.adm-side { background: var(--green-950); padding: 1rem .75rem; display: flex; flex-direction: column; gap: .25rem; }
+.adm-side a { color: var(--green-100); padding: .6rem .85rem; border-radius: var(--r-sm); font-weight: 600; text-decoration: none; }
+.adm-side a:hover { background: var(--green-900); }
+.adm-side a.active { background: var(--green-700); color: #fff; }
+.adm-main { padding: 1.5rem; min-width: 0; display: grid; gap: 1.2rem; align-content: start; }
+.adm-main h1 { font-size: var(--step-3); margin: 0; }
+.scroll-x { overflow-x: auto; }
+.toolbar { display: flex; gap: .75rem; flex-wrap: wrap; align-items: end; }
+.toolbar .field { margin: 0; min-width: 150px; }
+.toolbar .grow { flex: 1; min-width: 200px; }
+.q-cell { max-width: 420px; }
+.q-cell small { display: block; color: var(--ink-soft); }
+.opt-list { margin: .4rem 0 0; padding-left: 1.2rem; }
+.opt-list li.ok { color: var(--green-700); font-weight: 700; }
+.modal.wide { max-width: 720px; width: 94vw; max-height: 90vh; overflow-y: auto; }
+.checks { display: flex; gap: 1rem; flex-wrap: wrap; }
+.checks label { display: flex; gap: .35rem; align-items: center; font-weight: 500; }
+@media (max-width: 820px) {
+  .adm { grid-template-columns: 1fr; }
+  .adm-side { flex-direction: row; overflow-x: auto; }
+  .adm-side a { white-space: nowrap; }
+}

@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import { Button, LangToggle, Logo, MazeArt, Modal } from './ui';
+import NotificationBell from './NotificationBell';
 
 function Navbar() {
   const { t } = useI18n();
@@ -20,9 +21,13 @@ function Navbar() {
           <NavLink to="/pricing">{t('nav.pricing')}</NavLink>
           <NavLink to="/samples">{t('nav.samples')}</NavLink>
           {user && <NavLink to={home}>{t('nav.dashboard')}</NavLink>}
+          {user?.role === 'personal' && <NavLink to="/ielts">{t('p4.nav.ielts')}</NavLink>}
+          {user?.role === 'personal' && <NavLink to="/analytics">{t('p4.nav.analytics')}</NavLink>}
           {user?.role === 'personal' && <NavLink to="/rewards">{t('p3.nav.rewards')}</NavLink>}
           {user?.role === 'personal' && <NavLink to="/practice/mistakes">{t('nav.mistakes')}</NavLink>}
+          {user?.role === 'personal' && <NavLink to="/billing">{t('p4.nav.billing')}</NavLink>}
           {user?.role === 'personal' && <NavLink to="/profile">{t('nav.profile')}</NavLink>}
+          <NotificationBell />
           <LangToggle />
           {user ? (
             <Button variant="secondary" size="small" onClick={() => { signOut(); nav('/'); }}>{t('nav.logout')}</Button>
