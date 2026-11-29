@@ -17,17 +17,5 @@ export function ComingSoon({ what }) {
   );
 }
 
-export function OrgHome() {
-  const { user } = useAuth();
-  const { t } = useI18n();
-  return (
-    <div className="page narrow stack">
-      <h1 style={{ fontSize: 'var(--step-3)' }}>{user.orgInfo?.name}</h1>
-      <div className="panel rule">
-        <Badge tone="amber">{t('org.pending')}</Badge>
-        <p style={{ marginTop: '.6rem' }}>{t('org.pending.p')}</p>
-        <p className="muted">{t('org.later')}</p>
-      </div>
-    </div>
-  );
-}
+
+  

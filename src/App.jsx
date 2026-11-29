@@ -2,7 +2,6 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout, AuthLayout, FocusLayout } from './components/Layouts';
 import { GuestOnly, RequireAuth, RequirePrep } from './components/Guards';
 import Landing from './pages/Landing';
-import { Pricing, Samples, Legal, NotFound } from './pages/Public';
 import { ChooseAccount, Login, SignupPersonal, SignupOrg, Forgot } from './pages/Auth';
 import Onboarding from './pages/Onboarding';
 import Dashboard from './pages/Dashboard';
@@ -11,7 +10,12 @@ import McqSetup from './pages/McqSetup';
 import McqSession from './pages/McqSession';
 import McqResult from './pages/McqResult';
 import MistakeNotebook from './pages/MistakeNotebook';
-import { ComingSoon, OrgHome } from './pages/Placeholders';
+import { Samples, Legal, NotFound } from './pages/Public';
+import Pricing from './pages/Pricing';
+import Checkout from './pages/Checkout';
+import OrgPortal from './pages/OrgPortal';
+import InterviewSetup from './pages/InterviewSetup';
+import { ComingSoon } from './pages/Placeholders';
 
 export default function App() {
   return (
@@ -31,12 +35,14 @@ export default function App() {
             <Route path="/practice/setup" element={<McqSetup />} />
             <Route path="/practice/result/:id" element={<McqResult />} />
             <Route path="/practice/mistakes" element={<MistakeNotebook />} />
-            <Route path="/interview/setup" element={<ComingSoon what="interview" />} />
+            <Route path="/interview/setup" element={<InterviewSetup />} />
+            <Route path="/interview/room" element={<ComingSoon what="interview" />} />
+            <Route path="/checkout/:planId" element={<Checkout />} />
             <Route path="/ielts" element={<ComingSoon what="ielts" />} />
           </Route>
         </Route>
         <Route element={<RequireAuth role="org" />}>
-          <Route path="/org" element={<OrgHome />} />
+          <Route path="/org" element={<OrgPortal />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

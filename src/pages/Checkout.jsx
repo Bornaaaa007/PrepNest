@@ -1,0 +1,75 @@
+import { useState } from 'react';
+import { Link, Navigate, useParams } from 'react-router-dom';
+import { METHODS, PLANS, payForPlan } from '../api/part2';
+import { Badge, Button, Field } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../i18n';
+
+const isPhone = (v) => /^(\+?88)?01[3-9]\d{8}$/.test(v.replace(/[\s-]/g, ''));
+const wallets = ['bkash', 'nagad', 'rocket'];
+
+export default function Checkout() {
+  const { planId } = useParams();
+  const { t, tr } = useI18n();
+  const { user, setUser } = useAuth();
+  const plan = PLANS.find((p) => p.id === planId);
+  const [method, setMethod] = useState('bkash');
+  const [account, setAccount] = useState('');
+  const [status, setStatus] = useState('form'); // form | processing | success | failed
+  const [error, setError] = useState('');
+  const [order, setOrder] = useState(null);
+  if (!plan) return <Navigate to="/pricing" replace />;
+
+  const validate = () => {
+    if (wallets.includes(method) && !isPhone(account)) return t('err.phone');
+    if (method === 'card' && account.replace(/\s/g, '').length !== 16) return t('p2.err.card');
+    return '';
+  };
+  const pay = async () => {
+    const v = validate();
+    if (v) { setError(v); return; }
+    setError(''); setStatus('processing');
+    try {
+      const res = await payForPlan(user, plan.id, method, { account: account.replace(/\s/g, '') });
+      setUser(res.user); setOrder(res.order); setStatus('success');
+    } catch (e) { setError(e.code === 'declined' ? t('p2.declined') : e.message); setStatus('failed'); }
+  };
+
+  if (status === 'success') return (
+    <div className="page narrow stack">
+      <div className="panel lift">
+        <Badge tone={order.status === 'paid' ? '' : 'amber'}>{t(`p2.status.${order.status}`)}</Badge>
+        <h1 style={{ fontSize: 'var(--step-3)', marginTop: '.6rem' }}>{order.status === 'paid' ? t('p2.ok.h') : t('p2.pending.h')}</h1>
+        <p>{order.status === 'paid' ? t('p2.ok.p', { m: order.mcq, i: order.interview }) : t('p2.pending.p')}</p>
+        <p className="muted">{t('p2.order')}: {order.id} · Tk {order.amount} · {t(`p2.m.${order.method}`)}</p>
+        <Button to="/dashboard">{t('nav.dashboard')}</Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="page narrow stack">
+      <h1 style={{ fontSize: 'var(--step-3)' }}>{t('p2.checkout')}</h1>
+      <div className="panel rule row between">
+        <div><strong>{tr(plan)}</strong><div className="muted">{t('p2.plan.includes', { m: plan.mcq, i: plan.interview })}</div></div>
+        <b style={{ font: '800 1.6rem var(--font-head)' }}>Tk {plan.price}</b>
+      </div>
+
+      <h3>{t('p2.method')}</h3>
+      <div className="option-list" role="radiogroup" aria-label={t('p2.method')}>
+        {METHODS.map((m) => (
+          <button key={m} role="radio" aria-checked={method === m} className={`choice ${method === m ? 'selected' : ''}`} onClick={() => { setMethod(m); setError(''); setStatus('form'); }}>{t(`p2.m.${m}`)}</button>
+        ))}
+      </div>
+
+      {wallets.includes(method) && <Field label={t('p2.wallet.no')} value={account} onChange={(e) => setAccount(e.target.value)} inputMode="tel" hint={t('p2.demo')} error={status !== 'failed' ? error : ''} />}
+      {method === 'card' && <Field label={t('p2.card.no')} value={account} onChange={(e) => setAccount(e.target.value)} inputMode="numeric" placeholder="0000 0000 0000 0000" hint={t('p2.demo')} error={status !== 'failed' ? error : ''} />}
+      {method === 'bank' && <div className="panel"><p style={{ margin: 0 }}>{t('p2.bank.p')}</p></div>}
+
+      {status === 'failed' && <div className="panel rule" role="alert" style={{ borderLeftColor: 'var(--red)' }}><strong>{t('p2.failed')}</strong><p style={{ margin: '.3rem 0 0' }}>{error}</p></div>}
+
+      <Button loading={status === 'processing'} onClick={pay}>{status === 'failed' ? t('p2.retry') : t('p2.pay', { n: plan.price })}</Button>
+      <Link to="/pricing">{t('auth.back')}</Link>
+    </div>
+  );
+}
