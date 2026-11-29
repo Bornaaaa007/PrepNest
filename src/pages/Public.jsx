@@ -4,35 +4,6 @@ import SampleQuestion from '../components/SampleQuestion';
 import { useI18n } from '../i18n';
 import { questions } from '../data/questions';
 
-export function Pricing() {
-  const { t } = useI18n();
-  return (
-    <div className="page container">
-      <h1>{t('pricing.h1')}</h1>
-      <p className="muted">{t('pricing.sub')}</p>
-      <div className="grid three" style={{ marginTop: '1.5rem' }}>
-        <div className="panel lift">
-          <Badge>{t('pricing.free')}</Badge>
-          <h3 style={{ marginTop: '.6rem' }}>{t('pricing.free.h')}</h3>
-          <p>{t('pricing.free.p')}</p>
-          <Button to="/join" block>{t('landing.cta')}</Button>
-        </div>
-        <div className="panel">
-          <Badge tone="amber">{t('pricing.soon')}</Badge>
-          <h3 style={{ marginTop: '.6rem' }}>{t('pricing.packs.h')}</h3>
-          <p>{t('pricing.packs.p')}</p>
-        </div>
-        <div className="panel">
-          <Badge tone="amber">{t('pricing.soon')}</Badge>
-          <h3 style={{ marginTop: '.6rem' }}>{t('pricing.org.h')}</h3>
-          <p>{t('pricing.org.p')}</p>
-          <Button to="/signup/organization" variant="secondary" block>{t('landing.org.cta')}</Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function Samples() {
   const { t } = useI18n();
   const [track, setTrack] = useState('bcs');

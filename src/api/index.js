@@ -39,7 +39,16 @@ export async function verifyOtp(target, code) {
 }
 export async function validateReferral(code) {
   await delay(200);
-  const hit = REFERRALS[code.trim().toUpperCase()];
+  const c = code.trim().toUpperCase();
+  // codes created by organizations (see api/part2.js)
+  const custom = read('vm_codes', []).find((x) => x.code === c);
+  if (custom) {
+    const used = read('vm_users', []).filter((u) => u.org?.code === c).length;
+    if (!custom.active || (custom.expiresAt && custom.expiresAt < Date.now())) return { valid: false, reason: 'expired', org: custom.orgName };
+    if (custom.limit && used >= custom.limit) return { valid: false, reason: 'full', org: custom.orgName };
+    return { valid: true, org: custom.orgName };
+  }
+  const hit = REFERRALS[c];
   if (!hit) return { valid: false, reason: 'invalid' };
   if (hit.status !== 'ok') return { valid: false, reason: hit.status, org: hit.org };
   return { valid: true, org: hit.org };
