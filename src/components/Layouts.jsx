@@ -26,6 +26,7 @@ function Navbar() {
           {user?.role === 'personal' && <NavLink to="/analytics">{t('p4.nav.analytics')}</NavLink>}
           {user?.role === 'personal' && <NavLink to="/rewards">{t('p3.nav.rewards')}</NavLink>}
           {user?.role === 'personal' && <NavLink to="/practice/mistakes">{t('nav.mistakes')}</NavLink>}
+          {user?.role === 'personal' && <NavLink to="/certificates">{t('p8.nav.cert')}</NavLink>}
           {user?.role === 'personal' && <NavLink to="/billing">{t('p4.nav.billing')}</NavLink>}
           {user?.role === 'personal' && <NavLink to="/profile">{t('nav.profile')}</NavLink>}
           <NotificationBell />

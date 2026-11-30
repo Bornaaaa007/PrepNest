@@ -5,6 +5,7 @@
  */
 import { questions, bank } from '../data/questions';
 import { available, spend } from './quota';
+import { findInviter } from './invites';
 import { ensureStaffSeed } from './admin';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
@@ -58,7 +59,7 @@ export async function validateReferral(code) {
   if (hit.status !== 'ok') return { valid: false, reason: hit.status, org: hit.org };
   return { valid: true, org: hit.org };
 }
-export async function signupPersonal({ name, contact, password, referral }) {
+export async function signupPersonal({ name, contact, password, referral, invite }) {
   await delay();
   const users = read('vm_users', []);
   const key = normalize(contact);
@@ -68,10 +69,11 @@ export async function signupPersonal({ name, contact, password, referral }) {
     const r = await validateReferral(referral);
     if (r.valid) org = { name: r.org, code: referral.trim().toUpperCase(), joinedAt: Date.now() };
   }
+  const invitedBy = invite ? findInviter(invite)?.id : undefined;
   const user = {
     id: uid('u'), role: 'personal', key, name, contact, password: hash(password),
     lang: localStorage.getItem('vm_lang') || 'en', prep: null, org,
-    quota: { mcq: FREE_MCQ, interview: FREE_INTERVIEW }, createdAt: Date.now(),
+    quota: { mcq: FREE_MCQ, interview: FREE_INTERVIEW }, createdAt: Date.now(), ...(invitedBy ? { invitedBy } : {}),
   };
   write('vm_users', [...users, user]);
   return publicUser(user);

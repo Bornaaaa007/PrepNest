@@ -3,6 +3,7 @@
 // NOTE: interview scoring here is a simple keyword/heuristic DEMO. The real system sends the transcript to an LLM with the rubric.
 import { updateUser } from './index';
 import { available, spend } from './quota';
+import { settleInvite } from './invites';
 import { basics, levelFor } from '../data/basics';
 import { buildQuestions, common } from '../data/interviewBank';
 
@@ -183,7 +184,7 @@ export const COIN_RULES = {
   baseDaily: 5, streakBonusPerDay: 1, maxDaily: 15, // day 1 = 5 coins, +1 each streak day, capped at 15
   graceDays: 1,                                      // missing ONE day keeps the streak; missing more resets it (open question 3 in the requirements)
   streakGoal: 30,                                    // streak days for a free session
-  profile: 20, mcqSession: 10, interviewSession: 25, // one-off and per-session earnings
+  profile: 20, mcqSession: 10, interviewSession: 25, invite: 50, invited: 20, // one-off and per-session earnings
   redeemMcq: 100, redeemInterview: 250,              // conversion rules
 };
 
@@ -236,7 +237,8 @@ export async function earnCoins(user, type, amount, label, once) {
   const c = getRewards(user);
   if (once && c.history.some((h) => h.type === once)) return user;
   addTx(c, once || type, amount, label);
-  return save(user, c);
+  const saved = await save(user, c);
+  return type === 'mcq' || type === 'interview' ? settleInvite(saved, COIN_RULES, getRewards, addTx) : saved;
 }
 
 export async function redeem(user, which) {

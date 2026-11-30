@@ -281,3 +281,12 @@ table.table { width: 100%; border-collapse: collapse; background: var(--white); 
 .rich code.codeblock { max-width: 100%; }
 @media (max-width: 860px) { .mcq-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 480px) { .mcq-top .badge, .mcq-top .logo { display: none; } .mcq-top .row { flex-wrap: nowrap; } }
+
+/* ---------- certificates and network notice ---------- */
+.certificate { text-align: center; background: var(--white); border: 3px double var(--green-900); outline: 8px solid var(--green-100); border-radius: var(--r-md); padding: 2.5rem 1.5rem; margin: 8px auto; width: min(100% - 16px, 760px); }
+.certificate p { margin: .5rem 0; }
+.cert-brand { font: 800 1.1rem var(--font-head); color: var(--green-900); letter-spacing: .08em; }
+.cert-name { font: 800 var(--step-3) var(--font-head); overflow-wrap: anywhere; }
+.cert-note { font-size: var(--step--1); color: var(--ink-soft); }
+@media print { .nav, .footer, .no-print { display: none !important; } .certificate { break-inside: avoid; } }
+.net-banner { background: var(--amber-100); color: var(--amber); font-weight: 700; padding: .7rem 1.2rem; }

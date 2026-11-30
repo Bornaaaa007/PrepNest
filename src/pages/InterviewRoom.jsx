@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Mascot from '../components/Mascot';
+import useNetwork from '../components/useNetwork';
 import usePostureDetector from '../components/usePostureDetector';
 import { Badge, Button, Loading, Modal } from '../components/ui';
 import { useToast } from '../components/Toast';
@@ -36,6 +37,8 @@ export default function InterviewRoom() {
   const [alertsOn, setAlertsOn] = useState(true);
   const [banner, setBanner] = useState(null);
   const [leave, setLeave] = useState(false);
+  const [fakeSlow, setFakeSlow] = useState(false); // demo switch
+  const network = useNetwork();
   const [, tick] = useState(0);
 
   const sRef = useRef(null); sRef.current = s;
@@ -169,6 +172,16 @@ export default function InterviewRoom() {
     nav(`/interview/report/${id}`, { replace: true });
   };
 
+  // ---------- weak connection (NFR 6.2): drop the video, keep the microphone ----------
+  const goAudioOnly = async () => {
+    await stopRecording(); // keeps what was recorded so far
+    const current = streamRef.current;
+    current?.getVideoTracks().forEach((x) => x.stop());
+    const audio = new MediaStream(current?.getAudioTracks() || []);
+    streamRef.current = audio; setStream(audio); setBanner(null);
+    setS((p) => ({ ...p, audioOnly: true }));
+  };
+
   // ---------- answer / controls ----------
   const submit = async (skipped = false) => {
     const sess = sRef.current;
@@ -247,6 +260,11 @@ export default function InterviewRoom() {
         <Button size="small" variant="secondary" style={{ background: 'transparent', color: '#fff', borderColor: '#fff' }} onClick={() => setLeave(true)}>{t('p3.room.end')}</Button>
       </header>
 
+      {network === 'offline' && <div className="net-banner" role="alert">{t('p8.net.offline')}</div>}
+      {(network === 'slow' || fakeSlow) && network !== 'offline' && !s.audioOnly && (
+        <div className="net-banner row between" role="alert"><span>{t('p8.net.slow')}</span><Button size="small" onClick={goAudioOnly}>{t('p8.net.switch')}</Button></div>
+      )}
+
       <div className={`room-main ${phase === 'paused' ? 'paused' : ''}`}>
         <section className="room-stage" aria-live="polite">
           <Mascot state={mascot} />
@@ -278,7 +296,8 @@ export default function InterviewRoom() {
             <details className="panel" style={{ padding: '.8rem 1rem' }}>
               <summary>{t('p3.room.demo')}</summary>
               <p className="muted" style={{ fontSize: '.85rem' }}>{t('p3.room.demo.p')}</p>
-              <div className="row">{POSTURE_EVENTS.map((e) => <Button key={e} size="small" variant="secondary" onClick={() => detect(e, true)}>{t(`p3.demo.${e}`)}</Button>)}</div>
+              <div className="row">{POSTURE_EVENTS.map((e) => <Button key={e} size="small" variant="secondary" onClick={() => detect(e, true)}>{t(`p3.demo.${e}`)}</Button>)}
+                <Button size="small" variant="secondary" onClick={() => setFakeSlow(true)}>{t('p8.net.demo')}</Button></div>
             </details>
           )}
         </aside>

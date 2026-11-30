@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { advanceDemoDay, canClaim, chooseStreakReward, claimDaily, COIN_RULES, dayKey, demoSetStreak, getRewards, redeem } from '../api/part3';
 import { Badge, Button, EmptyState, ProgressBar } from '../components/ui';
 import { useToast } from '../components/Toast';
+import InviteCard from '../components/InviteCard';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 
@@ -83,6 +84,8 @@ export default function Rewards() {
           </ul>
         </div>
       </div>
+
+      <InviteCard />
 
       <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rw.history')}</h2>
       {c.history.length === 0 ? <EmptyState title={t('p3.rw.history.empty')} /> : (

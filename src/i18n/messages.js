@@ -1,5 +1,7 @@
 // Bangla for messages the (mock) API returns as English text. A real API should return error codes instead.
 const BN = {
+  'Friend completed first session': 'বন্ধু প্রথম সেশন সম্পন্ন করেছে',
+  'Welcome bonus: invited by a friend': 'স্বাগত বোনাস: বন্ধুর আমন্ত্রণ',
   'Account not found.': 'অ্যাকাউন্ট পাওয়া যায়নি।',
   'Already claimed today.': 'আজকের রিওয়ার্ড ইতিমধ্যে নেওয়া হয়েছে।',
   'Already refunded.': 'ইতিমধ্যে ফেরত দেওয়া হয়েছে।',

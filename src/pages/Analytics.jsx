@@ -94,7 +94,7 @@ export default function Analytics() {
       <div className="panel lift stack">
         <h3 style={{ margin: 0 }}>{t('p4.an.plan')}</h3>
         {weak.length === 0 ? <p>{t('p4.an.plan.good')}</p> : (
-          <ol>{weak.slice(0, 3).map((x, i) => <li key={x.subject}>{t(`p4.an.plan.${i}`, { s: x.subject, p: x.pct })} <Link to="/practice/setup">{t('p4.an.plan.go')}</Link></li>)}</ol>
+          <ol>{weak.slice(0, 3).map((x, i) => <li key={x.subject}>{t(`p4.an.plan.${i}`, { s: x.subject, p: x.pct })} <Link to={`/practice/setup?subject=${encodeURIComponent(x.subject)}`}>{t('p4.an.plan.go')}</Link></li>)}</ol>
         )}
         {a.mistakes > 0 && <p style={{ margin: 0 }}>{t('p4.an.plan.mistakes', { n: a.mistakes })} <Link to="/practice/mistakes">{t('nav.mistakes')}</Link></p>}
         {a.skills.posture != null && a.skills.posture < 75 && <p style={{ margin: 0 }}>{t('p4.an.plan.posture')}</p>}

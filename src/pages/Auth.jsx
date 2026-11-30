@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import * as api from '../api';
+import { findInviter } from '../api/invites';
 import { Button, Field, OtpInput } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -93,6 +94,9 @@ export function SignupPersonal() {
   const toast = useToast();
   const nav = useNavigate();
   const [step, setStep] = useState('form');
+  const [params] = useSearchParams();
+  const invite = params.get('invite') || '';
+  const inviter = invite ? findInviter(invite) : null;
   const [f, setF] = useState({ name: '', contact: '', password: '', referral: '' });
   const [ref, setRef] = useState(null); // {valid, reason, org}
   const [seen, setSeen] = useState(false);
@@ -124,7 +128,7 @@ export function SignupPersonal() {
     setBusy(true);
     try {
       await api.verifyOtp(f.contact, otp);
-      const u = await api.signupPersonal({ ...f, referral: ref?.valid ? f.referral : '' });
+      const u = await api.signupPersonal({ ...f, referral: ref?.valid ? f.referral : '', invite });
       signIn(u);
       toast(t('auth.welcome'));
       nav('/onboarding');
@@ -149,6 +153,7 @@ export function SignupPersonal() {
   return (
     <form onSubmit={submit} noValidate>
       <h1 style={{ fontSize: 'var(--step-3)' }}>{t('auth.personal.h')}</h1>
+      {invite && <p className="panel rule">{inviter ? t('p8.inv.from', { name: inviter.name.split(' ')[0] }) : t('p8.inv.invalid')}</p>}
       <Field label={t('auth.name')} value={f.name} onChange={set('name')} error={errs.name} autoComplete="name" />
       <Field label={t('auth.contact')} hint={t('auth.contact.hint')} value={f.contact} onChange={set('contact')} error={errs.contact} autoComplete="username" />
       <Field label={t('auth.password')} hint={t('auth.password.hint')} type="password" value={f.password} onChange={set('password')} error={errs.password} autoComplete="new-password" />

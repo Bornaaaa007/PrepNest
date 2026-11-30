@@ -5,6 +5,7 @@ import { Badge, Button, EmptyState, Field, Loading, Modal } from '../../componen
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n';
+import { createMatcher, duplicateIds } from '../../utils/similar';
 import RichText from '../../components/RichText';
 
 const TONE = { approved: '', pending: 'amber', archived: 'red' };
@@ -36,11 +37,12 @@ export default function AdminQuestions() {
     if (id && rows) { const q = rows.find((x) => x.id === id); if (q) setEdit({ ...q }); setParams({}, { replace: true }); }
   }, [params, rows, setParams]);
 
+  const dupes = useMemo(() => duplicateIds(rows || []), [rows]);
   const subjects = useMemo(() => [...new Set((rows || []).map((r) => r.subject))].sort(), [rows]);
   const shown = useMemo(() => (rows || []).filter((r) => (
-    (!f.q || `${r.text} ${r.topic}`.toLowerCase().includes(f.q.toLowerCase())) && (f.status === 'all' || r.status === f.status)
+    (!f.q || `${r.text} ${r.topic}`.toLowerCase().includes(f.q.toLowerCase())) && (f.status === 'all' || (f.status === 'dup' ? dupes.has(r.id) : r.status === f.status))
     && (f.subject === 'all' || r.subject === f.subject) && (f.difficulty === 'all' || r.difficulty === f.difficulty) && (f.lang === 'all' || r.lang === f.lang)
-  )), [rows, f]);
+  )), [rows, f, dupes]);
   if (!rows) return <Loading />;
   const set = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setLimit(PAGE); setSel([]); };
   const bulk = async (ids, status) => { await adm.setQuestionStatus(actor, ids, status); toast(t('p5.q.updated', { n: ids.length })); setSel([]); load(); };
@@ -61,6 +63,7 @@ export default function AdminQuestions() {
         <Field className="grow" label={t('p5.search')} value={f.q} onChange={set('q')} placeholder={t('p5.q.search.ph')} />
         <Field as="select" label={t('p5.status')} value={f.status} onChange={set('status')}>
           <option value="all">{t('p5.all')}</option>{Object.keys(TONE).map((k) => <option key={k} value={k}>{t(`p5.q.st.${k}`)}</option>)}
+          <option value="dup">{t('p8.dup.filter', { n: dupes.size })}</option>
         </Field>
         <Field as="select" label={t('p5.q.subject')} value={f.subject} onChange={set('subject')}>
           <option value="all">{t('p5.all')}</option>{subjects.map((s) => <option key={s}>{s}</option>)}
@@ -85,7 +88,7 @@ export default function AdminQuestions() {
             <tbody>{page.map((r) => (
               <tr key={r.id}>
                 <td><input type="checkbox" aria-label={r.id} checked={sel.includes(r.id)} onChange={() => setSel(sel.includes(r.id) ? sel.filter((x) => x !== r.id) : [...sel, r.id])} /></td>
-                <td className="q-cell">{r.text}<small>{r.lang === 'bn' ? 'বাংলা' : 'EN'} · {r.id}</small></td>
+                <td className="q-cell">{r.text}<small>{r.lang === 'bn' ? 'বাংলা' : 'EN'} · {r.id}</small>{dupes.has(r.id) && <Badge tone="amber">{t('p8.dup.badge')}</Badge>}</td>
                 <td>{r.subject}<br /><small className="muted">{r.topic}</small></td><td>{r.difficulty}</td>
                 <td><small>{r.employer}{r.year ? ` · ${r.year}` : ''}<br />{r.source}</small></td>
                 <td><Badge tone={TONE[r.status]}>{t(`p5.q.st.${r.status}`)}</Badge></td>
@@ -98,17 +101,19 @@ export default function AdminQuestions() {
         </div>
       )}
       <div className="row between"><span className="muted">{t('p5.showing', { a: page.length, b: shown.length })}</span>{shown.length > limit && <Button variant="secondary" size="small" onClick={() => setLimit(limit + PAGE)}>{t('p5.more')}</Button>}</div>
-      {edit && <Editor q={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} actor={actor} t={t} toast={toast} />}
-      {imp && <Importer onClose={() => setImp(false)} onDone={() => { setImp(false); load(); }} actor={actor} t={t} toast={toast} />}
+      {edit && <Editor bank={rows} q={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} actor={actor} t={t} toast={toast} />}
+      {imp && <Importer bank={rows} onClose={() => setImp(false)} onDone={() => { setImp(false); load(); }} actor={actor} t={t} toast={toast} />}
     </>
   );
 }
 
-function Editor({ q: init, onClose, onSaved, actor, t, toast }) {
+function Editor({ bank, q: init, onClose, onSaved, actor, t, toast }) {
   const [q, setQ] = useState(init);
   const [errs, setErrs] = useState([]);
   const [busy, setBusy] = useState(false);
   const up = (k, v) => setQ((x) => ({ ...x, [k]: v }));
+  const match = useMemo(() => createMatcher(bank), [bank]);
+  const twins = match(q);
   const err = (k) => (errs.includes(k) ? t(`p5.q.err.${k}`) : undefined);
   const save = async () => {
     const e = adm.validateQuestion(q); setErrs(e);
@@ -120,6 +125,12 @@ function Editor({ q: init, onClose, onSaved, actor, t, toast }) {
     <Modal title={t(q.id ? 'p5.q.edit' : 'p5.q.add')} onClose={onClose}
       actions={<><Button variant="secondary" onClick={onClose}>{t('p4.cancel')}</Button><Button loading={busy} onClick={save}>{t('p5.save')}</Button></>}>
       <div className="wide-form stack">
+        {twins.length > 0 && (
+          <div className="panel rule" role="alert">
+            <strong>{t('p8.dup.warn')}</strong>
+            <ul style={{ margin: '.4rem 0 0', paddingLeft: '1.2rem' }}>{twins.slice(0, 3).map((x) => <li key={x.id}>{x.text} <small className="muted">({x.id})</small></li>)}</ul>
+          </div>
+        )}
         <Field as="textarea" rows="3" label={t('p5.q.question')} hint={t('p7.rich.hint')} value={q.text} error={err('text')} onChange={(e) => up('text', e.target.value)} />
         {/[`$]/.test(q.text) && <div className="panel"><small className="muted">{t('p7.rich.preview')}</small><div><RichText>{q.text}</RichText></div></div>}
         {q.options.map((o, i) => (
@@ -149,7 +160,7 @@ function Editor({ q: init, onClose, onSaved, actor, t, toast }) {
   );
 }
 
-function Importer({ onClose, onDone, actor, t, toast }) {
+function Importer({ bank, onClose, onDone, actor, t, toast }) {
   const [items, setItems] = useState(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -158,7 +169,12 @@ function Importer({ onClose, onDone, actor, t, toast }) {
     const file = e.target.files[0]; if (!file) return;
     setName(file.name); setItems(adm.csvToQuestions(adm.parseCsv(await file.text())));
   };
-  const good = (items || []).filter((i) => !i.errors.length);
+  const [skip, setSkip] = useState(true);
+  const valid = (items || []).filter((i) => !i.errors.length);
+  // compare each row with the bank and with the rows above it
+  const match = useMemo(() => createMatcher(bank), [bank]);
+  const twins = new Set(valid.filter((i, n) => match(i.q).length || createMatcher(valid.slice(0, n).map((v) => ({ ...v.q, id: `row${v.row}` })))(i.q).length));
+  const good = skip ? valid.filter((i) => !twins.has(i)) : valid;
   const bad = (items || []).filter((i) => i.errors.length);
   return (
     <Modal title={t('p5.q.import')} onClose={onClose}
@@ -170,6 +186,12 @@ function Importer({ onClose, onDone, actor, t, toast }) {
       {items && (
         <div className="stack" style={{ marginTop: '1rem' }}>
           <p><b>{name}</b>: <Badge>{t('p5.q.valid', { n: good.length })}</Badge> {bad.length > 0 && <Badge tone="red">{t('p5.q.invalid', { n: bad.length })}</Badge>}</p>
+          {twins.size > 0 && (
+            <div className="panel rule">
+              <p style={{ marginTop: 0 }}>{t('p8.dup.rows', { n: twins.size, rows: [...twins].slice(0, 10).map((i) => i.row).join(', ') })}</p>
+              <label className="check"><input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} /><span>{t('p8.dup.skip')}</span></label>
+            </div>
+          )}
           {bad.slice(0, 8).map((b) => <p key={b.row} className="err">{t('p5.q.row', { n: b.row })}: {b.errors.map((k) => t(`p5.q.err.${k}`)).join(', ')}</p>)}
           {!items.length && <p className="err">{t('p5.q.empty')}</p>}
         </div>

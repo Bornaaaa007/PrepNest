@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import * as api from '../api';
 import { Badge, Button, Field, Modal } from '../components/ui';
 import { topicsFor } from '../data/questions';
@@ -13,9 +13,11 @@ export default function McqSetup() {
   const nav = useNavigate();
   const track = user.prep.track;
   const topics = useMemo(() => topicsFor(track), [track]);
-  const [mode, setMode] = useState('practice');
+  const [params] = useSearchParams();
+  const wanted = topics.find((x) => x.subject === params.get('subject'))?.subject; // from an analytics suggestion
+  const [mode, setMode] = useState(wanted ? 'topic' : 'practice');
   const [count, setCount] = useState(10);
-  const [subject, setSubject] = useState(topics[0]?.subject || '');
+  const [subject, setSubject] = useState(wanted || topics[0]?.subject || '');
   const [lang, setLang] = useState('both');
   const [negative, setNegative] = useState(track === 'bcs');
   const [err, setErr] = useState('');

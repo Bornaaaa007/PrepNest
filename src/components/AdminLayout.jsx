@@ -7,6 +7,7 @@ import { Badge, Button, LangToggle, Logo } from './ui';
 // Admin sees everything; editors only see content pages (Question bank, Flagged questions).
 export const ADMIN_NAV = [
   { to: '/admin', key: 'overview', end: true, roles: ['admin'] },
+  { to: '/admin/metrics', key: 'metrics', roles: ['admin'] },
   { to: '/admin/users', key: 'users', roles: ['admin'] },
   { to: '/admin/orgs', key: 'orgs', roles: ['admin'] },
   { to: '/admin/codes', key: 'codes', roles: ['admin'] },

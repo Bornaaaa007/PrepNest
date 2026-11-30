@@ -30,6 +30,9 @@ const AdminStaff = lazy(() => import('./pages/admin/AdminStaff'));
 const AdminAudit = lazy(() => import('./pages/admin/AdminAudit'));
 const AdminCodes = lazy(() => import('./pages/admin/AdminCodes'));
 const AdminSessions = lazy(() => import('./pages/admin/AdminSessions'));
+const AdminMetrics = lazy(() => import('./pages/admin/AdminMetrics'));
+const Certificates = lazy(() => import('./pages/Certificates'));
+const Verify = lazy(() => import('./pages/Certificates').then((m) => ({ default: m.Verify })));
 const OrgPortal = lazy(() => import('./pages/OrgPortal'));
 const InterviewSetup = lazy(() => import('./pages/InterviewSetup'));
 const InterviewRoom = lazy(() => import('./pages/InterviewRoom'));
@@ -52,6 +55,7 @@ export default function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/pricing" element={<Pricing />} />
         <Route path="/samples" element={<Samples />} />
+        <Route path="/verify/:id" element={<Verify />} />
         <Route path="/privacy" element={<Legal kind="privacy" />} />
         <Route path="/terms" element={<Legal kind="terms" />} />
 
@@ -67,6 +71,7 @@ export default function App() {
             <Route path="/interview/setup" element={<InterviewSetup />} />
             <Route path="/interview/report/:id" element={<InterviewReport />} />
             <Route path="/rewards" element={<Rewards />} />
+            <Route path="/certificates" element={<Certificates />} />
             <Route path="/checkout/:planId" element={<Checkout />} />
             <Route path="/ielts" element={<IeltsHub />} />
             <Route path="/analytics" element={<Analytics />} />
@@ -110,6 +115,7 @@ export default function App() {
             <Route path="payments" element={<AdminPayments />} />
             <Route path="pricing" element={<AdminPricing />} />
             <Route path="staff" element={<AdminStaff />} />
+            <Route path="metrics" element={<AdminMetrics />} />
             <Route path="codes" element={<AdminCodes />} />
             <Route path="sessions" element={<AdminSessions />} />
             <Route path="audit" element={<AdminAudit />} />

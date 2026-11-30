@@ -202,5 +202,17 @@ Notes:
 - Question text syntax: `` `code` ``, triple-backtick blocks, `$math$`, `$$display math$$`, `\$` for a dollar sign.
 - Question content and subject names are shown in the language they were written in.
 
-## Still to build
-The backend: real authentication, server-side quotas, payments, speech and AI scoring (the frontend uses demo data for all of these).
+## Part 6, batch 3 (done)
+
+| Feature | Where |
+|---|---|
+| Practice certificates (MCQ 70% on 10+ questions, or interview 70+), printable, with a verification page | `/certificates`, `/verify/:id`, `api/certificates.js` |
+| Friend invite rewards with an invite link, paid after the friend's first real session (FR-9.3), amounts editable by admin | `/rewards`, `api/invites.js` |
+| Admin success metrics with CSV export (section 11) | `/admin/metrics`, `api/metrics.js` |
+| Duplicate question warnings in the editor, CSV import and question list (section 5) | `utils/similar.js` |
+| Weak connection: offer audio-only interview, offline notice (NFR 6.2); analytics suggestions open the matching subject (FR-8.5) | `components/useNetwork.js` |
+
+Demo notes: certificates, invites and verification only work with accounts in the same browser. A server must issue certificates and check invite abuse in production.
+
+## Not in this repo
+The backend: real authentication, server-side quotas, payments, speech and AI scoring. The frontend uses demo data for all of these.
