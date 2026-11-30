@@ -77,7 +77,8 @@ export const LENGTHS = { 10: 5, 15: 7, 20: 9 }; // interview minutes -> number o
 
 /** Builds the question list for a session. `cv` = confirmed CV fields (skills, projects, gapYears, education). */
 export function buildQuestions({ track, minutes, cv }) {
-  const tech = technical[track] || technical.bcs;
+  const all = technical[track] || technical.bcs;
+  const tech = [...all].sort(() => Math.random() - 0.5).slice(0, 3); // a different three each time once the bank grows
   const n = LENGTHS[minutes] || 7;
   const cvQ = cvQuestion(cv);
   const order = [common.intro, cvQ, tech[0], tech[1], common.situational, tech[2], common.hr, common.salary, common.open].filter(Boolean);

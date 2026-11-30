@@ -16,6 +16,7 @@ const BN = {
   'No account found with this phone or email.': 'এই ফোন বা ইমেইলে কোনো অ্যাকাউন্ট নেই।',
   'No free MCQ sessions left.': 'আর কোনো ফ্রি MCQ সেশন নেই।',
   'No mock interviews left.': 'আর কোনো মক ইন্টারভিউ বাকি নেই।',
+  'Keep at least one active question in each track.': 'প্রতিটি ট্র্যাকে অন্তত একটি সক্রিয় প্রশ্ন রাখুন।',
   'No questions match these choices. Try another language or topic.': 'এই বাছাইয়ে কোনো প্রশ্ন নেই। অন্য ভাষা বা টপিক বেছে নিন।',
   'No streak reward waiting.': 'কোনো স্ট্রিক রিওয়ার্ড বাকি নেই।',
   'Not enough coins.': 'পর্যাপ্ত কয়েন নেই।',

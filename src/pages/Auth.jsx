@@ -5,6 +5,7 @@ import { findInviter } from '../api/invites';
 import { Button, Field, OtpInput } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
+import { LogoField } from '../components/OrgLogo';
 import { useI18n } from '../i18n';
 
 const isPhone = (v) => /^(\+?88)?01[3-9]\d{8}$/.test(v.replace(/[\s-]/g, ''));
@@ -177,7 +178,7 @@ export function SignupOrg() {
   const { t } = useI18n();
   const { signIn } = useAuth();
   const nav = useNavigate();
-  const [f, setF] = useState({ orgName: '', contactPerson: '', phone: '', email: '', address: '', license: '', password: '', logoName: '' });
+  const [f, setF] = useState({ orgName: '', contactPerson: '', phone: '', email: '', address: '', license: '', password: '', logo: '' });
   const [errs, setErrs] = useState({});
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -204,7 +205,7 @@ export function SignupOrg() {
       <Field label={t('org.email')} type="email" value={f.email} onChange={set('email')} error={errs.email} autoComplete="username" />
       <Field label={t('org.address')} as="textarea" rows={2} value={f.address} onChange={set('address')} error={errs.address} />
       <Field label={t('org.license')} hint={t('org.license.hint')} value={f.license} onChange={set('license')} />
-      <Field label={t('org.logo')} type="file" accept="image/*" onChange={(e) => setF({ ...f, logoName: e.target.files[0]?.name || '' })} />
+      <LogoField value={f.logo} onChange={(logo) => setF((prev) => ({ ...prev, logo }))} />
       <Field label={t('auth.password')} hint={t('auth.password.hint')} type="password" value={f.password} onChange={set('password')} error={errs.password} autoComplete="new-password" />
       <Button block loading={busy}>{t('org.submit')}</Button>
       <p style={{ marginTop: '1.2rem' }}>{t('auth.have')} <Link to="/login">{t('nav.login')}</Link></p>

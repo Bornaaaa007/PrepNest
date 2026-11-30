@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as p2 from '../api/part2';
 import * as p4 from '../api/part4';
-import { getUser } from '../api';
+import { getUser, updateUser } from '../api';
 import { BarList, LineChart } from '../components/charts';
 import { BillingTable } from './Billing';
 import TwoFactorPanel from '../components/TwoFactorPanel';
 import { Badge, Button, EmptyState, Field, Loading, Modal, ProgressBar } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
+import { LogoField, OrgLogo } from '../components/OrgLogo';
 import { useI18n } from '../i18n';
 
 const dateOf = (ts) => (ts ? new Date(ts).toLocaleDateString() : '-');
@@ -57,7 +58,7 @@ export default function OrgPortal() {
   return (
     <div className="page container stack">
       <div className="row between">
-        <h1 style={{ fontSize: 'var(--step-3)', margin: 0 }}>{user.orgInfo.name}</h1>
+        <div className="row"><OrgLogo src={user.orgInfo.logo} /><h1 style={{ fontSize: 'var(--step-3)', margin: 0 }}>{user.orgInfo.name}</h1></div>
         <div className="row"><Badge>{t('p2.approved')}</Badge>{plan && <Badge tone={daysLeft < 8 ? 'amber' : ''}>{t('p4.org.expires', { n: Math.max(daysLeft, 0) })}</Badge>}</div>
       </div>
       <div className="row no-print" role="tablist">
@@ -65,6 +66,9 @@ export default function OrgPortal() {
       </div>
 
       {!plan && tab !== 'plan' && tab !== 'billing' && tab !== 'security' && <div className="panel rule row between"><span>{t('p4.org.noplan')}</span><Button size="small" onClick={() => setTab('plan')}>{t('p4.org.tab.plan')}</Button></div>}
+      {tab === 'overview' && <div className="panel no-print"><LogoField value={user.orgInfo.logo} onChange={async (logo) => {
+        try { setUser(await updateUser(user.id, { orgInfo: { ...user.orgInfo, logo } })); toast(t('p10.logo.saved')); } catch { toast(t('p10.logo.err'), 'error'); }
+      }} /></div>}
       {tab === 'overview' && <Overview {...{ students, codes, plan, usedMcq, usedInt, batch, daysLeft, t }} />}
       {tab === 'plan' && <PlanTab {...{ user, plan, students, reload: load, t, tr, toast }} />}
       {tab === 'codes' && <CodesTab {...{ user, codes, plan, students, reload: load, t, toast }} />}

@@ -2,6 +2,7 @@
 // Demo: reads the admin stores in localStorage. Real build: replace with GET /content and GET /config.
 import { questions, bank } from '../data/questions';
 import { majors, employers } from '../data/catalog';
+import { common, technical } from '../data/interviewBank';
 import { PLANS } from './part2';
 import { COIN_RULES } from './part3';
 import { ORG_PLANS, TOPUP, ANALYTICS_MIN, setIeltsFree, IELTS_FREE } from './part4';
@@ -13,7 +14,7 @@ let base; // built-in defaults, captured before the first overlay
 
 export function applyLive() {
   base ||= structuredClone({
-    questions, majors, employers, PLANS, ORG_PLANS, TOPUP, COIN_RULES,
+    common, technical, questions, majors, employers, PLANS, ORG_PLANS, TOPUP, COIN_RULES,
     quotas: { freeMcq: FREE_MCQ, freeInterview: FREE_INTERVIEW, freeIelts: IELTS_FREE, unlockMcq: UNLOCK_MCQ, unlockInterview: UNLOCK_INTERVIEW },
   });
   const content = read('vm_adm');
@@ -33,6 +34,10 @@ export function applyLive() {
   bank.clear();
   [...base.questions, ...all].forEach((q) => bank.set(q.id, q)); // old results can still open archived questions
   swap(questions, all.filter((q) => (!q.status || q.status === 'approved') && !off.has(q.subject) && !off.has(`${q.subject}/${q.topic}`)));
+
+  const iv = read('vm_adm_iv');
+  Object.assign(common, base.common, iv?.common);
+  Object.entries(base.technical).forEach(([k, list]) => swap(technical[k], (iv?.technical?.[k] || list).filter((x) => !x.archived)));
 
   swap(majors, catalog?.majors || base.majors);
   swap(employers, catalog?.employers || base.employers);

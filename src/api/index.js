@@ -6,6 +6,7 @@
 import { questions, bank } from '../data/questions';
 import { available, spend } from './quota';
 import { findInviter } from './invites';
+import { pickQuestions } from '../utils/mix';
 import { ensureStaffSeed } from './admin';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
@@ -85,7 +86,7 @@ export async function signupOrg(form) {
   if (users.some((u) => u.key === key)) throw fail('exists', 'An account with this email already exists.');
   const user = {
     id: uid('o'), role: 'org', key, name: form.contactPerson, contact: form.email, password: hash(form.password),
-    orgInfo: { name: form.orgName, phone: form.phone, address: form.address, license: form.license || '', logoName: form.logoName || '' },
+    orgInfo: { name: form.orgName, phone: form.phone, address: form.address, license: form.license || '', logo: form.logo || '' },
     status: 'pending', createdAt: Date.now(),
   };
   write('vm_users', [...users, user]);
@@ -172,14 +173,21 @@ export async function exportUserData(id) {
 const shuffle = (a) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 export const getQuestion = (id) => bank.get(id);
 
-export async function createMcqSession(user, { track, mode, count, subject, negative, lang }) {
-  await delay(200);
-  if (available(user, 'mcq') <= 0) throw fail('quota', 'No free MCQ sessions left.');
+/** Questions that match the setup choices. `difficulty` is 'auto' (default), 'easy', 'medium' or 'hard'. */
+export function mcqPool({ track, mode, subject, lang, difficulty }) {
   let pool = questions.filter((x) => x.tracks.includes(track));
   if (subject && mode === 'topic') pool = pool.filter((x) => x.subject === subject);
   if (lang && lang !== 'both') pool = pool.filter((x) => x.lang === lang);
+  if (difficulty && difficulty !== 'auto') pool = pool.filter((x) => x.difficulty === difficulty);
+  return pool;
+}
+export async function createMcqSession(user, { track, mode, count, subject, negative, lang, difficulty = 'auto' }) {
+  await delay(200);
+  if (available(user, 'mcq') <= 0) throw fail('quota', 'No free MCQ sessions left.');
+  const pool = mcqPool({ track, mode, subject, lang, difficulty });
   if (!pool.length) throw fail('empty', 'No questions match these choices. Try another language or topic.');
-  const ids = shuffle(pool).slice(0, count).map((x) => x.id);
+  const level = difficulty === 'auto' ? user.prep?.readiness?.level : null;
+  const ids = pickQuestions(pool, count, level).map((x) => x.id);
   return startSession(user, { ids, mode, negative, label: subject || null });
 }
 export async function createRetrySession(user, ids) {

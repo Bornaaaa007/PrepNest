@@ -4,6 +4,7 @@ import * as api from '../api';
 import { Badge, Button, Field, Modal } from '../components/ui';
 import { topicsFor } from '../data/questions';
 import { available, orgAllowance } from '../api/quota';
+import { isAdjusted } from '../utils/mix';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 
@@ -20,14 +21,18 @@ export default function McqSetup() {
   const [subject, setSubject] = useState(wanted || topics[0]?.subject || '');
   const [lang, setLang] = useState('both');
   const [negative, setNegative] = useState(track === 'bcs');
+  const [difficulty, setDifficulty] = useState('auto');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [paywall, setPaywall] = useState(available(user, 'mcq') <= 0);
 
+  const matching = api.mcqPool({ track, mode, subject, lang, difficulty }).length;
+  const level = user.prep.readiness?.level;
+
   const start = async () => {
     setBusy(true); setErr('');
     try {
-      const { session, user: u } = await api.createMcqSession(user, { track, mode, count: Number(count), subject, negative, lang });
+      const { session, user: u } = await api.createMcqSession(user, { track, mode, count: Number(count), subject, negative, lang, difficulty });
       setUser(u);
       nav(`/practice/session/${session.id}`);
     } catch (e) { if (e.code === 'quota') setPaywall(true); else setErr(e.message); } finally { setBusy(false); }
@@ -53,8 +58,11 @@ export default function McqSetup() {
             {topics.map((x) => <option key={x.subject} value={x.subject}>{x.subject} ({x.count})</option>)}
           </Field>
         )}
-        <Field label={t('setup.count')} as="select" value={count} onChange={(e) => setCount(e.target.value)} hint={mode === 'exam' ? t('setup.time', { m: count }) : undefined}>
+        <Field label={t('setup.count')} as="select" value={count} onChange={(e) => setCount(e.target.value)} hint={matching < count ? t('p10.diff.only', { n: matching }) : mode === 'exam' ? t('setup.time', { m: count }) : undefined}>
           {[5, 10, 15, 20].map((n) => <option key={n} value={n}>{n}</option>)}
+        </Field>
+        <Field label={t('p10.diff')} as="select" value={difficulty} onChange={(e) => setDifficulty(e.target.value)} hint={difficulty === 'auto' && isAdjusted(level) ? t('p10.diff.adjusted') : undefined}>
+          {['auto', 'easy', 'medium', 'hard'].map((k) => <option key={k} value={k}>{t(`p10.diff.${k}`)}</option>)}
         </Field>
         <Field label={t('setup.lang')} as="select" value={lang} onChange={(e) => setLang(e.target.value)}>
           <option value="both">{t('setup.lang.both')}</option><option value="en">English</option><option value="bn">বাংলা</option>
@@ -63,7 +71,7 @@ export default function McqSetup() {
       </div>
 
       {err && <p role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{msg(err)}</p>}
-      <Button loading={busy} onClick={start}>{t('setup.start')}</Button>
+      <Button loading={busy} disabled={!matching} onClick={start}>{t('setup.start')}</Button>
 
       {paywall && (
         <Modal title={t('pay.h')} onClose={() => setPaywall(false)} actions={<><Button variant="secondary" onClick={() => nav('/practice/mistakes')}>{t('nav.mistakes')}</Button><Button to="/pricing">{t('nav.pricing')}</Button></>}>

@@ -23,6 +23,7 @@ const AdminOrgs = lazy(() => import('./pages/admin/AdminOrgs'));
 const AdminQuestions = lazy(() => import('./pages/admin/AdminQuestions'));
 const AdminFlags = lazy(() => import('./pages/admin/AdminFlags'));
 const AdminCatalog = lazy(() => import('./pages/admin/AdminCatalog'));
+const AdminInterviewBank = lazy(() => import('./pages/admin/AdminInterviewBank'));
 const AdminPricing = lazy(() => import('./pages/admin/AdminPricing'));
 const AdminPayments = lazy(() => import('./pages/admin/AdminPayments'));
 const AdminInterviews = lazy(() => import('./pages/admin/AdminInterviews'));
@@ -123,6 +124,7 @@ export default function App() {
           <Route path="questions" element={<AdminQuestions />} />
           <Route path="flags" element={<AdminFlags />} />
           <Route path="catalog" element={<AdminCatalog />} />
+          <Route path="interview-bank" element={<AdminInterviewBank />} />
         </Route>
       </Route>
       <Route path="/signup" element={<Navigate to="/join" replace />} />

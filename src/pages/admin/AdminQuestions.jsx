@@ -6,6 +6,7 @@ import { useToast } from '../../components/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n';
 import { createMatcher, duplicateIds } from '../../utils/similar';
+import { readXlsx } from '../../utils/xlsx';
 import RichText from '../../components/RichText';
 
 const TONE = { approved: '', pending: 'amber', archived: 'red' };
@@ -163,11 +164,17 @@ function Editor({ bank, q: init, onClose, onSaved, actor, t, toast }) {
 function Importer({ bank, onClose, onDone, actor, t, toast }) {
   const [items, setItems] = useState(null);
   const [name, setName] = useState('');
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const ref = useRef();
   const onFile = async (e) => {
     const file = e.target.files[0]; if (!file) return;
-    setName(file.name); setItems(adm.csvToQuestions(adm.parseCsv(await file.text())));
+    setName(file.name); setItems(null); setFailed(false);
+    try {
+      if (file.size > 5 * 1024 * 1024) throw new Error('too big');
+      const rows = /\.xlsx$/i.test(file.name) ? await readXlsx(await file.arrayBuffer()) : adm.parseCsv(await file.text());
+      setItems(adm.csvToQuestions(rows));
+    } catch { setFailed(true); }
   };
   const [skip, setSkip] = useState(true);
   const valid = (items || []).filter((i) => !i.errors.length);
@@ -182,7 +189,8 @@ function Importer({ bank, onClose, onDone, actor, t, toast }) {
         <Button loading={busy} disabled={!good.length} onClick={async () => { setBusy(true); const n = await adm.importQuestions(actor, good.map((g) => g.q)); toast(t('p5.q.imported', { n })); onDone(); }}>{t('p5.q.import.go', { n: good.length })}</Button></>}>
       <p className="muted">{t('p5.q.import.help')}</p>
       <div className="row"><Button variant="secondary" size="small" onClick={() => download(adm.CSV_SAMPLE, 'question-template.csv')}>{t('p5.q.template')}</Button>
-        <input ref={ref} type="file" accept=".csv,text/csv" onChange={onFile} aria-label={t('p5.q.choosefile')} /></div>
+        <input ref={ref} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} aria-label={t('p5.q.choosefile')} /></div>
+      {failed && <p className="err" role="alert">{t('p10.xlsx.err')}</p>}
       {items && (
         <div className="stack" style={{ marginTop: '1rem' }}>
           <p><b>{name}</b>: <Badge>{t('p5.q.valid', { n: good.length })}</Badge> {bad.length > 0 && <Badge tone="red">{t('p5.q.invalid', { n: bad.length })}</Badge>}</p>

@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import { Button, MazeArt, Modal } from './ui';
 import SidebarShell from './Sidebar';
+import { OrgLogo } from './OrgLogo';
 import NavIcon from './NavIcon';
 
 /** Left sidebar for visitors, learners and organizations. */
@@ -31,7 +32,7 @@ function Shell({ children }) {
   return (
     <SidebarShell
       links={links}
-      account={user && <p className="side-user">{user.name}</p>}
+      account={user && <p className="side-user"><OrgLogo src={user.orgInfo?.logo} size={32} /> {user.name}</p>}
       actions={user ? (
         <button className="btn side-btn" onClick={() => { signOut(); nav('/'); }}><NavIcon name="logout" />{t('nav.logout')}</button>
       ) : (

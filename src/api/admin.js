@@ -119,7 +119,7 @@ export async function listOrgs() {
   await delay();
   const s = load(); const users = realUsers();
   const real = users.filter((u) => u.role === 'org').map((u) => ({
-    id: u.id, name: u.orgInfo?.name, contactPerson: u.name, email: u.contact, phone: u.orgInfo?.phone, license: u.orgInfo?.license || '', address: u.orgInfo?.address || '',
+    id: u.id, name: u.orgInfo?.name, contactPerson: u.name, email: u.contact, phone: u.orgInfo?.phone, license: u.orgInfo?.license || '', logo: u.orgInfo?.logo || '', address: u.orgInfo?.address || '',
     status: u.status || 'pending', seats: 0, students: users.filter((x) => x.org?.name === u.orgInfo?.name).length, createdAt: u.createdAt, demo: false,
   }));
   const demo = s.orgs.map((o) => ({ ...o, students: s.users.filter((x) => x.org === o.name).length }));
@@ -198,7 +198,7 @@ export function csvToQuestions(matrix) {
     const q = {
       subject: g('subject'), topic: g('topic'), difficulty: g('difficulty').toLowerCase(), lang: g('lang').toLowerCase(), text: g('text'),
       options: ['optionA', 'optionB', 'optionC', 'optionD'].map(g), answer: 'ABCD'.indexOf(letter), explanation: g('explanation'),
-      employer: g('employer') || 'General', designation: g('designation'), year: Number(g('year')) || new Date().getFullYear(), source: g('source') || 'CSV import',
+      employer: g('employer') || 'General', designation: g('designation'), year: Number(g('year')) || new Date().getFullYear(), source: g('source') || 'File import',
       tracks: (g('tracks') || 'bcs,bank,tech').toLowerCase().split(/[,;| ]+/).filter((x) => TRACKS.includes(x)),
     };
     return { row: n + 2, q, errors: validateQuestion(q) };
@@ -209,7 +209,7 @@ export async function importQuestions(actor, items) {
   const s = load();
   const fresh = items.map((q) => ({ ...q, id: uid('qa'), status: 'pending', updatedAt: Date.now(), by: actor.name }));
   s.questions.unshift(...fresh);
-  logAudit(s, actor, 'question.import', `${fresh.length} questions`, 'CSV import (pending approval)'); save(s);
+  logAudit(s, actor, 'question.import', `${fresh.length} questions`, 'File import (pending approval)'); save(s);
   return fresh.length;
 }
 

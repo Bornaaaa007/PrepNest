@@ -46,6 +46,11 @@ export const questions = [
   q('q29', ['tech'], 'Tools', 'Git', 'easy', 'en', 'Which command creates a new branch and switches to it?', ['git branch -d feature', 'git checkout -b feature', 'git merge feature', 'git init feature'], 1, "'git checkout -b' (or 'git switch -c') creates and switches in one step."),
   q('q30', ['tech'], 'Programming', 'Java', 'easy', 'en', 'Which of these is NOT a primitive data type in Java?', ['int', 'boolean', 'String', 'char'], 2, 'String is a class (reference type), not a primitive.'),
   q('q31', ['tech'], 'Operating Systems', 'Scheduling', 'hard', 'en', 'Which scheduling algorithm can cause starvation of long processes?', ['Round Robin', 'First Come First Served', 'Shortest Job First', 'None of these'], 2, 'If short jobs keep arriving, Shortest Job First may never schedule a long job.'),
+  // ---- Hard questions, so every difficulty choice has something to serve
+  q('qh01', G, 'Mathematics', 'Probability', 'hard', 'en', 'Two fair dice are rolled. What is the probability that the sum is 8?', ['1/6', '5/36', '1/9', '7/36'], 1, 'The pairs (2,6), (3,5), (4,4), (5,3) and (6,2) give 8, so 5 of 36.'),
+  q('qh02', G, 'Mathematics', 'Interest', 'hard', 'en', 'The difference between compound and simple interest on Tk 10,000 for 2 years at 10% a year is', ['Tk 10', 'Tk 100', 'Tk 200', 'Tk 210'], 1, 'Simple interest is 2,000 and compound interest is 2,100, so the difference is Tk 100.'),
+  q('qh03', G, 'Mathematics', 'Time and work', 'hard', 'bn', 'ক একটি কাজ ১২ দিনে এবং খ ১৮ দিনে করতে পারে। দুজনে ৪ দিন কাজ করার পর কাজের কত অংশ বাকি থাকে?', ['৪/৯', '৫/৯', '১/৩', '২/৯'], 0, 'প্রতিদিন দুজনে করে ১/১২ + ১/১৮ = ৫/৩৬ অংশ। ৪ দিনে ৫/৯, বাকি ৪/৯।'),
+  q('qh04', ['tech'], 'Data Structures', 'Trees', 'hard', 'en', 'What is the maximum number of nodes in a binary tree of height 4, where a single root has height 0?', ['15', '16', '31', '32'], 2, 'The maximum is 2^(h+1) - 1 = 31.'),
 ];
 
 // Every known question by id (includes archived ones, filled by api/live.js).

@@ -309,3 +309,10 @@ table.table { width: 100%; border-collapse: collapse; background: var(--white); 
 }
 @media (prefers-reduced-motion: reduce) { .side, .side.open { transition: none; } }
 @media print { .shell-body { margin-left: 0; min-height: 0; } }
+
+/* ---------- organization logo, long modal forms ---------- */
+.org-logo { object-fit: contain; background: var(--white); border: 1.5px solid var(--line); border-radius: var(--r-sm); padding: 3px; vertical-align: middle; flex: none; }
+.logo-field { flex-wrap: wrap; }
+.logo-field .field { flex: 1 1 210px; min-width: 0; }
+.logo-field input[type=file] { max-width: 100%; }
+.modal-scroll { max-height: 60vh; overflow-y: auto; padding-right: .25rem; }

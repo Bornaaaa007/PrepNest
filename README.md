@@ -217,5 +217,13 @@ Demo notes: certificates, invites and verification only work with accounts in th
 ## Sidebar navigation
 The top navbar is now a left sidebar (`components/Sidebar.jsx`) for visitors, learners, organizations and admins. At 960px and below it becomes a slide-in menu opened from a small top bar. Tests and the interview room stay full screen.
 
+## Requirement gaps closed
+| Feature | Where |
+|---|---|
+| Difficulty choice (FR-5.1); readiness result shifts the "recommended" mix toward easier questions (FR-4.4) | `/practice/setup`, `utils/mix.js` |
+| Admin interview question bank: questions, model answers, scoring keywords (section 5) | `/admin/interview-bank`, `api/bank.js` |
+| Excel (.xlsx) bulk import, alongside CSV (4.12) | `utils/xlsx.js` |
+| Organization logo upload and display (FR-1.3) | `components/OrgLogo.jsx` |
+
 ## Not in this repo
 The backend: real authentication, server-side quotas, payments, speech and AI scoring. The frontend uses demo data for all of these.
