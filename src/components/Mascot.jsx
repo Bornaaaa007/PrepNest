@@ -1,4 +1,4 @@
-// "Maze", the original VivaMaze interviewer mascot. Pure SVG + CSS, so it works offline and on low-end phones.
+// "Maze", the original PrepNest interviewer mascot. Pure SVG + CSS, so it works offline and on low-end phones.
 // state: idle | speaking | listening
 export default function Mascot({ state = 'idle', size = 180 }) {
   return (

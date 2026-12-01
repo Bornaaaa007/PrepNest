@@ -14,7 +14,7 @@ export default function InviteCard() {
   const friends = listFriends(user);
   const bonusWaiting = !!user.invitedBy && !user.invitePaid;
   const copy = async () => { try { await navigator.clipboard.writeText(link); toast(t('p2.copied')); } catch { toast(t('p8.inv.copyfail'), 'error'); } };
-  const share = () => navigator.share({ title: 'VivaMaze', text: t('p8.inv.share'), url: link }).catch(() => {});
+  const share = () => navigator.share({ title: 'PrepNest', text: t('p8.inv.share'), url: link }).catch(() => {});
   return (
     <div className="panel stack">
       <h3 style={{ margin: 0 }}>{t('p8.inv.h')}</h3>

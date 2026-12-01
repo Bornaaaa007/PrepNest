@@ -107,7 +107,7 @@ export function Logo({ to = '/' }) {
   return (
     <Link to={to} className="logo" aria-label={t('p7.ui.home')}>
       <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0c3b2e" /><path d="M6 6v14h10v-8h6v14" fill="none" stroke="#f4f7f5" strokeWidth="3" strokeLinecap="square" /><circle cx="22" cy="26" r="2.5" fill="#e0453a" /></svg>
-      VivaMaze
+      PrepNest
     </Link>
   );
 }

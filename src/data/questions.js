@@ -2,7 +2,7 @@
 // tracks: which designation tracks draw this question (bcs | bank | tech)
 const G = ['bcs', 'bank', 'tech'];
 const q = (id, tracks, subject, topic, difficulty, lang, text, options, answer, explanation) => ({
-  id, tracks, subject, topic, difficulty, lang, text, options, answer, explanation, source: 'VivaMaze sample',
+  id, tracks, subject, topic, difficulty, lang, text, options, answer, explanation, source: 'PrepNest sample',
 });
 
 export const questions = [

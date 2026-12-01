@@ -6,7 +6,7 @@ export default function CertificateCard({ cert }) {
   const target = cert.kind === 'interview' ? [tr(findEmployer(cert.employer)), tr(findDesignation(cert.employer, cert.designation))].filter(Boolean).join(' · ') : '';
   return (
     <article className="certificate">
-      <p className="cert-brand">VivaMaze</p>
+      <p className="cert-brand">PrepNest</p>
       <h2>{t('p8.cert.title')}</h2>
       <p>{t('p8.cert.awarded')}</p>
       <p className="cert-name">{cert.name}</p>

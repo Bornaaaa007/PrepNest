@@ -30,7 +30,7 @@ export default function Profile() {
   const download = async () => {
     const data = await api.exportUserData(user.id);
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: 'vivamaze-my-data.json' });
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'prepnest-my-data.json' });
     a.click(); URL.revokeObjectURL(url);
   };
 

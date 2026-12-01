@@ -52,7 +52,7 @@ function Footer() {
   return (
     <footer className="footer">
       <div className="container">
-        <div><strong style={{ fontFamily: 'var(--font-head)', fontSize: '1.2rem', color: '#fff' }}>VivaMaze</strong><p>{t('footer.tag')}</p></div>
+        <div><strong style={{ fontFamily: 'var(--font-head)', fontSize: '1.2rem', color: '#fff' }}>PrepNest</strong><p>{t('footer.tag')}</p></div>
         <div className="stack"><Link to="/pricing">{t('nav.pricing')}</Link><br /><Link to="/samples">{t('nav.samples')}</Link></div>
         <div className="stack"><Link to="/privacy">{t('footer.privacy')}</Link><br /><Link to="/terms">{t('footer.terms')}</Link></div>
       </div>

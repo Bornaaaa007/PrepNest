@@ -1,4 +1,4 @@
-# VivaMaze
+# PrepNest
 
 Frontend for the Mock Interview & MCQ Platform. **Part 1 = foundation → working MCQ product.** Part 2 continues from here.
 
@@ -148,7 +148,7 @@ Batch 1 (done):
 | Mock API + audit log writer (every admin action is logged) | `api/admin.js` |
 | Strings (English + Bangla) | `i18n/p5.en.js`, `i18n/p5.bn.js` |
 
-Demo logins (log in at `/login`): `admin@vivamaze.test` / `admin123` (full access) and `editor@vivamaze.test` / `editor123` (editors only see Question bank and Flagged questions). Demo users, organizations, questions and flags are seeded on first open and marked "demo". Real sign-ups on this browser also appear in Users and Organizations. Questions a learner reports from a session appear in Flagged questions.
+Demo logins (log in at `/login`): `admin@prepnest.test` / `admin123` (full access) and `editor@prepnest.test` / `editor123` (editors only see Question bank and Flagged questions). Demo users, organizations, questions and flags are seeded on first open and marked "demo". Real sign-ups on this browser also appear in Users and Organizations. Questions a learner reports from a session appear in Flagged questions.
 
 Not connected yet: approved admin questions are not yet served to MCQ sessions (those still read `data/questions.js`); wire `getQuestion` and `createMcqSession` to the approved bank when the backend exists.
 

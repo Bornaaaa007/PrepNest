@@ -94,7 +94,7 @@ export async function signupOrg(form) {
 }
 export async function login(identifier, password, otp) {
   await delay();
-  ensureStaffSeed(hash); // demo staff: admin@vivamaze.test / admin123, editor@vivamaze.test / editor123
+  ensureStaffSeed(hash); // demo staff: admin@prepnest.test / admin123, editor@prepnest.test / editor123
   const user = read('vm_users', []).find((u) => u.key === normalize(identifier));
   if (!user || user.password !== hash(password)) throw fail('credentials', 'Phone, email or password is incorrect.');
   if (user.suspended) throw fail('suspended', 'This account is suspended. Contact support.');
@@ -258,10 +258,10 @@ export async function reportQuestion(userId, qid, reason, note) {
 export async function googleSignIn() {
   await delay();
   const users = read('vm_users', []);
-  let user = users.find((u) => u.key === 'google.demo@vivamaze.test');
+  let user = users.find((u) => u.key === 'google.demo@prepnest.test');
   if (!user) {
     user = {
-      id: uid('u'), role: 'personal', key: 'google.demo@vivamaze.test', name: 'Google Demo', contact: 'google.demo@vivamaze.test',
+      id: uid('u'), role: 'personal', key: 'google.demo@prepnest.test', name: 'Google Demo', contact: 'google.demo@prepnest.test',
       password: hash(uid('pw')), lang: localStorage.getItem('vm_lang') || 'en', prep: null, org: null,
       quota: { mcq: FREE_MCQ, interview: FREE_INTERVIEW }, createdAt: Date.now(),
     };

@@ -14,8 +14,8 @@ const baseQuestions = structuredClone(questions); // built-in bank, before admin
 
 // ---------- demo staff accounts (seeded into vm_users on first login attempt) ----------
 export const STAFF_DEMO = [
-  { id: 'staff_admin', key: 'admin@vivamaze.test', name: 'Platform Admin', contact: 'admin@vivamaze.test', pw: 'admin123', staffRole: 'admin' },
-  { id: 'staff_editor', key: 'editor@vivamaze.test', name: 'Content Editor', contact: 'editor@vivamaze.test', pw: 'editor123', staffRole: 'editor' },
+  { id: 'staff_admin', key: 'admin@prepnest.test', name: 'Platform Admin', contact: 'admin@prepnest.test', pw: 'admin123', staffRole: 'admin' },
+  { id: 'staff_editor', key: 'editor@prepnest.test', name: 'Content Editor', contact: 'editor@prepnest.test', pw: 'editor123', staffRole: 'editor' },
 ];
 export function ensureStaffSeed(hash) {
   const users = read('vm_users', []);

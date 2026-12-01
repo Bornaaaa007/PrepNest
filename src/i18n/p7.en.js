@@ -16,7 +16,7 @@ export default {
   'p7.ui.otp': 'One-time code',
   'p7.ui.digit': 'Digit {n}',
   'p7.ui.lang': 'Switch language',
-  'p7.ui.home': 'VivaMaze home',
+  'p7.ui.home': 'PrepNest home',
   'p7.ui.menu': 'Menu',
   'p7.ui.answer': 'Answer {n}',
   'p7.load.fail': 'This page could not load. Check your connection and try again.',
