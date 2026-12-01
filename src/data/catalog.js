@@ -62,6 +62,8 @@ export const employers = [
       { id: 'tech-swe', en: 'Software Engineer', bn: 'সফটওয়্যার ইঞ্জিনিয়ার', track: 'tech' },
       { id: 'tech-ba', en: 'Business Analyst', bn: 'বিজনেস অ্যানালিস্ট', track: 'tech' },
       { id: 'tech-qa', en: 'QA Engineer', bn: 'কিউএ ইঞ্জিনিয়ার', track: 'tech' },
+      { id: 'tech-ml', en: 'Data / ML Engineer', bn: 'ডেটা / এমএল ইঞ্জিনিয়ার', track: 'tech' },
+      { id: 'tech-net', en: 'Networking / IT Engineer', bn: 'নেটওয়ার্কিং / আইটি ইঞ্জিনিয়ার', track: 'tech' },
     ],
   },
 ];
@@ -90,6 +92,8 @@ export const expectations = {
   'tech-swe': { majors: TECH_MAJORS, basics: 'tech' },
   'tech-ba': { majors: [...TECH_MAJORS, 'bba', 'management', 'economics', 'finance'], basics: 'tech' },
   'tech-qa': { majors: TECH_MAJORS, basics: 'tech' },
+  'tech-ml': { majors: [...TECH_MAJORS, 'economics'], basics: 'tech' },
+  'tech-net': { majors: TECH_MAJORS, basics: 'tech' },
 };
 /** Returns the basics domain ('accounting' | 'tech' | 'banking') if the major does not normally fit the designation, else null. */
 export function crossFieldDomain(majorId, designationId) {

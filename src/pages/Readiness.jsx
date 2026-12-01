@@ -8,13 +8,13 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import RichText from '../components/RichText';
 
-// Cross-field readiness check (requirements 4.4). Shown when the major does not normally fit the designation.
+// Optional basics quiz (requirements 4.4, FR-4.3). Offered when the profile shows a gap for the target role.
 export default function Readiness() {
   const { t, tr } = useI18n();
   const { user, update } = useAuth();
   const nav = useNavigate();
   const prep = user.prep;
-  const domain = prep ? crossFieldDomain(prep.major, prep.designation) : null;
+  const domain = prep ? (prep.fit === 'gap' ? 'tech' : crossFieldDomain(prep.major, prep.designation)) : null; // profile gap (FR-4.3), or an older major/designation mismatch
   const [phase, setPhase] = useState('intro'); // intro | quiz | result
   const [i, setI] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -25,7 +25,7 @@ export default function Readiness() {
   const q = qs[i];
   const des = findDesignation(prep.employer, prep.designation);
   const major = findMajor(prep.major);
-  const proceed = async (readiness) => { await update({ prep: { ...prep, readiness } }); nav('/onboarding', { state: { step: 3 } }); };
+  const proceed = async (readiness) => { await update({ prep: { ...prep, readiness } }); nav('/onboarding', { state: { step: 5 } }); };
   const next = () => (i + 1 < qs.length ? setI(i + 1) : setPhase('result'));
 
   if (phase === 'intro') return (

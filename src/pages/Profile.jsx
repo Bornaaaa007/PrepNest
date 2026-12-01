@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as api from '../api';
-import { Button, Field, Modal } from '../components/ui';
+import { Badge, Button, Field, Modal } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
+import { findRole, findSkill } from '../data/profile';
 
 export default function Profile() {
-  const { t, lang, setLang } = useI18n();
+  const { t, tr, lang, setLang } = useI18n();
   const { user, update, setUser, signOut } = useAuth();
   const toast = useToast();
   const nav = useNavigate();
@@ -46,6 +47,21 @@ export default function Profile() {
           <option value="en">English</option><option value="bn">বাংলা</option>
         </Field>
         <Button onClick={async () => { await update({ name }); toast(t('prof.saved')); }} disabled={name.trim().length < 2 || name === user.name}>{t('prof.save')}</Button>
+      </div>
+
+      <div className="panel">
+        <h3>{t('p11.prof.h')}</h3>
+        {user.prep?.targetRole ? (
+          <>
+            <div className="row">
+              <strong>{tr(findRole(user.prep.targetRole))}</strong>
+              <Badge>{t(`p11.lv.${user.prep.level}`)}</Badge>
+              <Badge tone={{ strong: '', partial: 'amber', gap: 'red' }[user.prep.fit]}>{t(`p11.fit.${user.prep.fit}`)}</Badge>
+            </div>
+            {user.prep.skills?.length > 0 && <p className="muted" style={{ marginBottom: 0 }}>{t('p11.prof.skills')}: {user.prep.skills.map((id) => tr(findSkill(id))).join(', ')}</p>}
+          </>
+        ) : <p className="muted">{t('p11.prof.none')}</p>}
+        <Button variant="secondary" onClick={() => nav('/onboarding')}>{t('p11.prof.edit')}</Button>
       </div>
 
       <div className="panel">

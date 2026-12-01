@@ -26,7 +26,7 @@ npm run build    # production build in dist/
 - Foundation: design tokens, UI kit, layouts, route guards, Bangla/English switcher, toasts, 30-min idle logout
 - Public: landing (with a live sample question), pricing, sample questions, privacy, terms
 - Auth: personal vs. organization chooser, personal sign-up with OTP, optional referral code (invalid / expired / full states and consent), organization sign-up, login, password reset, Google (demo button)
-- Onboarding: major → employer → designation → session type
+- Onboarding: now profile-based (see "Alignment with requirements v1.1" below); it replaced major → employer → designation
 - MCQ: setup (practice, exam, topic-wise), session (timer, navigator, mark for review, pause/resume, negative marking, keyboard A–D and arrows, saved progress and resume), results with review, Mistake Notebook with retry, "report this question"
 - Dashboard (quota, recent sessions, locked-analytics progress) and Profile (language, join/leave organization, download/delete data)
 
@@ -227,3 +227,33 @@ The top navbar is now a left sidebar (`components/Sidebar.jsx`) for visitors, le
 
 ## Not in this repo
 The backend: real authentication, server-side quotas, payments, speech and AI scoring. The frontend uses demo data for all of these.
+
+## Alignment with requirements v1.1 (in progress, small steps)
+
+The requirements document moved to v1.1 (tech-first, profile-based onboarding, short/open-ended questions, expert-driven content). The code is being aligned one small slice at a time.
+
+### Slice 1 (done): profile-based onboarding and level / role-fit check (4.3, 4.4)
+
+| Requirement | Where |
+|---|---|
+| Profile replaces the major / employer / designation dropdowns: education (several entries), work experience or projects/internships for freshers, skills from a managed list plus free text (4.3) | `pages/Onboarding.jsx` |
+| Target role: the 3 launch tech roles (Software Engineer, Data/ML Engineer, Networking/IT; final list to be decided) | `data/profile.js` (`targetRoles`) |
+| Role-to-profile mapping: education fields and expected skills per role (FR-4.1) | `data/profile.js` |
+| Experience level (Fresher / Junior / Mid) and role fit (Strong / Partial / Gap) derived from the profile (FR-4.2) | `deriveProfile()` in `data/profile.js` |
+| Gap: suggested skills to build plus an optional basics quiz; the user can always continue (FR-4.3, FR-4.4) | Onboarding "level" step, `pages/Readiness.jsx` |
+| Profile can be edited later and level / fit update on save (FR-3.1) | Profile page, "Edit profile" |
+| Strings in English and Bangla | `i18n/p11.en.js`, `i18n/p11.bn.js` |
+
+Saved shape: `user.prep = { track: 'tech', targetRole, education[], experience: { fresher, years, items[] }, skills[], extraSkills[], level, fit, readiness }`. The older fields (`major`, `employer`, `designation`) are still written from the profile so the dashboard, interview setup and certificates keep working.
+
+Assumptions to confirm: level thresholds (under 1 year Fresher, 1 to under 3 Junior, 3+ Mid) and the fit score weights are in `deriveProfile()`. Accounts created before this change keep their old `prep` until they press "Edit profile".
+
+### Still to align (suggested next slices)
+
+1. Use `prep.level` to adjust question difficulty and interview depth (FR-4.4, FR-6.6); today only the basics-quiz result does.
+2. Question types: add `type` (mcq / short / open), `rubric`, expert reference and experience level to the question model and admin editor; only offer types the bank has (FR-5.3, FR-5.4).
+3. Short / open-ended answers in practice sessions, graded with the interview rubric engine (FR-5.5); result split by question type (FR-8.3).
+4. Expert contributors in the admin panel: onboarding, agreements, review assignments, attribution (4.12, 5.2).
+5. Admin management of target roles, role-to-profile mappings and the skills list (4.12); today they are in `data/profile.js`.
+6. Narrow the tech-only scope in the UI and sample content: retire the BCS / bank tracks from onboarding choices, landing text and pricing copy.
+7. Profile visibility to organizations only with student consent (section 7, FR-3.2); CV upload pre-filling the profile (FR-6.1).
