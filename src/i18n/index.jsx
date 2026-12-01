@@ -19,9 +19,11 @@ import p10en from './p10.en';
 import p10bn from './p10.bn';
 import p11en from './p11.en';
 import p11bn from './p11.bn';
+import p12en from './p12.en';
+import p12bn from './p12.bn';
 import { toBangla } from './messages';
 
-const dicts = { en: { ...en, ...p4en, ...p5en, ...p5ben, ...p6en, ...p7en, ...p8en, ...p9en, ...p10en, ...p11en }, bn: { ...bn, ...p4bn, ...p5bn, ...p5bbn, ...p6bn, ...p7bn, ...p8bn, ...p9bn, ...p10bn, ...p11bn } };
+const dicts = { en: { ...en, ...p4en, ...p5en, ...p5ben, ...p6en, ...p7en, ...p8en, ...p9en, ...p10en, ...p11en, ...p12en }, bn: { ...bn, ...p4bn, ...p5bn, ...p5bbn, ...p6bn, ...p7bn, ...p8bn, ...p9bn, ...p10bn, ...p11bn, ...p12bn } };
 const Ctx = createContext(null);
 
 export function I18nProvider({ children }) {

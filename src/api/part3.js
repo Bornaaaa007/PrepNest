@@ -52,6 +52,7 @@ export async function createInterview(user, { lang, subtitles, minutes, audioOnl
   const session = {
     id: uid('i'), userId: user.id, lang, subtitles, minutes, audioOnly: !!audioOnly, allowRecording: !!allowRecording,
     cv: cv || null, track, designation: user.prep?.designation, employer: user.prep?.employer,
+    level: user.prep?.level || 'fresher', // experience level from the profile sets interview depth (FR-4.4, FR-6.6)
     questions, answers: [], alerts: [], index: 0, followupsUsed: 0, elapsed: 0, status: 'active', createdAt: Date.now(),
   };
   const charge = spend(user, 'interview');
@@ -72,11 +73,19 @@ export async function findActiveInterview(userId) {
   return null;
 }
 
-/** FR-6.7: decides if a short answer should get a follow-up question. Max 2 per session. */
+// Interview depth by experience level: more experienced candidates get more follow-ups and are expected to say more.
+// Numbers are a starting assumption to confirm with expert contributors.
+export const DEPTH = {
+  fresher: { maxFollowups: 2, minWords: 15 },
+  junior: { maxFollowups: 2, minWords: 20 },
+  mid: { maxFollowups: 3, minWords: 25 },
+};
+/** FR-6.7: decides if a short answer should get a follow-up question. Limit and length depend on the level (FR-4.4). */
 export function needsFollowUp(session, text) {
   const words = countWords(text);
   const last = session.questions[session.index];
-  return session.followupsUsed < 2 && words > 0 && words < 15 && ['tech', 'cv', 'situational'].includes(last.kind);
+  const d = DEPTH[session.level] || DEPTH.fresher;
+  return session.followupsUsed < d.maxFollowups && words > 0 && words < d.minWords && ['tech', 'cv', 'situational'].includes(last.kind);
 }
 export const followUpQuestion = () => ({ ...common.followup, id: `fu_${Math.random().toString(36).slice(2, 6)}` });
 

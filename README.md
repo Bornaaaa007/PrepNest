@@ -248,12 +248,23 @@ Saved shape: `user.prep = { track: 'tech', targetRole, education[], experience: 
 
 Assumptions to confirm: level thresholds (under 1 year Fresher, 1 to under 3 Junior, 3+ Mid) and the fit score weights are in `deriveProfile()`. Accounts created before this change keep their old `prep` until they press "Edit profile".
 
+### Slice 2 (done): level-aware practice and interview depth, tech-first landing (FR-4.4, FR-6.6, scope 1.4)
+
+| Requirement | Where |
+|---|---|
+| The recommended difficulty mix follows the profile's experience level (Fresher: more easy, Junior: balanced, Mid: more hard). A basics-quiz gap still wins and makes the set easier | `utils/mix.js` (`pickQuestions(pool, count, { readiness, level })`), `api/index.js` |
+| Setup page shows which rule adjusted the mix | `pages/McqSetup.jsx`, `i18n/p12.*.js` |
+| Interview depth: sessions store `level`; Mid gets up to 3 follow-ups and is expected to answer longer before one is triggered | `DEPTH` and `needsFollowUp()` in `api/part3.js` |
+| Landing copy and role chips are tech-first (BCS / bank mentions removed) | `pages/Landing.jsx`, `i18n/en.js`, `i18n/bn.js` |
+
+Assumptions to confirm: the mix shares and the follow-up numbers in `DEPTH` are starting values.
+
 ### Still to align (suggested next slices)
 
-1. Use `prep.level` to adjust question difficulty and interview depth (FR-4.4, FR-6.6); today only the basics-quiz result does.
+1. ~~Use `prep.level` for difficulty and interview depth~~ (done in slice 2). Still open: interview question selection by level (needs level tags in `data/interviewBank.js`).
 2. Question types: add `type` (mcq / short / open), `rubric`, expert reference and experience level to the question model and admin editor; only offer types the bank has (FR-5.3, FR-5.4).
 3. Short / open-ended answers in practice sessions, graded with the interview rubric engine (FR-5.5); result split by question type (FR-8.3).
 4. Expert contributors in the admin panel: onboarding, agreements, review assignments, attribution (4.12, 5.2).
 5. Admin management of target roles, role-to-profile mappings and the skills list (4.12); today they are in `data/profile.js`.
-6. Narrow the tech-only scope in the UI and sample content: retire the BCS / bank tracks from onboarding choices, landing text and pricing copy.
+6. Narrow the tech-only scope: landing is done; still to retire BCS / bank sample questions, `track.*` labels, the old catalog and the Public samples page.
 7. Profile visibility to organizations only with student consent (section 7, FR-3.2); CV upload pre-filling the profile (FR-6.1).

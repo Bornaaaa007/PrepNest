@@ -4,7 +4,7 @@ import * as api from '../api';
 import { Badge, Button, Field, Modal } from '../components/ui';
 import { topicsFor } from '../data/questions';
 import { available, orgAllowance } from '../api/quota';
-import { isAdjusted } from '../utils/mix';
+import { adjustedBy } from '../utils/mix';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 
@@ -27,7 +27,7 @@ export default function McqSetup() {
   const [paywall, setPaywall] = useState(available(user, 'mcq') <= 0);
 
   const matching = api.mcqPool({ track, mode, subject, lang, difficulty }).length;
-  const level = user.prep.readiness?.level;
+  const adjusted = adjustedBy({ readiness: user.prep.readiness?.level, level: user.prep.level });
 
   const start = async () => {
     setBusy(true); setErr('');
@@ -61,7 +61,7 @@ export default function McqSetup() {
         <Field label={t('setup.count')} as="select" value={count} onChange={(e) => setCount(e.target.value)} hint={matching < count ? t('p10.diff.only', { n: matching }) : mode === 'exam' ? t('setup.time', { m: count }) : undefined}>
           {[5, 10, 15, 20].map((n) => <option key={n} value={n}>{n}</option>)}
         </Field>
-        <Field label={t('p10.diff')} as="select" value={difficulty} onChange={(e) => setDifficulty(e.target.value)} hint={difficulty === 'auto' && isAdjusted(level) ? t('p10.diff.adjusted') : undefined}>
+        <Field label={t('p10.diff')} as="select" value={difficulty} onChange={(e) => setDifficulty(e.target.value)} hint={difficulty === 'auto' && adjusted ? t(adjusted === 'level' ? `p12.diff.${user.prep.level}` : 'p10.diff.adjusted') : undefined}>
           {['auto', 'easy', 'medium', 'hard'].map((k) => <option key={k} value={k}>{t(`p10.diff.${k}`)}</option>)}
         </Field>
         <Field label={t('setup.lang')} as="select" value={lang} onChange={(e) => setLang(e.target.value)}>

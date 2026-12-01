@@ -186,8 +186,8 @@ export async function createMcqSession(user, { track, mode, count, subject, nega
   if (available(user, 'mcq') <= 0) throw fail('quota', 'No free MCQ sessions left.');
   const pool = mcqPool({ track, mode, subject, lang, difficulty });
   if (!pool.length) throw fail('empty', 'No questions match these choices. Try another language or topic.');
-  const level = difficulty === 'auto' ? user.prep?.readiness?.level : null;
-  const ids = pickQuestions(pool, count, level).map((x) => x.id);
+  const opts = difficulty === 'auto' ? { readiness: user.prep?.readiness?.level, level: user.prep?.level } : null;
+  const ids = pickQuestions(pool, count, opts).map((x) => x.id);
   return startSession(user, { ids, mode, negative, label: subject || null });
 }
 export async function createRetrySession(user, ids) {
