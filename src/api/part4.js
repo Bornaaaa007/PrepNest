@@ -160,8 +160,9 @@ export async function getAnalytics(user) {
   };
   const intAvg = avgOf((r) => r.overall);
   const levelBonus = { ready: 0, needs: -5, not: -12 }[user.prep?.readiness?.level] ?? 0;
+  const lvAdj = { fresher: 0, junior: -3, mid: -6 }[user.prep?.level] ?? 0; // FR-8.6: higher expectations at higher levels
   const parts = [mcqAvg, intAvg].filter((x) => x != null);
-  const readiness = parts.length ? clamp(Math.round(parts.reduce((a, b) => a + b, 0) / parts.length) + levelBonus) : null;
+  const readiness = parts.length ? clamp(Math.round(parts.reduce((a, b) => a + b, 0) / parts.length) + levelBonus + lvAdj) : null;
   const rw = getRewards(user);
   return {
     unlocked, counts: { mcq: results.length, interview: interviews.length }, topics, difficulty, byType, trend,

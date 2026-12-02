@@ -41,7 +41,9 @@ export default function MistakeNotebook() {
             <Button size="small" variant="ghost" onClick={async () => { await api.removeMistake(user.id, q.id); setList(list.filter((x) => x.id !== q.id)); }}>{t('mn.remove')}</Button>
           </div>
           {open[q.id] && (
-            <div className="explain"><strong><RichText>{q.options[q.answer]}</RichText></strong><br /><RichText>{q.explanation}</RichText></div>
+            <div className="explain">{q.type === 'short' || q.type === 'open'
+                ? <><strong>{t('p17.mn.model')}</strong><br /><RichText>{q.reference}</RichText></>
+                : <><strong><RichText>{q.options[q.answer]}</RichText></strong><br /><RichText>{q.explanation}</RichText></>}</div>
           )}
         </div>
       ))}

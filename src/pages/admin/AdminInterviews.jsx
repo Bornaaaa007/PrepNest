@@ -41,6 +41,7 @@ export default function AdminInterviews() {
           actions={<><Button variant="secondary" onClick={() => setView(null)}>{t('p4.close')}</Button>
             <Button variant="secondary" onClick={() => decide('ok')}>{t('p5.int.markok')}</Button>
             <Button disabled={!note.trim()} onClick={() => decide('escalated')}>{t('p5.int.escalate')}</Button></>}>
+          {view.flag && <p className="panel" style={{ borderColor: 'var(--red)' }}><b>{t('p17.flag.admin')}</b> {view.flag.note}</p>}
           <p>{t('p5.int.score')}: <b>{view.overall}</b>/100 · {t('p5.int.rating')}: {view.rating ? `${view.rating}/5` : '-'}</p>
           {view.delivery && <p className="muted">{t('p5.int.delivery', { w: view.delivery.wpm ?? '-', f: view.delivery.fillers ?? '-', a: view.delivery.alerts ?? '-' })}</p>}
           <div className="stack">{view.answers.map((a, i) => (

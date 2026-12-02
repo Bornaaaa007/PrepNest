@@ -193,6 +193,7 @@ export async function usageReport() {
 export function qualityFlags(r) {
   const f = []; const n = r.answers.length || 1;
   const skipped = r.answers.filter((a) => a.scores.verdict === 'skipped').length;
+  if (r.flag) f.push('user_flag'); // report feedback button (FR-6.21)
   if (r.rating && r.rating <= 2) f.push('low_rating');
   if (r.overall < 40) f.push('low_score');
   if (skipped / n >= 0.5) f.push('many_skipped');

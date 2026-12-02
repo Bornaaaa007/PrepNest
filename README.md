@@ -356,6 +356,21 @@ Notes: PDF text extraction is limited without a parser library; production shoul
 
 Notes: an admin interview-bank store saved before this update keeps its old three questions; delete the `vm_adm_iv` key in Local Storage to see the new ones. Common questions (intro, HR, salary and so on) stay the same for every level.
 
+### Slice 10 (done): alignment check against requirements v1.1
+
+The project was compared with the v1.1 requirements document. Differences found and fixed:
+
+| Requirement | Problem | Fix |
+|---|---|---|
+| FR-5.9 Mistake Notebook | Low-scoring written answers were never saved (notebook was MCQ only) | Written answers under 60/100 now go to the notebook and show the expert reference; retry works for both types (`api/index.js`, `pages/MistakeNotebook.jsx`) |
+| FR-5.1 sets by experience level | The `level` tag on questions did not affect which questions were served | `createMcqSession` leaves out questions tagged for another level when enough remain |
+| FR-6.21 report feedback button | Only a 1-5 rating existed; nothing reached expert review | "Report an inaccurate evaluation" with a note on the report; it appears in Admin, AI interview quality as "Reported by user" with the note (`flagInterview` in `api/part3.js`) |
+| FR-8.6 readiness adjusted for level | Readiness ignored the experience level | Junior -3, Mid -6 points (starting values to confirm) in `getAnalytics` |
+| FR-6.19 / 6.4 recording retention | No retention information shown | Report states a 30-day maximum (the document's example default; to be confirmed) |
+| Bug | `startSession` lost `status` and `createdAt` because a comment swallowed them | Fixed |
+
+Strings: `i18n/p17.*.js`. Still deliberately not done: server-side enforcement of anything (see "Not in this repo"), and the retention period is text only because recordings live in memory in the demo.
+
 ### Still to align (suggested next slices)
 
 1. ~~Use `prep.level` for difficulty and interview depth~~ (done in slice 2). Still open: interview question selection by level (needs level tags in `data/interviewBank.js`).

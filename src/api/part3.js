@@ -178,6 +178,11 @@ export async function rateInterview(userId, id, rating) {
   const key = `vm_interviews_${userId}`;
   write(key, read(key, []).map((r) => (r.id === id ? { ...r, rating } : r)));
 }
+/** FR-6.21: the user says the AI evaluation is inaccurate; it appears in the admin interview quality queue for expert review. */
+export async function flagInterview(userId, id, note) {
+  const key = `vm_interviews_${userId}`;
+  write(key, read(key, []).map((r) => (r.id === id ? { ...r, flag: { note: String(note).trim().slice(0, 500), at: Date.now() } } : r)));
+}
 export async function deleteInterview(userId, id) {
   const key = `vm_interviews_${userId}`;
   write(key, read(key, []).filter((r) => r.id !== id));

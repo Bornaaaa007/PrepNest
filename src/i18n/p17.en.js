@@ -16,4 +16,13 @@ export default {
   'p17.iv.level': 'Experience level',
   'p17.iv.level.hint': 'Learners at this level get this question first. "All levels" suits everyone.',
   'p17.iv.level.all': 'All levels',
+  'p17.mn.model': 'Expert reference answer',
+  'p17.flag.h': 'Report an inaccurate evaluation',
+  'p17.flag.p': 'If the score or feedback looks wrong, tell us. An expert will review it.',
+  'p17.flag.label': 'What looks wrong?',
+  'p17.flag.btn': 'Send to expert review',
+  'p17.flag.sent': 'Thank you. Your report was sent for expert review.',
+  'p17.flag.admin': 'Reported by the user:',
+  'p17.retention': 'Recordings are kept for 30 days at most, and you can delete this one now.',
+  'p5.int.flag.user_flag': 'Reported by user',
 };

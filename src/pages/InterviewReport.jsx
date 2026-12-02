@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { getInterviewReport, rateInterview, recordings } from '../api/part3';
-import { Badge, Button, EmptyState, Loading, ProgressBar } from '../components/ui';
+import { flagInterview, getInterviewReport, rateInterview, recordings } from '../api/part3';
+import { Badge, Button, EmptyState, Field, Loading, ProgressBar } from '../components/ui';
 import { findDesignation, findEmployer } from '../data/catalog';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
@@ -31,6 +31,8 @@ export default function InterviewReport() {
   const d = r.delivery;
   const emp = findEmployer(r.employer); const des = findDesignation(r.employer, r.designation);
   const answered = r.answers.filter((a) => !a.skipped);
+  const [flagNote, setFlagNote] = useState('');
+  const sendFlag = async () => { await flagInterview(user.id, id, flagNote); setR({ ...r, flag: { note: flagNote, at: Date.now() } }); };
   const rate = async (n) => { setRating(n); await rateInterview(user.id, id, n); };
   const dropVideo = () => { URL.revokeObjectURL(video); recordings.delete(id); setVideo(null); };
 
@@ -102,6 +104,7 @@ export default function InterviewReport() {
       {r.recording && (
         <div className="panel">
           <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.recording')}</h2>
+          <p className="muted">{t('p17.retention')}</p>
           {video ? (<><video controls src={video} style={{ width: '100%', maxHeight: 360, borderRadius: 10, background: '#000' }} /><div style={{ marginTop: '.8rem' }}><Button variant="danger" size="small" onClick={dropVideo}>{t('p3.rep.recording.del')}</Button></div></>) : <p className="muted">{t('p3.rep.recording.none')}</p>}
         </div>
       )}
@@ -112,6 +115,14 @@ export default function InterviewReport() {
           {[1, 2, 3, 4, 5].map((n) => <button key={n} role="radio" aria-checked={rating === n} className={`btn small ${rating === n ? '' : 'secondary'}`} onClick={() => rate(n)}>{n}</button>)}
         </div>
         {rating && <p className="muted" style={{ margin: '.6rem 0 0' }}>{t('p3.rep.thanks')}</p>}
+        <h4 style={{ marginBottom: '.3rem' }}>{t('p17.flag.h')}</h4>
+        {r.flag ? <p className="muted" role="status">{t('p17.flag.sent')}</p> : (
+          <>
+            <p className="muted" style={{ margin: '0 0 .4rem' }}>{t('p17.flag.p')}</p>
+            <Field as="textarea" rows={2} label={t('p17.flag.label')} value={flagNote} onChange={(e) => setFlagNote(e.target.value)} />
+            <Button size="small" variant="secondary" disabled={flagNote.trim().length < 5} onClick={sendFlag}>{t('p17.flag.btn')}</Button>
+          </>
+        )}
       </div>
 
       <div className="row"><Button to="/interview/setup">{t('p3.rep.again')}</Button><Button variant="secondary" to="/dashboard">{t('nav.dashboard')}</Button></div>

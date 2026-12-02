@@ -188,8 +188,12 @@ export async function createMcqSession(user, { track, mode, count, subject, nega
   if (available(user, 'mcq') <= 0) throw fail('quota', 'No free MCQ sessions left.');
   const pool = mcqPool({ track, mode, subject, lang, difficulty, type });
   if (!pool.length) throw fail('empty', 'No questions match these choices. Try another language or topic.');
+  // FR-5.1: sets follow the experience level. Questions tagged for another level are left out when enough remain.
+  const lv = user.prep?.level;
+  const fit = lv ? pool.filter((x) => !x.level || x.level === 'all' || x.level === lv) : pool;
+  const usable = fit.length >= Math.min(count, pool.length) ? fit : pool;
   const opts = difficulty === 'auto' ? { readiness: user.prep?.readiness?.level, level: user.prep?.level } : null;
-  const ids = pickQuestions(pool, count, opts).map((x) => x.id);
+  const ids = pickQuestions(usable, count, opts).map((x) => x.id);
   return startSession(user, { ids, mode, negative: type === 'mcq' && negative, label: subject || null, type });
 }
 export async function createRetrySession(user, ids) {
@@ -201,7 +205,8 @@ async function startSession(user, { ids, mode, negative, label, retry, type = 'm
   const session = {
     id: uid('s'), userId: user.id, mode, type, ids, negative: !!negative, label, retry: !!retry,
     answers: {}, marked: [], index: 0, elapsed: 0,
-    durationSec: mode === 'exam' ? ids.length * (type === 'mcq' ? 60 : 180) : null, // written answers get 3 minutes each status: 'active', createdAt: Date.now(),
+    durationSec: mode === 'exam' ? ids.length * (type === 'mcq' ? 60 : 180) : null, // written answers get 3 minutes each
+    status: 'active', createdAt: Date.now(),
   };
   // Retry sessions do not use up a session; they are revision. Otherwise the organization pool is used first (FR-10.6).
   const charge = retry ? null : spend(user, 'mcq');
@@ -245,7 +250,7 @@ export async function submitSession(session) {
   const mKey = `vm_mistakes_${session.userId}`;
   let notebook = read(mKey, []);
   items.forEach((i) => {
-    if (i.type !== 'mcq') return; // the Mistake Notebook retries multiple-choice questions only
+    // FR-5.9: wrong MCQs and low-scoring written answers (under 60/100) both go to the notebook
     if (i.correct) notebook = notebook.filter((x) => x !== i.id);
     else if (!i.skipped && !notebook.includes(i.id)) notebook.push(i.id);
   });
