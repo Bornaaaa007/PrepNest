@@ -174,7 +174,8 @@ export async function getAnalytics(user) {
 export async function seedAnalyticsDemo(user) {
   await delay(400);
   const track = user.prep?.track;
-  let pool = questions.filter((q) => !track || q.tracks.includes(track)); if (pool.length < 10) pool = questions;
+  const mcqs = questions.filter((q) => (q.type || 'mcq') === 'mcq'); // demo sessions use options and answers
+  let pool = mcqs.filter((q) => !track || q.tracks.includes(track)); if (pool.length < 10) pool = mcqs;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const bias = {}; [...new Set(pool.map((q) => q.subject))].forEach((s) => { bias[s] = rnd(0.35, 0.9); });
   const rKey = `vm_results_${user.id}`; const iKey = `vm_interviews_${user.id}`;

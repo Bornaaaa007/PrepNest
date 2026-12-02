@@ -24,7 +24,7 @@ export default {
   'pricing.packs.h': 'Session packs and monthly plan', 'pricing.packs.p': 'Pay per session pack or subscribe monthly. Pay with bKash, Nagad, Rocket or card.',
   'pricing.org.h': 'Coaching centers', 'pricing.org.p': 'Buy seats and sessions for your students, and track their marks.',
   'samples.h1': 'Sample questions', 'samples.sub': 'Pick a track and try a few questions.',
-  'track.bcs': 'BCS and government', 'track.bank': 'Bank jobs', 'track.tech': 'Tech roles',
+  'track.tech': 'Tech roles',
   'legal.draft': 'Draft', 'legal.privacy.h': 'Privacy policy', 'legal.terms.h': 'Terms of use',
   'legal.privacy.p1': 'This page will explain what we collect (account details, test results, and later CVs, audio and video), why we collect it, and how long we keep it.',
   'legal.privacy.p2': 'You will be able to view, download and delete your data from your profile. If you join a coaching center, we will tell you exactly what it can see before you confirm.',

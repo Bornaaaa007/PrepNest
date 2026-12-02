@@ -28,6 +28,8 @@ const AdminPricing = lazy(() => import('./pages/admin/AdminPricing'));
 const AdminPayments = lazy(() => import('./pages/admin/AdminPayments'));
 const AdminInterviews = lazy(() => import('./pages/admin/AdminInterviews'));
 const AdminStaff = lazy(() => import('./pages/admin/AdminStaff'));
+const AdminExperts = lazy(() => import('./pages/admin/AdminExperts'));
+const AdminRoles = lazy(() => import('./pages/admin/AdminRoles'));
 const AdminAudit = lazy(() => import('./pages/admin/AdminAudit'));
 const AdminCodes = lazy(() => import('./pages/admin/AdminCodes'));
 const AdminSessions = lazy(() => import('./pages/admin/AdminSessions'));
@@ -116,6 +118,7 @@ export default function App() {
             <Route path="payments" element={<AdminPayments />} />
             <Route path="pricing" element={<AdminPricing />} />
             <Route path="staff" element={<AdminStaff />} />
+            <Route path="experts" element={<AdminExperts />} />
             <Route path="metrics" element={<AdminMetrics />} />
             <Route path="codes" element={<AdminCodes />} />
             <Route path="sessions" element={<AdminSessions />} />
@@ -124,6 +127,7 @@ export default function App() {
           <Route path="questions" element={<AdminQuestions />} />
           <Route path="flags" element={<AdminFlags />} />
           <Route path="catalog" element={<AdminCatalog />} />
+          <Route path="roles" element={<AdminRoles />} />
           <Route path="interview-bank" element={<AdminInterviewBank />} />
         </Route>
       </Route>

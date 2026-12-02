@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import * as api from '../api';
 import { Badge, Button, Field, Modal } from '../components/ui';
-import { topicsFor } from '../data/questions';
+import { questions, topicsFor } from '../data/questions';
+import { offeredTypes } from '../data/questionTypes';
 import { available, orgAllowance } from '../api/quota';
 import { adjustedBy } from '../utils/mix';
 import { useAuth } from '../context/AuthContext';
@@ -12,27 +13,30 @@ export default function McqSetup() {
   const { t, msg } = useI18n();
   const { user, setUser } = useAuth();
   const nav = useNavigate();
-  const track = user.prep.track;
-  const topics = useMemo(() => topicsFor(track), [track]);
+  const track = 'tech'; // tech-only scope; accounts made earlier may still say bcs / bank
+  const types = useMemo(() => offeredTypes(questions.filter((x) => x.tracks.includes(track))), [track]); // only types the bank has and a session can run
+  const [type, setType] = useState('mcq');
+  const topics = useMemo(() => topicsFor(track, type), [track, type]);
   const [params] = useSearchParams();
   const wanted = topics.find((x) => x.subject === params.get('subject'))?.subject; // from an analytics suggestion
   const [mode, setMode] = useState(wanted ? 'topic' : 'practice');
   const [count, setCount] = useState(10);
-  const [subject, setSubject] = useState(wanted || topics[0]?.subject || '');
+  const [picked, setSubject] = useState(wanted || topics[0]?.subject || '');
+  const subject = topics.some((x) => x.subject === picked) ? picked : topics[0]?.subject || ''; // a type change can remove the chosen subject
   const [lang, setLang] = useState('both');
-  const [negative, setNegative] = useState(track === 'bcs');
+  const [negative, setNegative] = useState(false);
   const [difficulty, setDifficulty] = useState('auto');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [paywall, setPaywall] = useState(available(user, 'mcq') <= 0);
 
-  const matching = api.mcqPool({ track, mode, subject, lang, difficulty }).length;
+  const matching = api.mcqPool({ track, mode, subject, lang, difficulty, type }).length;
   const adjusted = adjustedBy({ readiness: user.prep.readiness?.level, level: user.prep.level });
 
   const start = async () => {
     setBusy(true); setErr('');
     try {
-      const { session, user: u } = await api.createMcqSession(user, { track, mode, count: Number(count), subject, negative, lang, difficulty });
+      const { session, user: u } = await api.createMcqSession(user, { track, mode, count: Number(count), subject, negative, lang, difficulty, type });
       setUser(u);
       nav(`/practice/session/${session.id}`);
     } catch (e) { if (e.code === 'quota') setPaywall(true); else setErr(e.message); } finally { setBusy(false); }
@@ -61,13 +65,18 @@ export default function McqSetup() {
         <Field label={t('setup.count')} as="select" value={count} onChange={(e) => setCount(e.target.value)} hint={matching < count ? t('p10.diff.only', { n: matching }) : mode === 'exam' ? t('setup.time', { m: count }) : undefined}>
           {[5, 10, 15, 20].map((n) => <option key={n} value={n}>{n}</option>)}
         </Field>
+        {types.length > 1 && (
+          <Field label={t('p13.type')} as="select" value={type} onChange={(e) => setType(e.target.value)}>
+            {types.map((k) => <option key={k} value={k}>{t(`p13.type.${k}`)}</option>)}
+          </Field>
+        )}
         <Field label={t('p10.diff')} as="select" value={difficulty} onChange={(e) => setDifficulty(e.target.value)} hint={difficulty === 'auto' && adjusted ? t(adjusted === 'level' ? `p12.diff.${user.prep.level}` : 'p10.diff.adjusted') : undefined}>
           {['auto', 'easy', 'medium', 'hard'].map((k) => <option key={k} value={k}>{t(`p10.diff.${k}`)}</option>)}
         </Field>
         <Field label={t('setup.lang')} as="select" value={lang} onChange={(e) => setLang(e.target.value)}>
           <option value="both">{t('setup.lang.both')}</option><option value="en">English</option><option value="bn">বাংলা</option>
         </Field>
-        <label className="check"><input type="checkbox" checked={negative} onChange={(e) => setNegative(e.target.checked)} /><span>{t('setup.neg')}</span></label>
+        {type === 'mcq' && <label className="check"><input type="checkbox" checked={negative} onChange={(e) => setNegative(e.target.checked)} /><span>{t('setup.neg')}</span></label>}
       </div>
 
       {err && <p role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{msg(err)}</p>}

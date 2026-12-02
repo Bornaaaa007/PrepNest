@@ -35,7 +35,8 @@ export default function AdminFlags() {
           {f.question ? (
             <>
               <p><b><RichText>{f.question.text}</RichText></b></p>
-              <ol className="opt-list" type="A">{f.question.options.map((o, i) => <li key={i} className={i === f.question.answer ? 'ok' : ''}><RichText>{o}</RichText></li>)}</ol>
+              {f.question.reference && !f.question.options?.length && <p style={{ margin: 0 }}><RichText>{f.question.reference}</RichText></p>}
+              <ol className="opt-list" type="A">{(f.question.options || []).map((o, i) => <li key={i} className={i === f.question.answer ? 'ok' : ''}><RichText>{o}</RichText></li>)}</ol>
               <small className="muted">{f.question.subject} · {f.question.topic} · {f.qid}</small>
             </>
           ) : <p className="muted">{t('p5.flag.missingq', { id: f.qid })}</p>}

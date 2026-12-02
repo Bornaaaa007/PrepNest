@@ -259,12 +259,88 @@ Assumptions to confirm: level thresholds (under 1 year Fresher, 1 to under 3 Jun
 
 Assumptions to confirm: the mix shares and the follow-up numbers in `DEPTH` are starting values.
 
+### Slice 3 (done): question types, rubric, expert reference and level in the question model and admin editor (FR-5.3, FR-5.4)
+
+| Requirement | Where |
+|---|---|
+| Question model: `type` (`mcq` / `short` / `open`), `level` (`all` / `fresher` / `junior` / `mid`), `reference` (expert reference answer) and `rubric` (array of criteria). A question with no `type` is an MCQ, so old data keeps working | `data/questionTypes.js`, `api/admin.js` (`validateQuestion`, `shapeQuestion`) |
+| Editor: type and level selectors; MCQ shows options + correct answer; short / open show reference answer + rubric (one criterion per line). Short / open need a reference of 10+ characters and at least 2 criteria, and are stored with no options | `pages/admin/AdminQuestions.jsx` |
+| Question list: type badge, level in the meta column, and a type filter that lists only the types the bank actually has | `pages/admin/AdminQuestions.jsx` |
+| CSV / Excel import and CSV export: new columns `type`, `level`, `reference`, `rubric` (criteria separated by `\|`). Old files without them still import as MCQs. The template has an MCQ row and a short-answer row. Export now has a header row | `api/admin.js` (`CSV_HEADER`, `csvToQuestions`) |
+| Duplicate warnings also work for questions without options (compared by wording) | `utils/similar.js` |
+| Learner side offers only types the bank has **and** a session can run (`offeredTypes`). Today that is MCQ only, so the type selector in practice setup stays hidden. MCQ sessions, topic lists, public samples and the analytics demo ignore non-MCQ questions | `data/questionTypes.js` (`SESSION_TYPES`), `pages/McqSetup.jsx`, `api/index.js`, `data/questions.js` |
+| Strings in English and Bangla | `i18n/p13.en.js`, `i18n/p13.bn.js` |
+
+Notes:
+- Short / open practice is switched on in slice 4 below.
+- `level` is stored and editable but does not yet influence which questions a learner gets. Interview question selection by level is the open part of item 1.
+- Two sample written-answer drafts are added to the admin seed. An admin store seeded before this update keeps its old rows; use the admin demo reset to see them.
+- `rubric` is plain text criteria for now. The interview rubric engine in `api/part3.js` is keyword-based and will need to read these when item 3 is built.
+
+### Slice 4 (done): short / open answers in practice sessions (FR-5.5) and result split by type (FR-8.3)
+
+| Requirement | Where |
+|---|---|
+| Practice setup shows a question-type choice (Multiple choice / Short / Open-ended) only when the bank has more than one type for the track; negative marking applies to MCQ only | `pages/McqSetup.jsx`, `SESSION_TYPES` in `data/questionTypes.js` |
+| Session screen: text box for written questions; in practice mode "Check answer" shows rubric ticks and the expert reference; in exam mode feedback waits for submit. Exam time is 3 min per written question | `pages/McqSession.jsx`, `api/index.js` |
+| Grader: every rubric criterion is checked, then the interview scoring engine (`scoreAnswer`, now exported from `api/part3.js`) adds keyword, length and structure scores. 60/100 or more counts as correct | `api/written.js` |
+| Results: score per answer, rubric ticks, reference answer, and a "Result by question type" panel. Result stores `byType` and each item stores `type`, `points` and `grade` | `pages/McqResult.jsx`, `submitSession` in `api/index.js` |
+| Mistake Notebook stays multiple-choice only | `api/index.js` |
+
+Notes: grading is a keyword heuristic for the demo (a criterion counts as met when about a third of its words appear in the answer), so it is lenient. The real build should send answer + rubric + reference to an LLM. Two approved tech samples (short, open) are seeded; an admin store from before this update needs the demo reset to show them. Old results have no `byType`, so the panel is simply hidden for them.
+
+### Slice 5 (done): expert contributors (4.12, 5.2)
+
+| Requirement | Where |
+|---|---|
+| Admin page "Experts" (platform admins only): invite an expert (name, email, area, organization), list with status Onboarding / Active / Deactivated | `pages/admin/AdminExperts.jsx` (`/admin/experts`), `api/experts.js` |
+| Onboarding: an expert becomes **Active** only when the profile is verified **and** the current contributor agreement is signed. Bumping `AGREEMENT_VERSION` marks older signatures "Outdated" and the expert drops back to Onboarding | `statusOf()` in `api/experts.js` |
+| Review assignments: assign pending questions to an active expert; duplicates and non-active experts are refused; an expert with open reviews cannot be deactivated. Recording a review: Approve (also approves the question in the bank) or Changes needed (note required) | Review assignments tab, `assignReview`, `recordReview` |
+| Attribution: each question can credit a contributing expert; learners see "Contributed by ..." in sessions and result review. An expert marked "Credit anonymously" appears as "PrepNest expert" | question editor, `creditFor()`, `credit` field on the question |
+| Every action is written to the audit log | `addAudit` calls in `api/experts.js` |
+| Strings in English and Bangla | `i18n/p15.en.js`, `i18n/p15.bn.js` |
+
+Notes:
+- Demo only: the admin records verification, the signed agreement and the review result on the expert's behalf. The real build needs an invite email, e-signature and an expert portal where the expert logs in and reviews.
+- `credit` is copied onto the question when it is saved. If an expert later switches to anonymous or is renamed, re-save their questions to update the credit.
+- Experts are separate from staff accounts (`/admin/staff`); they cannot log in yet. Areas of expertise are a fixed list (`AREAS` in `api/experts.js`), to be managed together with item 5.
+- Four demo experts and one open review (for the pending draft `qp_1`) are seeded in the `vm_experts` store.
+- Still open from slice 4: the Analytics page does not yet split accuracy by question type.
+
+### Slice 6 (done): admin management of roles, role-to-profile mapping and skills (4.12, FR-4.1)
+
+| Requirement | Where |
+|---|---|
+| Admin page "Roles and skills" (admins and editors): add, edit, archive / restore target roles and skills, English + Bangla names | `pages/admin/AdminRoles.jsx` (`/admin/roles`), `api/profilecfg.js` |
+| Role-to-profile mapping: each role has the education fields that fit and the skills it expects, plus the designation it uses for interview questions and basics checks | role editor |
+| Learner side follows the admin settings: onboarding shows only active roles and skills; level / role-fit uses the saved mapping | `api/live.js`, `data/profile.js` (`targetRoles`, `skillList` = active; `roleBank`, `skillBank` = all) |
+| Guards: a role needs 4+ active skills (the fit score treats 4 matches as full), an active role cannot be left under 4 skills by archiving a skill, and the last active role cannot be archived | `validateRole`, `setSkillActive`, `setRoleActive` |
+| Archived roles and skills still resolve, so profiles saved earlier keep their labels and fit. "Restore defaults" resets the store (audit-logged) | `findRole`, `findSkill` |
+| Strings in English and Bangla | `i18n/p16.en.js`, `i18n/p16.bn.js` |
+
+Notes:
+- Designation choices come from the catalog's tech employer (`tech-swe`, `tech-ba`, `tech-qa`, `tech-ml`, `tech-net`). A new role that reuses a designation without its own interview bank falls back to the general interview questions.
+- Existing users keep their saved `prep.level` and `fit` until they press "Edit profile"; changed mappings apply on the next save.
+- Level thresholds and fit-score weights are still in `deriveProfile()` (not editable in the admin panel).
+
+### Slice 7 (done): tech-only scope (scope 1.4)
+
+| What | Where |
+|---|---|
+| BCS and bank sample questions retired: they are no longer served, listed or counted, but stay in the lookup so older results still open. General aptitude questions (math, English, mental ability) stay and are tagged tech | `data/questions.js` (`questions`, `retiredQuestions`, `bank`), `api/live.js` |
+| Old catalog: BCS / bank employers and designations are retired from lists and onboarding; `findEmployer` / `findDesignation` still resolve them for older profiles, interviews and certificates | `data/catalog.js` (`employers`, `legacyEmployers`), `api/live.js` |
+| Public samples page is now a tech-only list of sample questions (no track tabs); the landing demo question is a tech question | `pages/Public.jsx`, `pages/Landing.jsx` |
+| `track.bcs` / `track.bank` labels removed; practice setup always uses the tech pool and no longer turns negative marking on by default | `i18n/en.js`, `i18n/bn.js`, `pages/McqSetup.jsx` |
+| Admin: question editor, CSV import and catalog offer only the tech track; the interview bank shows Tech and Common groups; demo drafts, flags and users are tech-themed | `api/admin.js`, `pages/admin/*` |
+
+Leftovers (deliberately kept): the BCS / bank interview question sets in `data/interviewBank.js` (older interviews may still point to them), the `bcs` / `bank` ids in `expectations`, and the demo rows in the admin interview-quality seed that mention bank roles. An admin store seeded before this update keeps its old rows; use the demo reset to see the tech-only seed. Accounts created earlier keep their saved `prep.track` but practice now ignores it.
+
 ### Still to align (suggested next slices)
 
 1. ~~Use `prep.level` for difficulty and interview depth~~ (done in slice 2). Still open: interview question selection by level (needs level tags in `data/interviewBank.js`).
-2. Question types: add `type` (mcq / short / open), `rubric`, expert reference and experience level to the question model and admin editor; only offer types the bank has (FR-5.3, FR-5.4).
-3. Short / open-ended answers in practice sessions, graded with the interview rubric engine (FR-5.5); result split by question type (FR-8.3).
-4. Expert contributors in the admin panel: onboarding, agreements, review assignments, attribution (4.12, 5.2).
-5. Admin management of target roles, role-to-profile mappings and the skills list (4.12); today they are in `data/profile.js`.
-6. Narrow the tech-only scope: landing is done; still to retire BCS / bank sample questions, `track.*` labels, the old catalog and the Public samples page.
+2. ~~Question types: add `type`, `rubric`, expert reference and experience level~~ (done in slice 3). Still open: serving short / open questions to learners (item 3).
+3. ~~Short / open-ended answers in practice sessions, graded with the rubric engine (FR-5.5); result split by question type (FR-8.3)~~ (done in slice 4, except the analytics split: the Analytics page does not yet break accuracy down by question type).
+4. ~~Expert contributors in the admin panel: onboarding, agreements, review assignments, attribution (4.12, 5.2)~~ (done in slice 5).
+5. ~~Admin management of target roles, role-to-profile mappings and the skills list (4.12)~~ (done in slice 6).
+6. ~~Narrow the tech-only scope~~ (done in slice 7, with the leftovers listed there).
 7. Profile visibility to organizations only with student consent (section 7, FR-3.2); CV upload pre-filling the profile (FR-6.1).

@@ -15,8 +15,8 @@ export const majors = [
   { id: 'other', en: 'Other', bn: 'অন্যান্য' },
 ];
 
-// track = which question pool the designation draws from (bcs | bank | tech)
-export const employers = [
+// track = which question pool the designation draws from. Only 'tech' is live (alignment slice 7); the rest are legacy.
+const allEmployers = [
   {
     id: 'bcs', en: 'BCS', bn: 'বিসিএস', track: 'bcs',
     designations: [
@@ -68,7 +68,10 @@ export const employers = [
   },
 ];
 
-export const findEmployer = (id) => employers.find((e) => e.id === id);
+// Live employers (what lists and onboarding show) vs. legacy BCS / bank employers, kept only so older profiles, interviews and certificates still show their labels.
+export const employers = allEmployers.filter((e) => e.track === 'tech');
+export const legacyEmployers = allEmployers.filter((e) => e.track !== 'tech');
+export const findEmployer = (id) => employers.find((e) => e.id === id) || legacyEmployers.find((e) => e.id === id);
 export const findDesignation = (empId, desId) =>
   findEmployer(empId)?.designations.find((d) => d.id === desId);
 export const findMajor = (id) => majors.find((m) => m.id === id);

@@ -5,7 +5,7 @@ import { useToast } from '../../components/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n';
 
-const GROUPS = ['bcs', 'bank', 'tech', 'common'];
+const GROUPS = ['tech', 'common']; // BCS and bank groups are retired (alignment slice 7)
 const blank = () => ({ id: '', kind: 'tech', en: '', bn: '', model: { en: '', bn: '' }, keys: { en: [], bn: [] } });
 
 export default function AdminInterviewBank() {
@@ -13,7 +13,7 @@ export default function AdminInterviewBank() {
   const { user: actor } = useAuth();
   const toast = useToast();
   const [bank, setBank] = useState(null);
-  const [group, setGroup] = useState('bcs');
+  const [group, setGroup] = useState('tech');
   const [edit, setEdit] = useState(null);
   useEffect(() => { bankApi.getBank().then(setBank); }, []);
   if (!bank) return <Loading />;

@@ -47,7 +47,7 @@ export async function parseCv(file, user, majorLabel) {
 export async function createInterview(user, { lang, subtitles, minutes, audioOnly, cv, allowRecording }) {
   await delay(300);
   if (available(user, 'interview') <= 0) throw fail('quota', 'No mock interviews left.');
-  const track = user.prep?.track || 'bcs';
+  const track = user.prep?.track || 'tech';
   const questions = buildQuestions({ track, minutes, cv });
   const session = {
     id: uid('i'), userId: user.id, lang, subtitles, minutes, audioOnly: !!audioOnly, allowRecording: !!allowRecording,
@@ -92,7 +92,7 @@ export const followUpQuestion = () => ({ ...common.followup, id: `fu_${Math.rand
 const countWords = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 const norm = (s) => s.toLowerCase();
 
-function scoreAnswer(q, text, lang) {
+export function scoreAnswer(q, text, lang) {
   const words = countWords(text);
   if (!words) return { content: 0, relevance: 0, completeness: 0, structure: 0, overall: 0, verdict: 'skipped', hints: ['skipped'] };
   const t = norm(text);

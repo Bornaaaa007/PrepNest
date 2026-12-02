@@ -4,6 +4,8 @@
  * Demo values: OTP is always 123456. Referral codes: DEMO100 (valid), FULL001 (seats full), OLD2020 (expired).
  */
 import { questions, bank } from '../data/questions';
+import { typeOf, isWritten } from '../data/questionTypes';
+import { gradeWritten } from './written';
 import { available, spend } from './quota';
 import { findInviter } from './invites';
 import { pickQuestions } from '../utils/mix';
@@ -173,33 +175,33 @@ export async function exportUserData(id) {
 const shuffle = (a) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 export const getQuestion = (id) => bank.get(id);
 
-/** Questions that match the setup choices. `difficulty` is 'auto' (default), 'easy', 'medium' or 'hard'. */
-export function mcqPool({ track, mode, subject, lang, difficulty }) {
-  let pool = questions.filter((x) => x.tracks.includes(track));
+/** Questions that match the setup choices. `difficulty` is 'auto' (default), 'easy', 'medium' or 'hard'. `type` is mcq / short / open (only mcq runs in sessions today). */
+export function mcqPool({ track, mode, subject, lang, difficulty, type = 'mcq' }) {
+  let pool = questions.filter((x) => x.tracks.includes(track) && typeOf(x) === type);
   if (subject && mode === 'topic') pool = pool.filter((x) => x.subject === subject);
   if (lang && lang !== 'both') pool = pool.filter((x) => x.lang === lang);
   if (difficulty && difficulty !== 'auto') pool = pool.filter((x) => x.difficulty === difficulty);
   return pool;
 }
-export async function createMcqSession(user, { track, mode, count, subject, negative, lang, difficulty = 'auto' }) {
+export async function createMcqSession(user, { track, mode, count, subject, negative, lang, difficulty = 'auto', type = 'mcq' }) {
   await delay(200);
   if (available(user, 'mcq') <= 0) throw fail('quota', 'No free MCQ sessions left.');
-  const pool = mcqPool({ track, mode, subject, lang, difficulty });
+  const pool = mcqPool({ track, mode, subject, lang, difficulty, type });
   if (!pool.length) throw fail('empty', 'No questions match these choices. Try another language or topic.');
   const opts = difficulty === 'auto' ? { readiness: user.prep?.readiness?.level, level: user.prep?.level } : null;
   const ids = pickQuestions(pool, count, opts).map((x) => x.id);
-  return startSession(user, { ids, mode, negative, label: subject || null });
+  return startSession(user, { ids, mode, negative: type === 'mcq' && negative, label: subject || null, type });
 }
 export async function createRetrySession(user, ids) {
   await delay(200);
   if (!ids.length) throw fail('empty', 'Your Mistake Notebook is empty.');
   return startSession(user, { ids: ids.slice(0, 15), mode: 'practice', negative: false, label: 'Mistake retry', retry: true });
 }
-async function startSession(user, { ids, mode, negative, label, retry }) {
+async function startSession(user, { ids, mode, negative, label, retry, type = 'mcq' }) {
   const session = {
-    id: uid('s'), userId: user.id, mode, ids, negative: !!negative, label, retry: !!retry,
+    id: uid('s'), userId: user.id, mode, type, ids, negative: !!negative, label, retry: !!retry,
     answers: {}, marked: [], index: 0, elapsed: 0,
-    durationSec: mode === 'exam' ? ids.length * 60 : null, status: 'active', createdAt: Date.now(),
+    durationSec: mode === 'exam' ? ids.length * (type === 'mcq' ? 60 : 180) : null, // written answers get 3 minutes each status: 'active', createdAt: Date.now(),
   };
   // Retry sessions do not use up a session; they are revision. Otherwise the organization pool is used first (FR-10.6).
   const charge = retry ? null : spend(user, 'mcq');
@@ -218,15 +220,23 @@ export async function submitSession(session) {
   const items = session.ids.map((id) => {
     const q = getQuestion(id);
     const picked = session.answers[id];
-    return { id, picked: picked ?? null, correct: picked === q.answer, skipped: picked == null };
+    if (isWritten(q)) { // short / open: graded against the rubric (FR-5.5); `picked` holds the learner's text
+      const g = gradeWritten(q, picked);
+      return { id, type: typeOf(q), picked: picked ?? null, correct: g.correct, skipped: g.verdict === 'skipped', points: g.score / 100, grade: g };
+    }
+    return { id, type: 'mcq', picked: picked ?? null, correct: picked === q.answer, skipped: picked == null, points: picked === q.answer ? 1 : 0 };
   });
   const correct = items.filter((i) => i.correct).length;
   const wrong = items.filter((i) => !i.correct && !i.skipped).length;
   const skipped = items.length - correct - wrong;
-  const score = correct - (session.negative ? wrong * 0.25 : 0);
+  const wrongMcq = items.filter((i) => i.type === 'mcq' && !i.correct && !i.skipped).length;
+  const score = items.reduce((n, i) => n + i.points, 0) - (session.negative ? wrongMcq * 0.25 : 0);
+  // split by question type (FR-8.3)
+  const byType = {};
+  items.forEach((i) => { const b = (byType[i.type] ||= { total: 0, correct: 0, points: 0 }); b.total++; if (i.correct) b.correct++; b.points += i.points; });
   const result = {
     id: session.id, userId: session.userId, mode: session.mode, label: session.label, retry: session.retry,
-    total: items.length, correct, wrong, skipped, score: Math.max(score, 0), negative: session.negative,
+    total: items.length, correct, wrong, skipped, score: Math.max(Math.round(score * 100) / 100, 0), negative: session.negative, byType,
     timeSec: session.elapsed, items, finishedAt: Date.now(),
   };
   const key = `vm_results_${session.userId}`;
@@ -235,6 +245,7 @@ export async function submitSession(session) {
   const mKey = `vm_mistakes_${session.userId}`;
   let notebook = read(mKey, []);
   items.forEach((i) => {
+    if (i.type !== 'mcq') return; // the Mistake Notebook retries multiple-choice questions only
     if (i.correct) notebook = notebook.filter((x) => x !== i.id);
     else if (!i.skipped && !notebook.includes(i.id)) notebook.push(i.id);
   });

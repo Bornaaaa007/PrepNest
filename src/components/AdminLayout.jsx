@@ -17,10 +17,12 @@ export const ADMIN_NAV = [
   { to: '/admin/questions', key: 'questions', icon: 'question', roles: ['admin', 'editor'] },
   { to: '/admin/flags', key: 'flags', icon: 'flag', roles: ['admin', 'editor'] },
   { to: '/admin/catalog', key: 'catalog', icon: 'grid', roles: ['admin', 'editor'] },
+  { to: '/admin/roles', key: 'roles', icon: 'sliders', roles: ['admin', 'editor'] },
   { to: '/admin/interview-bank', key: 'ivbank', icon: 'mic', roles: ['admin', 'editor'] },
   { to: '/admin/interviews', key: 'interviews', icon: 'headphones', roles: ['admin'] },
   { to: '/admin/payments', key: 'payments', icon: 'card', roles: ['admin'] },
   { to: '/admin/pricing', key: 'pricing', icon: 'sliders', roles: ['admin'] },
+  { to: '/admin/experts', key: 'experts', icon: 'award', roles: ['admin'] },
   { to: '/admin/staff', key: 'staff', icon: 'shield', roles: ['admin'] },
   { to: '/admin/audit', key: 'audit', icon: 'list', roles: ['admin'] },
 ];

@@ -8,10 +8,12 @@ import { useI18n } from '../../i18n';
 import { createMatcher, duplicateIds } from '../../utils/similar';
 import { readXlsx } from '../../utils/xlsx';
 import RichText from '../../components/RichText';
+import { activeExpertsSync, creditFor } from '../../api/experts';
+import { TYPES, LEVELS, typeOf, levelOf, typesIn, rubricLines } from '../../data/questionTypes';
 
 const TONE = { approved: '', pending: 'amber', archived: 'red' };
 const PAGE = 25;
-const blank = () => ({ subject: '', topic: '', difficulty: 'medium', lang: 'en', text: '', options: ['', '', '', ''], answer: 0, explanation: '', employer: 'General', designation: '', year: new Date().getFullYear(), source: 'Admin panel', tracks: ['bcs', 'bank', 'tech'] });
+const blank = () => ({ type: 'mcq', level: 'all', reference: '', rubric: '', subject: '', topic: '', difficulty: 'medium', lang: 'en', text: '', options: ['', '', '', ''], answer: 0, explanation: '', employer: 'General', designation: '', year: new Date().getFullYear(), source: 'Admin panel', tracks: ['tech'] });
 
 function download(rows, name) {
   const csv = rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -26,7 +28,7 @@ export default function AdminQuestions() {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [rows, setRows] = useState(null);
-  const [f, setF] = useState({ q: '', status: params.get('status') || 'all', subject: 'all', difficulty: 'all', lang: 'all' });
+  const [f, setF] = useState({ q: '', status: params.get('status') || 'all', subject: 'all', difficulty: 'all', lang: 'all', type: 'all' });
   const [limit, setLimit] = useState(PAGE);
   const [edit, setEdit] = useState(null);
   const [imp, setImp] = useState(false);
@@ -39,10 +41,11 @@ export default function AdminQuestions() {
   }, [params, rows, setParams]);
 
   const dupes = useMemo(() => duplicateIds(rows || []), [rows]);
+  const present = useMemo(() => typesIn(rows || []), [rows]); // only offer the types the bank has
   const subjects = useMemo(() => [...new Set((rows || []).map((r) => r.subject))].sort(), [rows]);
   const shown = useMemo(() => (rows || []).filter((r) => (
     (!f.q || `${r.text} ${r.topic}`.toLowerCase().includes(f.q.toLowerCase())) && (f.status === 'all' || (f.status === 'dup' ? dupes.has(r.id) : r.status === f.status))
-    && (f.subject === 'all' || r.subject === f.subject) && (f.difficulty === 'all' || r.difficulty === f.difficulty) && (f.lang === 'all' || r.lang === f.lang)
+    && (f.subject === 'all' || r.subject === f.subject) && (f.difficulty === 'all' || r.difficulty === f.difficulty) && (f.lang === 'all' || r.lang === f.lang) && (f.type === 'all' || typeOf(r) === f.type)
   )), [rows, f, dupes]);
   if (!rows) return <Loading />;
   const set = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setLimit(PAGE); setSel([]); };
@@ -55,7 +58,7 @@ export default function AdminQuestions() {
       <div className="row between">
         <h1>{t('p5.q.h')}</h1>
         <div className="row">
-          <Button variant="secondary" onClick={() => download(rows.map((r) => [r.id, r.status, r.subject, r.topic, r.difficulty, r.lang, r.text, ...r.options, 'ABCD'[r.answer]]), 'questions.csv')}>{t('p5.q.export')}</Button>
+          <Button variant="secondary" onClick={() => download([['id', 'status', 'subject', 'topic', 'difficulty', 'lang', 'text', 'optionA', 'optionB', 'optionC', 'optionD', 'answer', 'type', 'level', 'reference', 'rubric'], ...rows.map((r) => [r.id, r.status, r.subject, r.topic, r.difficulty, r.lang, r.text, ...[0, 1, 2, 3].map((i) => r.options?.[i] ?? ''), 'ABCD'[r.answer] ?? '', typeOf(r), levelOf(r), r.reference ?? '', rubricLines(r.rubric).join(' | ')])], 'questions.csv')}>{t('p5.q.export')}</Button>
           <Button variant="secondary" onClick={() => setImp(true)}>{t('p5.q.import')}</Button>
           <Button onClick={() => setEdit(blank())}>{t('p5.q.add')}</Button>
         </div>
@@ -75,6 +78,11 @@ export default function AdminQuestions() {
         <Field as="select" label={t('p5.q.lang')} value={f.lang} onChange={set('lang')}>
           <option value="all">{t('p5.all')}</option><option value="en">English</option><option value="bn">বাংলা</option>
         </Field>
+        {present.length > 1 && (
+          <Field as="select" label={t('p13.type')} value={f.type} onChange={set('type')}>
+            <option value="all">{t('p5.all')}</option>{present.map((k) => <option key={k} value={k}>{t(`p13.type.${k}`)}</option>)}
+          </Field>
+        )}
       </div>
       {sel.length > 0 && (
         <div className="panel rule row between">
@@ -89,9 +97,9 @@ export default function AdminQuestions() {
             <tbody>{page.map((r) => (
               <tr key={r.id}>
                 <td><input type="checkbox" aria-label={r.id} checked={sel.includes(r.id)} onChange={() => setSel(sel.includes(r.id) ? sel.filter((x) => x !== r.id) : [...sel, r.id])} /></td>
-                <td className="q-cell">{r.text}<small>{r.lang === 'bn' ? 'বাংলা' : 'EN'} · {r.id}</small>{dupes.has(r.id) && <Badge tone="amber">{t('p8.dup.badge')}</Badge>}</td>
+                <td className="q-cell">{r.text}<small>{r.lang === 'bn' ? 'বাংলা' : 'EN'} · {r.id}</small>{typeOf(r) !== 'mcq' && <Badge tone="amber">{t(`p13.type.${typeOf(r)}`)}</Badge>} {dupes.has(r.id) && <Badge tone="amber">{t('p8.dup.badge')}</Badge>}</td>
                 <td>{r.subject}<br /><small className="muted">{r.topic}</small></td><td>{r.difficulty}</td>
-                <td><small>{r.employer}{r.year ? ` · ${r.year}` : ''}<br />{r.source}</small></td>
+                <td><small>{r.employer}{r.year ? ` · ${r.year}` : ''}<br />{r.source}{levelOf(r) !== 'all' && <><br />{t(`p13.level.${levelOf(r)}`)}</>}{r.credit && <><br />{t('p15.credit.by', { n: r.credit })}</>}</small></td>
                 <td><Badge tone={TONE[r.status]}>{t(`p5.q.st.${r.status}`)}</Badge></td>
                 <td className="row"><Button size="small" variant="ghost" onClick={() => setEdit({ ...r })}>{t('p5.edit')}</Button>
                   {r.status !== 'approved' && <Button size="small" onClick={() => bulk([r.id], 'approved')}>{t('p5.q.approve')}</Button>}
@@ -109,18 +117,19 @@ export default function AdminQuestions() {
 }
 
 function Editor({ bank, q: init, onClose, onSaved, actor, t, toast }) {
-  const [q, setQ] = useState(init);
+  const [q, setQ] = useState({ ...init, type: typeOf(init), level: levelOf(init), reference: init.reference || '', rubric: rubricLines(init.rubric).join('\n'), options: init.options?.length === 4 ? init.options : ['', '', '', ''], answer: init.answer ?? 0 });
   const [errs, setErrs] = useState([]);
   const [busy, setBusy] = useState(false);
+  const experts = useMemo(() => activeExpertsSync(), []);
   const up = (k, v) => setQ((x) => ({ ...x, [k]: v }));
   const match = useMemo(() => createMatcher(bank), [bank]);
   const twins = match(q);
   const err = (k) => (errs.includes(k) ? t(`p5.q.err.${k}`) : undefined);
   const save = async () => {
-    const e = adm.validateQuestion(q); setErrs(e);
+    const e = adm.validateQuestion({ ...q, rubric: rubricLines(q.rubric) }); setErrs(e);
     if (e.length) return;
     setBusy(true);
-    try { await adm.saveQuestion(actor, { ...q, year: Number(q.year) || undefined }); toast(t('p5.saved')); onSaved(); } finally { setBusy(false); }
+    try { await adm.saveQuestion(actor, { ...q, rubric: rubricLines(q.rubric), year: Number(q.year) || undefined }); toast(t('p5.saved')); onSaved(); } finally { setBusy(false); }
   };
   return (
     <Modal title={t(q.id ? 'p5.q.edit' : 'p5.q.add')} onClose={onClose}
@@ -134,16 +143,35 @@ function Editor({ bank, q: init, onClose, onSaved, actor, t, toast }) {
         )}
         <Field as="textarea" rows="3" label={t('p5.q.question')} hint={t('p7.rich.hint')} value={q.text} error={err('text')} onChange={(e) => up('text', e.target.value)} />
         {/[`$]/.test(q.text) && <div className="panel"><small className="muted">{t('p7.rich.preview')}</small><div><RichText>{q.text}</RichText></div></div>}
-        {q.options.map((o, i) => (
+        {q.type === 'mcq' && q.options.map((o, i) => (
           <Field key={i} label={`${t('p5.q.option')} ${'ABCD'[i]}`} value={o} error={i === 0 ? err('options') || err('duplicate') : undefined} onChange={(e) => up('options', q.options.map((x, j) => (j === i ? e.target.value : x)))} />
         ))}
-        <Field as="select" label={t('p5.q.correct')} value={q.answer} error={err('answer')} onChange={(e) => up('answer', Number(e.target.value))}>{'ABCD'.split('').map((l, i) => <option key={l} value={i}>{l}</option>)}</Field>
-        <Field as="textarea" rows="2" label={t('p5.q.expl')} value={q.explanation} onChange={(e) => up('explanation', e.target.value)} />
+        {q.type === 'mcq' ? (
+          <>
+            <Field as="select" label={t('p5.q.correct')} value={q.answer} error={err('answer')} onChange={(e) => up('answer', Number(e.target.value))}>{'ABCD'.split('').map((l, i) => <option key={l} value={i}>{l}</option>)}</Field>
+            <Field as="textarea" rows="2" label={t('p5.q.expl')} value={q.explanation} onChange={(e) => up('explanation', e.target.value)} />
+          </>
+        ) : (
+          <>
+            <Field as="textarea" rows="4" label={t('p13.reference')} hint={t('p13.reference.hint')} value={q.reference} error={err('reference')} onChange={(e) => up('reference', e.target.value)} />
+            <Field as="textarea" rows="4" label={t('p13.rubric')} hint={t('p13.rubric.hint')} value={q.rubric} error={err('rubric')} onChange={(e) => up('rubric', e.target.value)} />
+          </>
+        )}
         <div className="grid two">
+          <Field as="select" label={t('p13.type')} hint={t(`p13.type.${q.type}.hint`)} value={q.type} error={err('type')} onChange={(e) => up('type', e.target.value)}>{TYPES.map((k) => <option key={k} value={k}>{t(`p13.type.${k}`)}</option>)}</Field>
+          <Field as="select" label={t('p13.level')} hint={t('p13.level.hint')} value={q.level} error={err('level')} onChange={(e) => up('level', e.target.value)}>
+            <option value="all">{t('p13.level.all')}</option>{LEVELS.map((k) => <option key={k} value={k}>{t(`p13.level.${k}`)}</option>)}
+          </Field>
           <Field label={t('p5.q.subject')} value={q.subject} error={err('subject')} onChange={(e) => up('subject', e.target.value)} />
           <Field label={t('p5.q.topic')} value={q.topic} onChange={(e) => up('topic', e.target.value)} />
           <Field as="select" label={t('p5.q.diff')} value={q.difficulty} onChange={(e) => up('difficulty', e.target.value)}>{adm.DIFFS.map((d) => <option key={d}>{d}</option>)}</Field>
           <Field as="select" label={t('p5.q.lang')} value={q.lang} onChange={(e) => up('lang', e.target.value)}><option value="en">English</option><option value="bn">বাংলা</option></Field>
+          <Field as="select" label={t('p15.q.expert')} hint={t('p15.q.expert.hint')} value={q.expertId || ''}
+            onChange={(e) => { const x = experts.find((y) => y.id === e.target.value); setQ((p) => ({ ...p, expertId: x?.id || '', credit: x ? creditFor(x) : '' })); }}>
+            <option value="">{t('p15.q.expert.none')}</option>
+            {q.expertId && !experts.some((x) => x.id === q.expertId) && <option value={q.expertId}>{q.credit}</option>}
+            {experts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </Field>
           <Field label={t('p5.q.employer')} value={q.employer} onChange={(e) => up('employer', e.target.value)} />
           <Field label={t('p5.q.designation')} value={q.designation} onChange={(e) => up('designation', e.target.value)} />
           <Field type="number" label={t('p5.q.year')} value={q.year || ''} onChange={(e) => up('year', e.target.value)} />

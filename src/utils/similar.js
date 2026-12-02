@@ -5,8 +5,11 @@ const prepare = (q) => { const text = clean(q.text); return { q, text, words: ne
 
 function same(a, b) {
   if (!a.text || a.q.lang !== b.q.lang) return false;
-  const shared = [...a.options].filter((o) => b.options.has(o)).length;
-  if (shared < 2) return false;
+  const written = !a.options.size && !b.options.size; // short / open questions have no options to compare
+  if (!written) {
+    const shared = [...a.options].filter((o) => b.options.has(o)).length;
+    if (shared < 2) return false;
+  }
   if (a.text === b.text) return true;
   if (a.nums !== b.nums || a.words.size < 5) return false; // same wording with other numbers is a new question
   const common = [...a.words].filter((w) => b.words.has(w)).length;

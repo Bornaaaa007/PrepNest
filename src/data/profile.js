@@ -34,7 +34,11 @@ export const skillList = [
   { id: 'security', en: 'Security basics', bn: 'নিরাপত্তার মূল বিষয়' },
   { id: 'cloud', en: 'Cloud (AWS/Azure)', bn: 'ক্লাউড (এডব্লিউএস/অ্যাজুর)' },
 ];
-export const findSkill = (id) => skillList.find((s) => s.id === id);
+// `skillList` / `targetRoles` hold only ACTIVE entries (what onboarding offers). `skillBank` / `roleBank` hold every entry, including
+// archived ones, so profiles saved earlier still resolve. api/live.js swaps all four from the admin settings (item: admin management, 4.12).
+export const BASE_SKILLS = structuredClone(skillList); // built-in defaults, copied before any admin overlay
+export const skillBank = [...skillList];
+export const findSkill = (id) => skillBank.find((s) => s.id === id);
 
 // Launch roles (final list to be decided). `designation` links to the existing question track and catalog.
 export const targetRoles = [
@@ -54,7 +58,9 @@ export const targetRoles = [
     skills: ['networking', 'cisco', 'linux', 'sysadmin', 'security', 'cloud', 'python'],
   },
 ];
-export const findRole = (id) => targetRoles.find((r) => r.id === id);
+export const BASE_ROLES = structuredClone(targetRoles);
+export const roleBank = [...targetRoles];
+export const findRole = (id) => roleBank.find((r) => r.id === id);
 
 export const emptyEducation = () => ({ degree: '', field: '', institution: '', year: '' });
 export const emptyJob = () => ({ title: '', org: '', duration: '', skills: '' });

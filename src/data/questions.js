@@ -1,11 +1,11 @@
 // Sample question bank (mock). Replace with GET /api/questions in production.
-// tracks: which designation tracks draw this question (bcs | bank | tech)
+// tracks: which designation tracks draw this question. Only 'tech' is live; 'bcs' and 'bank' mark retired content.
 const G = ['bcs', 'bank', 'tech'];
 const q = (id, tracks, subject, topic, difficulty, lang, text, options, answer, explanation) => ({
   id, tracks, subject, topic, difficulty, lang, text, options, answer, explanation, source: 'PrepNest sample',
 });
 
-export const questions = [
+const all = [
   // ---- Math and code samples
   q('qm01', G, 'Mathematics', 'Algebra', 'medium', 'en', 'If $x + \\frac{1}{x} = 3$, what is $x^2 + \\frac{1}{x^2}$?', ['$5$', '$7$', '$9$', '$11$'], 1, 'Square both sides: $x^2 + 2 + \\frac{1}{x^2} = 9$, so the value is $7$.'),
   q('qm02', G, 'Mathematics', 'Geometry', 'easy', 'bn', 'একটি বৃত্তের ব্যাসার্ধ $r = 7$ সেমি হলে ক্ষেত্রফল কত? ($\\pi = \\frac{22}{7}$)', ['$44$ বর্গ সেমি', '$154$ বর্গ সেমি', '$49$ বর্গ সেমি', '$308$ বর্গ সেমি'], 1, 'ক্ষেত্রফল $= \\pi r^2 = \\frac{22}{7} \\times 49 = 154$ বর্গ সেমি।'),
@@ -53,12 +53,17 @@ export const questions = [
   q('qh04', ['tech'], 'Data Structures', 'Trees', 'hard', 'en', 'What is the maximum number of nodes in a binary tree of height 4, where a single root has height 0?', ['15', '16', '31', '32'], 2, 'The maximum is 2^(h+1) - 1 = 31.'),
 ];
 
-// Every known question by id (includes archived ones, filled by api/live.js).
-export const bank = new Map(questions.map((x) => [x.id, x]));
+// Scope is tech-only (requirements v1.1, alignment slice 7). BCS and bank questions are retired: they are no longer served or listed,
+// but stay in `bank` so results saved earlier can still open them. General aptitude questions (math, English, mental ability) stay, tagged tech.
+export const retiredQuestions = all.filter((x) => !x.tracks.includes('tech'));
+export const questions = all.filter((x) => x.tracks.includes('tech')).map((x) => ({ ...x, tracks: ['tech'] }));
 
-export const topicsFor = (track) => {
+// Every known question by id (includes archived and retired ones, filled by api/live.js).
+export const bank = new Map([...questions, ...retiredQuestions].map((x) => [x.id, x]));
+
+export const topicsFor = (track, type = 'mcq') => {
   const map = new Map();
-  questions.filter((x) => x.tracks.includes(track)).forEach((x) => {
+  questions.filter((x) => x.tracks.includes(track) && (x.type || 'mcq') === type).forEach((x) => {
     map.set(x.subject, (map.get(x.subject) || 0) + 1);
   });
   return [...map.entries()].map(([subject, count]) => ({ subject, count }));
