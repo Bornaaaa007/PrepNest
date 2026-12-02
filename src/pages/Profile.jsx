@@ -70,6 +70,10 @@ export default function Profile() {
           <>
             <p>{t('prof.org.in', { org: user.org.name })}</p>
             <p className="muted">{t('ref.visible')}</p>
+            <label className="row" style={{ alignItems: 'flex-start' }}>
+              <input type="checkbox" checked={!!user.shareProfile} onChange={async (e) => { await update({ shareProfile: e.target.checked }); toast(t(e.target.checked ? 'p17.share.on' : 'p17.share.off')); }} />
+              <span><b>{t('p17.share')}</b><br /><span className="muted">{t('p17.share.p')}</span></span>
+            </label>
             <Button variant="secondary" onClick={async () => { setUser(await api.leaveOrganization(user.id)); toast(t('prof.left')); }}>{t('prof.leave')}</Button>
           </>
         ) : (

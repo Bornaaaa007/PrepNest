@@ -48,7 +48,7 @@ export async function createInterview(user, { lang, subtitles, minutes, audioOnl
   await delay(300);
   if (available(user, 'interview') <= 0) throw fail('quota', 'No mock interviews left.');
   const track = user.prep?.track || 'tech';
-  const questions = buildQuestions({ track, minutes, cv });
+  const questions = buildQuestions({ track, minutes, cv, level: user.prep?.level });
   const session = {
     id: uid('i'), userId: user.id, lang, subtitles, minutes, audioOnly: !!audioOnly, allowRecording: !!allowRecording,
     cv: cv || null, track, designation: user.prep?.designation, employer: user.prep?.employer,

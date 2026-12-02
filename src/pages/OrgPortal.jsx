@@ -10,6 +10,7 @@ import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { LogoField, OrgLogo } from '../components/OrgLogo';
 import { useI18n } from '../i18n';
+import { findRole, findSkill } from '../data/profile';
 
 const dateOf = (ts) => (ts ? new Date(ts).toLocaleDateString() : '-');
 const DAY = 864e5;
@@ -72,7 +73,7 @@ export default function OrgPortal() {
       {tab === 'overview' && <Overview {...{ students, codes, plan, usedMcq, usedInt, batch, daysLeft, t }} />}
       {tab === 'plan' && <PlanTab {...{ user, plan, students, reload: load, t, tr, toast }} />}
       {tab === 'codes' && <CodesTab {...{ user, codes, plan, students, reload: load, t, toast }} />}
-      {tab === 'students' && <StudentsTab {...{ user, students, codes, reload: load, t, toast }} />}
+      {tab === 'students' && <StudentsTab {...{ user, students, codes, reload: load, t, tr, toast }} />}
       {tab === 'analytics' && <BatchTab {...{ students, batch, t }} />}
       {tab === 'billing' && <BillingTable compact />}
       {tab === 'security' && <TwoFactorPanel />}
@@ -209,7 +210,7 @@ function CodesTab({ user, codes, plan, students, reload, t, toast }) {
   );
 }
 
-function StudentsTab({ user, students, codes, reload, t, toast }) {
+function StudentsTab({ user, students, codes, reload, t, tr, toast }) {
   const [q, setQ] = useState(''); const [sort, setSort] = useState('name'); const [filter, setFilter] = useState('all'); const [code, setCode] = useState('all');
   const [open, setOpen] = useState(null); const [removing, setRemoving] = useState(null);
   const list = useMemo(() => {
@@ -252,6 +253,11 @@ function StudentsTab({ user, students, codes, reload, t, toast }) {
         <Modal title={open.name} onClose={() => setOpen(null)}
           actions={<><Button variant="ghost" onClick={() => { setRemoving(open); setOpen(null); }}>{t('p4.org.remove')}</Button><Button onClick={() => setOpen(null)}>{t('p4.close')}</Button></>}>
           <p className="muted">{t('p4.org.privacy.short')}</p>
+          <h4>{t('p17.org.profile')}</h4>
+          {open.profile?.role ? (
+            <p style={{ margin: 0 }}><b>{tr(findRole(open.profile.role))}</b> · {t(`p11.lv.${open.profile.level}`)} · {t(`p11.fit.${open.profile.fit}`)}<br />
+              <span className="muted">{[...open.profile.skills.map((id) => tr(findSkill(id))), ...open.profile.extra].join(', ') || '-'}</span></p>
+          ) : <p className="muted">{open.demo ? t('p17.org.profile.demo') : t('p17.org.profile.none')}</p>}
           <h4>{t('p4.org.marks')}</h4>
           {open.trend.length ? <LineChart series={[{ name: t('res.acc'), points: open.trend.map((p) => ({ label: dateOf(p.at).slice(0, 5), y: p.pct })) }]} height={150} label={t('p4.org.marks')} /> : <p className="muted">{t('p4.org.nodata')}</p>}
           {Object.keys(open.topics).length > 0 && <>

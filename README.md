@@ -335,6 +335,27 @@ Notes:
 
 Leftovers (deliberately kept): the BCS / bank interview question sets in `data/interviewBank.js` (older interviews may still point to them), the `bcs` / `bank` ids in `expectations`, and the demo rows in the admin interview-quality seed that mention bank roles. An admin store seeded before this update keeps its old rows; use the demo reset to see the tech-only seed. Accounts created earlier keep their saved `prep.track` but practice now ignores it.
 
+### Slice 8 (done): analytics split by type, profile sharing consent, CV pre-fill (FR-8.3, FR-3.2, FR-6.1)
+
+| Requirement | Where |
+|---|---|
+| Analytics: "Accuracy by question type" panel (MCQ / short / open), shown when the learner has practised more than one type. Written answers count as correct at 60/100 | `getAnalytics` (`byType`) in `api/part4.js`, `pages/Analytics.jsx` |
+| Profile sharing consent: off by default, switch on the learner's Profile page (visible when in an organization). Only then does the organization's student detail show target role, level, role fit, skills and degrees; otherwise "Not shared". Scores follow the consent given at joining. No audio or video is ever shared | `user.shareProfile`, `profileView()` in `api/part4.js`, `pages/Profile.jsx`, `pages/OrgPortal.jsx` |
+| CV pre-fill: optional upload on the first onboarding step. Read in the browser (.docx fully; PDF only if its text is uncompressed). Suggests degree, field, skills from the managed list and years of experience; fills only empty fields and the user reviews everything | `utils/cv.js`, `pages/Onboarding.jsx` |
+| Strings (English + Bangla) | `i18n/p17.en.js`, `i18n/p17.bn.js` |
+
+Notes: PDF text extraction is limited without a parser library; production should use a parser service. Org consent is stored per user, so leaving and rejoining keeps the choice. Demo students have no profile.
+
+### Slice 9 (done): interview question selection by level (FR-4.4, FR-6.6)
+
+| Requirement | Where |
+|---|---|
+| Interview bank questions can carry `level` (`fresher` / `junior` / `mid`; none = all levels). `buildQuestions` now takes the learner's level and `pickTechnical` chooses questions tagged for that level first, then untagged ones, and only borrows the nearest other level when the bank is short | `data/interviewBank.js`, `createInterview` in `api/part3.js` |
+| Five new tech questions (OOP, indexes, Git conflicts, rate limiter, latency incident) tagged by level, so the choice is visible | `data/interviewBank.js` |
+| Admin interview bank editor: "Experience level" selector on technical questions | `pages/admin/AdminInterviewBank.jsx` |
+
+Notes: an admin interview-bank store saved before this update keeps its old three questions; delete the `vm_adm_iv` key in Local Storage to see the new ones. Common questions (intro, HR, salary and so on) stay the same for every level.
+
 ### Still to align (suggested next slices)
 
 1. ~~Use `prep.level` for difficulty and interview depth~~ (done in slice 2). Still open: interview question selection by level (needs level tags in `data/interviewBank.js`).
@@ -343,4 +364,5 @@ Leftovers (deliberately kept): the BCS / bank interview question sets in `data/i
 4. ~~Expert contributors in the admin panel: onboarding, agreements, review assignments, attribution (4.12, 5.2)~~ (done in slice 5).
 5. ~~Admin management of target roles, role-to-profile mappings and the skills list (4.12)~~ (done in slice 6).
 6. ~~Narrow the tech-only scope~~ (done in slice 7, with the leftovers listed there).
-7. Profile visibility to organizations only with student consent (section 7, FR-3.2); CV upload pre-filling the profile (FR-6.1).
+7. ~~Profile visibility to organizations only with student consent (section 7, FR-3.2); CV upload pre-filling the profile (FR-6.1)~~ (done in slice 8).
+8. ~~Interview question selection by level~~ (done in slice 9).

@@ -89,6 +89,11 @@ export default function Analytics() {
         </div>
       </div>
 
+      {a.byType.length > 1 && (
+        <div className="panel"><h3>{t('p17.an.type')}</h3><p className="muted" style={{ marginTop: 0 }}>{t('p17.an.type.p')}</p>
+          <BarList rows={a.byType.map((x) => ({ label: t(`p13.type.${x.type}`), value: x.pct, sub: t('p4.an.qs', { n: x.n }) }))} /></div>
+      )}
+
       <div className="panel"><h3>{t('p4.an.skills')}</h3><BarList rows={skills} /></div>
 
       <div className="panel lift stack">

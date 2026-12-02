@@ -6,6 +6,7 @@ import { majors } from '../data/catalog';
 import { degreeLevels, deriveProfile, emptyEducation, emptyJob, findRole, findSkill, skillList, targetRoles } from '../data/profile';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
+import { extractCvText, suggestProfile } from '../utils/cv';
 
 // Profile-based onboarding (requirements 4.3): education, experience, skills, target role, level check, session type.
 const STEPS = ['education', 'experience', 'skills', 'role', 'level', 'type'];
@@ -26,6 +27,7 @@ export default function Onboarding() {
   const [extra, setExtra] = useState((old.extraSkills || []).join(', '));
   const [roleId, setRoleId] = useState(old.targetRole || '');
   const [err, setErr] = useState('');
+  const [cvNote, setCvNote] = useState('');
 
   const extraList = useMemo(() => extra.split(',').map((x) => x.trim()).filter(Boolean), [extra]);
   const derived = useMemo(() => deriveProfile({ education: edu, experience: exp, skills, extraSkills: extraList, roleId }), [edu, exp, skills, extraList, roleId]);
@@ -34,6 +36,19 @@ export default function Onboarding() {
   const setEduAt = (i, patch) => setEdu(edu.map((e, k) => (k === i ? { ...e, ...patch } : e)));
   const setJobAt = (i, patch) => setExp({ ...exp, items: exp.items.map((j, k) => (k === i ? { ...j, ...patch } : j)) });
   const toggleSkill = (id) => setSkills(skills.includes(id) ? skills.filter((s) => s !== id) : [...skills, id]);
+
+  // FR-6.1: read a CV in the browser and pre-fill what can be found; the user reviews and edits everything
+  const prefillFromCv = async (ev) => {
+    const f = ev.target.files[0]; ev.target.value = ''; setCvNote('');
+    if (!f) return;
+    if (!/\.(pdf|docx)$/i.test(f.name) || f.size > 5 * 1024 * 1024) return setCvNote(t('p17.cv.bad'));
+    const found = suggestProfile(await extractCvText(f), { skills: skillList, majors });
+    if (!found.skills.length && !found.education && found.years == null) return setCvNote(t('p17.cv.none'));
+    if (found.education) setEdu((cur) => (cur.some((e) => e.degree || e.field) ? cur : [{ ...emptyEducation(), ...found.education }]));
+    if (found.skills.length) setSkills((cur) => [...new Set([...cur, ...found.skills])]);
+    if (found.years != null) setExp((cur) => (cur.years === '' && !cur.fresher ? { ...cur, years: found.years } : cur));
+    setCvNote(t('p17.cv.done', { n: found.skills.length }));
+  };
 
   const next = () => {
     setErr('');
@@ -75,6 +90,10 @@ export default function Onboarding() {
 
       {step === 0 && (
         <div className="stack">
+          <div className="panel">
+            <Field label={t('p17.cv.label')} type="file" accept=".pdf,.docx" onChange={prefillFromCv} hint={t('p17.cv.hint')} />
+            {cvNote && <p className="muted" role="status" style={{ marginBottom: 0 }}>{cvNote}</p>}
+          </div>
           {edu.map((e, i) => (
             <div key={i} className="panel">
               <div className="row between"><strong>{t('p11.edu.n', { n: i + 1 })}</strong>{edu.length > 1 && <Button variant="ghost" onClick={() => setEdu(edu.filter((_, k) => k !== i))}>{t('p11.remove')}</Button>}</div>

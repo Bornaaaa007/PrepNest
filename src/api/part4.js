@@ -132,18 +132,20 @@ export async function getAnalytics(user) {
   const mistakes = await getMistakes(user.id);
   const unlocked = results.length >= ANALYTICS_MIN.mcq && interviews.length >= ANALYTICS_MIN.interview;
 
-  const topic = {}; const diff = { easy: [0, 0], medium: [0, 0], hard: [0, 0] };
+  const topic = {}; const diff = { easy: [0, 0], medium: [0, 0], hard: [0, 0] }; const typ = {};
   let timeSum = 0; let qCount = 0;
   results.forEach((r) => {
     timeSum += r.timeSec || 0; qCount += r.total;
     r.items.forEach((i) => {
       const q = r.demoItems ? i.q : getQuestion(i.id); if (!q) return;
+      const ty = i.type || q.type || 'mcq'; const tt = typ[ty] || (typ[ty] = [0, 0]); tt[1]++; if (i.correct) tt[0]++;
       const k = q.subject; topic[k] = topic[k] || [0, 0]; topic[k][1]++; if (i.correct) topic[k][0]++;
       const d = diff[q.difficulty] || (diff[q.difficulty] = [0, 0]); d[1]++; if (i.correct) d[0]++;
     });
   });
   const topics = Object.entries(topic).map(([subject, [c, n]]) => ({ subject, pct: Math.round((c / n) * 100), n })).sort((a, b) => b.pct - a.pct);
   const difficulty = Object.entries(diff).filter(([, v]) => v[1]).map(([k, [c, n]]) => ({ level: k, pct: Math.round((c / n) * 100), n }));
+  const byType = ['mcq', 'short', 'open'].filter((k) => typ[k]).map((k) => ({ type: k, pct: Math.round((typ[k][0] / typ[k][1]) * 100), n: typ[k][1] }));
   const trend = [...results].reverse().map((r) => ({ at: r.finishedAt, pct: Math.round((r.correct / r.total) * 100) }));
   const mcqAvg = results.length ? Math.round(trend.reduce((a, b) => a + b.pct, 0) / trend.length) : null;
 
@@ -162,7 +164,7 @@ export async function getAnalytics(user) {
   const readiness = parts.length ? clamp(Math.round(parts.reduce((a, b) => a + b, 0) / parts.length) + levelBonus) : null;
   const rw = getRewards(user);
   return {
-    unlocked, counts: { mcq: results.length, interview: interviews.length }, topics, difficulty, trend,
+    unlocked, counts: { mcq: results.length, interview: interviews.length }, topics, difficulty, byType, trend,
     interviewTrend: [...interviews].reverse().map((r) => ({ at: r.finishedAt, pct: r.overall })),
     avgSecPerQ: qCount ? Math.round(timeSum / qCount) : null, mcqAvg, intAvg, skills, readiness,
     mistakes: mistakes.length, streak: rw.streak, coins: rw.balance, canClaim: canClaim(user),
@@ -331,6 +333,11 @@ export async function seedOrgDemo(orgUser) {
 export async function clearOrgDemo(orgId) { localStorage.removeItem(`vm_demo_students_${orgId}`); }
 export const hasOrgDemo = (orgId) => read(`vm_demo_students_${orgId}`, []).length > 0;
 
+/** Profile summary for organizations. Only built when the student ticked "share my profile" (section 7, FR-3.2). */
+function profileView(prep) {
+  if (!prep?.targetRole) return { empty: true };
+  return { role: prep.targetRole, level: prep.level, fit: prep.fit, skills: prep.skills || [], extra: prep.extraSkills || [], education: (prep.education || []).map((e) => ({ degree: e.degree, field: e.field })) };
+}
 /** Consent-limited view of every student (real + demo): scores and summaries only, never raw audio/video (section 7). */
 export async function listStudentsV2(orgUser) {
   const codes = new Set(read('vm_codes', []).filter((c) => c.orgId === orgUser.id).map((c) => c.code));
@@ -343,6 +350,7 @@ export async function listStudentsV2(orgUser) {
     const trend = [...results].reverse().map((r) => ({ at: r.finishedAt, pct: Math.round((r.correct / r.total) * 100) }));
     const lastAt = Math.max(results[0]?.finishedAt || 0, ints[0]?.finishedAt || 0) || null;
     return {
+      profile: u.shareProfile ? profileView(u.prep) : null,
       id: u.id, demo: false, name: u.name, code: u.org.code, joinedAt: u.org.joinedAt, lastAt, sessions: results.length,
       accuracy: trend.length ? Math.round(trend.reduce((a, b) => a + b.pct, 0) / trend.length) : null, trend,
       topics: Object.fromEntries(Object.entries(topic).map(([k, [c, n]]) => [k, Math.round((c / n) * 100)])),

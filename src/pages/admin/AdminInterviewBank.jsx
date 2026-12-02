@@ -71,6 +71,12 @@ function Editor({ initial, t, onSave, onClose }) {
     <Modal title={t(initial.id ? 'p10.iv.edit' : 'p10.iv.add')} onClose={onClose}
       actions={<><Button variant="secondary" onClick={onClose}>{t('p4.cancel')}</Button><Button onClick={save}>{t('p10.iv.save')}</Button></>}>
       <div className="modal-scroll">
+        {initial.kind !== 'cv' && (initial.id ? initial.kind === 'tech' : true) && (
+          <Field as="select" label={t('p17.iv.level')} hint={t('p17.iv.level.hint')} value={q.level || 'all'} onChange={(e) => { const { level, ...rest } = q; setQ(e.target.value === 'all' ? rest : { ...rest, level: e.target.value }); }}>
+            <option value="all">{t('p17.iv.level.all')}</option>
+            {['fresher', 'junior', 'mid'].map((l) => <option key={l} value={l}>{t(`p11.lv.${l}`)}</option>)}
+          </Field>
+        )}
         <Field as="textarea" rows={2} label={t('p10.iv.en')} value={q.en} onChange={(e) => setQ({ ...q, en: e.target.value })} error={err('en')} />
         <Field as="textarea" rows={2} label={t('p10.iv.bn')} value={q.bn} onChange={(e) => setQ({ ...q, bn: e.target.value })} error={err('bn')} />
         <Field as="textarea" rows={3} label={t('p10.iv.modelEn')} value={q.model.en} onChange={(e) => setQ({ ...q, model: { ...q.model, en: e.target.value } })} error={err('modelEn')} />

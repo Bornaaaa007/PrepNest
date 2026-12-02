@@ -1,7 +1,8 @@
 // Interview question bank (mock). In production this lives in the admin-managed bank (see requirements §5):
 // designation-wise technical, HR and situational questions with model answers and scoring rubrics.
 // kind: intro | cv | tech | situational | hr | salary | open.   `keys` are rubric keywords used by the demo scorer.
-const Q = (id, kind, en, bn, modelEn, modelBn, keysEn, keysBn = []) => ({ id, kind, en, bn, model: { en: modelEn, bn: modelBn }, keys: { en: keysEn, bn: keysBn } });
+// `level` (optional): 'fresher' | 'junior' | 'mid'. No level means the question suits everyone.
+const Q = (id, kind, en, bn, modelEn, modelBn, keysEn, keysBn = [], level) => ({ id, kind, en, bn, model: { en: modelEn, bn: modelBn }, keys: { en: keysEn, bn: keysBn }, ...(level ? { level } : {}) });
 
 export const common = {
   intro: Q('intro', 'intro', 'Please tell me about yourself.', 'আপনার সম্পর্কে একটু বলুন।',
@@ -70,15 +71,45 @@ export const technical = {
       'Normalization organizes tables to reduce redundancy and avoid update, insert and delete anomalies, using normal forms such as 1NF, 2NF and 3NF. Sometimes you denormalize for read performance.',
       'নরমালাইজেশন টেবিল সাজিয়ে পুনরাবৃত্তি কমায় এবং আপডেট, ইনসার্ট ও ডিলিট অসংগতি এড়ায়, যেমন ১এনএফ, ২এনএফ, ৩এনএফ। পড়ার গতির জন্য কখনও ডিনরমালাইজ করা হয়।',
       ['redundan', 'duplicate', 'anomal', '1nf', '2nf', '3nf', 'table', 'key', 'consisten'], ['পুনরাবৃত্তি', 'অসংগতি', 'টেবিল', 'কী', 'সামঞ্জস্য']),
+    Q('tech4', 'tech', 'Explain the four pillars of object-oriented programming with a small example.', 'অবজেক্ট-ওরিয়েন্টেড প্রোগ্রামিংয়ের চার স্তম্ভ একটি ছোট উদাহরণসহ ব্যাখ্যা করুন।',
+      'Encapsulation hides data behind methods, abstraction exposes only what is needed, inheritance reuses behaviour from a parent class, and polymorphism lets different classes respond to the same call in their own way. For example, Circle and Square both implement area().',
+      'এনক্যাপসুলেশন মেথডের আড়ালে ডেটা রাখে, অ্যাবস্ট্রাকশন শুধু প্রয়োজনীয় অংশ দেখায়, ইনহেরিটেন্স প্যারেন্ট ক্লাসের আচরণ পুনরায় ব্যবহার করে, আর পলিমরফিজম ভিন্ন ক্লাসকে একই কলে নিজের মতো সাড়া দিতে দেয়। যেমন Circle ও Square দুটিই area() বাস্তবায়ন করে।',
+      ['encapsulation', 'abstraction', 'inheritance', 'polymorphism', 'class', 'object', 'method', 'example'], ['এনক্যাপসুলেশন', 'অ্যাবস্ট্রাকশন', 'ইনহেরিটেন্স', 'পলিমরফিজম', 'ক্লাস'], 'fresher'),
+    Q('tech5', 'tech', 'How does a database index work, and when can it hurt performance?', 'ডেটাবেস ইন্ডেক্স কীভাবে কাজ করে এবং কখন তা পারফরম্যান্সের ক্ষতি করে?',
+      'An index is a separate sorted structure, usually a B-tree, that lets the database find rows without scanning the whole table. It speeds up reads on the indexed columns but slows inserts, updates and deletes and uses storage, so index only columns used in filters, joins and sorting.',
+      'ইন্ডেক্স একটি আলাদা সাজানো কাঠামো, সাধারণত বি-ট্রি, যা পুরো টেবিল স্ক্যান না করেই সারি খুঁজে দেয়। এটি পড়া দ্রুত করে কিন্তু ইনসার্ট, আপডেট, ডিলিট ধীর করে ও জায়গা নেয়, তাই ফিল্টার, জয়েন ও সর্টে ব্যবহৃত কলামেই ইন্ডেক্স দিন।',
+      ['index', 'b-tree', 'scan', 'read', 'write', 'insert', 'update', 'storage', 'query', 'filter', 'join'], ['ইন্ডেক্স', 'স্ক্যান', 'কুয়েরি', 'ইনসার্ট'], 'junior'),
+    Q('tech6', 'tech', 'How do you resolve a merge conflict in Git, and how do you avoid them in a team?', 'গিটে মার্জ কনফ্লিক্ট কীভাবে সমাধান করেন এবং দলে কীভাবে এড়ান?',
+      'Open the conflicted files, choose or combine the right changes, mark them resolved, run the tests and commit. To avoid conflicts: small branches, frequent rebases or pulls from main, clear ownership of files, and short-lived pull requests.',
+      'কনফ্লিক্টযুক্ত ফাইল খুলে সঠিক পরিবর্তন বেছে বা মিলিয়ে নিন, সমাধান চিহ্নিত করুন, টেস্ট চালান ও কমিট করুন। এড়াতে: ছোট ব্রাঞ্চ, নিয়মিত মেইন থেকে পুল বা রিবেস, ফাইলের দায়িত্ব স্পষ্ট ও স্বল্পস্থায়ী পুল রিকোয়েস্ট।',
+      ['branch', 'merge', 'conflict', 'rebase', 'pull', 'commit', 'test', 'review', 'pull request'], ['ব্রাঞ্চ', 'মার্জ', 'কনফ্লিক্ট', 'কমিট'], 'junior'),
+    Q('tech7', 'tech', 'Design a rate limiter for a public API. What algorithm would you choose and what trade-offs do you see?', 'একটি পাবলিক এপিআইয়ের জন্য রেট লিমিটার ডিজাইন করুন। কোন অ্যালগরিদম বেছে নেবেন এবং ট্রেড-অফ কী?',
+      'Identify the client by key or IP, then count requests per window. A token bucket allows short bursts at a steady average rate, a sliding window is more accurate but costs more memory, and a fixed window is simple but allows spikes at the boundary. Store counters in a shared fast store such as Redis, return 429 with a retry-after header, and think about distributed consistency and failure behaviour.',
+      'ক্লায়েন্টকে কী বা আইপি দিয়ে চিনে প্রতি উইন্ডোতে অনুরোধ গুনুন। টোকেন বাকেট ছোট বার্স্ট ও স্থির গড় হার দেয়, স্লাইডিং উইন্ডো নির্ভুল কিন্তু বেশি মেমরি নেয়, ফিক্সড উইন্ডো সহজ কিন্তু সীমানায় স্পাইক হয়। কাউন্টার রেডিসের মতো শেয়ার্ড দ্রুত স্টোরে রাখুন, ৪২৯ ও retry-after হেডার দিন এবং ডিস্ট্রিবিউটেড সামঞ্জস্য ও ব্যর্থতার আচরণ ভাবুন।',
+      ['token bucket', 'sliding window', 'fixed window', 'redis', '429', 'distributed', 'burst', 'counter', 'trade-off', 'scale'], ['টোকেন', 'উইন্ডো', 'রেডিস', 'কাউন্টার', 'স্কেল'], 'mid'),
+    Q('tech8', 'tech', 'Your service latency doubled after a release. How do you investigate and fix it?', 'একটি রিলিজের পর আপনার সার্ভিসের লেটেন্সি দ্বিগুণ হয়েছে। কীভাবে খুঁজে বের করে ঠিক করবেন?',
+      'Confirm with metrics and the release timeline, compare traces to find the slow component, check database queries, cache hit rates and external calls, then roll back if users are hurting. Fix the root cause, add a test or alert, and write a short post-mortem.',
+      'মেট্রিক ও রিলিজের সময়রেখা দিয়ে নিশ্চিত হন, ট্রেস তুলনা করে ধীর অংশ খুঁজুন, ডেটাবেস কুয়েরি, ক্যাশ হিট রেট ও বাহ্যিক কল দেখুন, ব্যবহারকারী ক্ষতিগ্রস্ত হলে রোলব্যাক করুন। মূল কারণ ঠিক করে টেস্ট বা অ্যালার্ট যোগ করুন ও সংক্ষিপ্ত পোস্ট-মর্টেম লিখুন।',
+      ['metric', 'trace', 'profil', 'query', 'cache', 'rollback', 'root cause', 'alert', 'monitor', 'post-mortem'], ['মেট্রিক', 'ট্রেস', 'ক্যাশ', 'রোলব্যাক', 'মূল কারণ'], 'mid'),
   ],
 };
 
 export const LENGTHS = { 10: 5, 15: 7, 20: 9 }; // interview minutes -> number of main questions
 
 /** Builds the question list for a session. `cv` = confirmed CV fields (skills, projects, gapYears, education). */
-export function buildQuestions({ track, minutes, cv }) {
+export function pickTechnical(all, level, count = 3) {
+  const shuffle = (l) => [...l].sort(() => Math.random() - 0.5);
+  const fits = (q) => !q.level || q.level === 'all' || q.level === level;
+  // questions tagged for this level first, then untagged ones, then (only if still short) the rest
+  const picked = [...shuffle(all.filter((q) => q.level === level)), ...shuffle(all.filter((q) => !q.level || q.level === 'all'))];
+  if (picked.length < count) picked.push(...shuffle(all.filter((q) => !fits(q))).sort((a, b) => Math.abs(rank(a.level) - rank(level)) - Math.abs(rank(b.level) - rank(level))));
+  return picked.slice(0, count);
+}
+const rank = (l) => ({ fresher: 0, junior: 1, mid: 2 }[l] ?? 1);
+
+export function buildQuestions({ track, minutes, cv, level }) {
   const all = technical[track] || technical.bcs;
-  const tech = [...all].sort(() => Math.random() - 0.5).slice(0, 3); // a different three each time once the bank grows
+  const tech = pickTechnical(all, level || 'fresher');
   const n = LENGTHS[minutes] || 7;
   const cvQ = cvQuestion(cv);
   const order = [common.intro, cvQ, tech[0], tech[1], common.situational, tech[2], common.hr, common.salary, common.open].filter(Boolean);
