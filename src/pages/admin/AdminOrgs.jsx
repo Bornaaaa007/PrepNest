@@ -3,6 +3,7 @@ import * as adm from '../../api/admin';
 import { Badge, Button, EmptyState, Field, Loading, Modal } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../context/AuthContext';
+import { OrgLogo } from '../../components/OrgLogo';
 import { useI18n } from '../../i18n';
 
 const TONE = { approved: '', pending: 'amber', suspended: 'red', rejected: 'red' };
@@ -39,7 +40,7 @@ export default function AdminOrgs() {
             <thead><tr><th>{t('p5.org.name')}</th><th>{t('p5.org.contact')}</th><th>{t('p5.org.students')}</th><th>{t('p5.org.license')}</th><th>{t('p5.status')}</th><th /></tr></thead>
             <tbody>{shown.map((o) => (
               <tr key={o.id}>
-                <td>{o.name} {o.demo && <Badge tone="amber">demo</Badge>}<br /><small className="muted">{new Date(o.createdAt).toLocaleDateString()}</small></td>
+                <td><OrgLogo src={o.logo} size={32} /> {o.name} {o.demo && <Badge tone="amber">{t('p7.demo')}</Badge>}<br /><small className="muted">{new Date(o.createdAt).toLocaleDateString()}</small></td>
                 <td>{o.contactPerson}<br /><small className="muted">{o.email}</small></td>
                 <td>{o.students}</td><td>{o.license || <span className="muted">{t('p5.org.nolicense')}</span>}</td>
                 <td><Badge tone={TONE[o.status]}>{t(`p5.org.st.${o.status}`)}</Badge></td>
@@ -53,6 +54,7 @@ export default function AdminOrgs() {
       {view && (
         <Modal title={view.name} onClose={() => setView(null)} actions={<Button variant="secondary" onClick={() => setView(null)}>{t('p4.close')}</Button>}>
           <dl className="stack">
+            <OrgLogo src={view.logo} />
             <p><b>{t('p5.org.contact')}:</b> {view.contactPerson}, {view.email}, {view.phone}</p>
             <p><b>{t('p5.org.address')}:</b> {view.address || '-'}</p>
             <p><b>{t('p5.org.license')}:</b> {view.license || t('p5.org.nolicense')}</p>

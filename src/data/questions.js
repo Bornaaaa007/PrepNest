@@ -1,11 +1,16 @@
 // Sample question bank (mock). Replace with GET /api/questions in production.
-// tracks: which designation tracks draw this question (bcs | bank | tech)
+// tracks: which designation tracks draw this question. Only 'tech' is live; 'bcs' and 'bank' mark retired content.
 const G = ['bcs', 'bank', 'tech'];
 const q = (id, tracks, subject, topic, difficulty, lang, text, options, answer, explanation) => ({
-  id, tracks, subject, topic, difficulty, lang, text, options, answer, explanation, source: 'VivaMaze sample',
+  id, tracks, subject, topic, difficulty, lang, text, options, answer, explanation, source: 'PrepNest sample',
 });
 
-export const questions = [
+const all = [
+  // ---- Math and code samples
+  q('qm01', G, 'Mathematics', 'Algebra', 'medium', 'en', 'If $x + \\frac{1}{x} = 3$, what is $x^2 + \\frac{1}{x^2}$?', ['$5$', '$7$', '$9$', '$11$'], 1, 'Square both sides: $x^2 + 2 + \\frac{1}{x^2} = 9$, so the value is $7$.'),
+  q('qm02', G, 'Mathematics', 'Geometry', 'easy', 'bn', 'একটি বৃত্তের ব্যাসার্ধ $r = 7$ সেমি হলে ক্ষেত্রফল কত? ($\\pi = \\frac{22}{7}$)', ['$44$ বর্গ সেমি', '$154$ বর্গ সেমি', '$49$ বর্গ সেমি', '$308$ বর্গ সেমি'], 1, 'ক্ষেত্রফল $= \\pi r^2 = \\frac{22}{7} \\times 49 = 154$ বর্গ সেমি।'),
+  q('qc01', ['tech'], 'Programming', 'JavaScript', 'easy', 'en', 'What does this code print?\n```js\nconst a = [1, 2, 3];\nconsole.log(a.map((n) => n * 2).length);\n```', ['2', '3', '6', '12'], 1, '`map` returns a new array with the same number of items, so the length is 3.'),
+  q('qc02', ['tech'], 'Programming', 'SQL', 'medium', 'en', 'Which query returns each department with more than five employees?\n```sql\nSELECT dept, COUNT(*) FROM employees\nGROUP BY dept\n___ COUNT(*) > 5;\n```', ['`WHERE`', '`HAVING`', '`ORDER BY`', '`LIMIT`'], 1, '`HAVING` filters groups after aggregation.'),
   // ---- General (all tracks)
   q('q05', G, 'Mathematics', 'Percentage', 'easy', 'en', 'If 15% of a number is 45, the number is', ['200', '250', '300', '350'], 2, '15% of x = 45, so x = 45 ÷ 0.15 = 300.'),
   q('q06', G, 'Mathematics', 'Time and speed', 'medium', 'en', 'A 150 m long train passes a pole in 10 seconds. Its speed in km/h is', ['45', '54', '60', '72'], 1, 'Speed = 150 ÷ 10 = 15 m/s. Multiply by 18/5 to get 54 km/h.'),
@@ -41,14 +46,24 @@ export const questions = [
   q('q29', ['tech'], 'Tools', 'Git', 'easy', 'en', 'Which command creates a new branch and switches to it?', ['git branch -d feature', 'git checkout -b feature', 'git merge feature', 'git init feature'], 1, "'git checkout -b' (or 'git switch -c') creates and switches in one step."),
   q('q30', ['tech'], 'Programming', 'Java', 'easy', 'en', 'Which of these is NOT a primitive data type in Java?', ['int', 'boolean', 'String', 'char'], 2, 'String is a class (reference type), not a primitive.'),
   q('q31', ['tech'], 'Operating Systems', 'Scheduling', 'hard', 'en', 'Which scheduling algorithm can cause starvation of long processes?', ['Round Robin', 'First Come First Served', 'Shortest Job First', 'None of these'], 2, 'If short jobs keep arriving, Shortest Job First may never schedule a long job.'),
+  // ---- Hard questions, so every difficulty choice has something to serve
+  q('qh01', G, 'Mathematics', 'Probability', 'hard', 'en', 'Two fair dice are rolled. What is the probability that the sum is 8?', ['1/6', '5/36', '1/9', '7/36'], 1, 'The pairs (2,6), (3,5), (4,4), (5,3) and (6,2) give 8, so 5 of 36.'),
+  q('qh02', G, 'Mathematics', 'Interest', 'hard', 'en', 'The difference between compound and simple interest on Tk 10,000 for 2 years at 10% a year is', ['Tk 10', 'Tk 100', 'Tk 200', 'Tk 210'], 1, 'Simple interest is 2,000 and compound interest is 2,100, so the difference is Tk 100.'),
+  q('qh03', G, 'Mathematics', 'Time and work', 'hard', 'bn', 'ক একটি কাজ ১২ দিনে এবং খ ১৮ দিনে করতে পারে। দুজনে ৪ দিন কাজ করার পর কাজের কত অংশ বাকি থাকে?', ['৪/৯', '৫/৯', '১/৩', '২/৯'], 0, 'প্রতিদিন দুজনে করে ১/১২ + ১/১৮ = ৫/৩৬ অংশ। ৪ দিনে ৫/৯, বাকি ৪/৯।'),
+  q('qh04', ['tech'], 'Data Structures', 'Trees', 'hard', 'en', 'What is the maximum number of nodes in a binary tree of height 4, where a single root has height 0?', ['15', '16', '31', '32'], 2, 'The maximum is 2^(h+1) - 1 = 31.'),
 ];
 
-// Every known question by id (includes archived ones, filled by api/live.js).
-export const bank = new Map(questions.map((x) => [x.id, x]));
+// Scope is tech-only (requirements v1.1, alignment slice 7). BCS and bank questions are retired: they are no longer served or listed,
+// but stay in `bank` so results saved earlier can still open them. General aptitude questions (math, English, mental ability) stay, tagged tech.
+export const retiredQuestions = all.filter((x) => !x.tracks.includes('tech'));
+export const questions = all.filter((x) => x.tracks.includes('tech')).map((x) => ({ ...x, tracks: ['tech'] }));
 
-export const topicsFor = (track) => {
+// Every known question by id (includes archived and retired ones, filled by api/live.js).
+export const bank = new Map([...questions, ...retiredQuestions].map((x) => [x.id, x]));
+
+export const topicsFor = (track, type = 'mcq') => {
   const map = new Map();
-  questions.filter((x) => x.tracks.includes(track)).forEach((x) => {
+  questions.filter((x) => x.tracks.includes(track) && (x.type || 'mcq') === type).forEach((x) => {
     map.set(x.subject, (map.get(x.subject) || 0) + 1);
   });
   return [...map.entries()].map(([subject, count]) => ({ subject, count }));

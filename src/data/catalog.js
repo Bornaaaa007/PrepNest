@@ -15,8 +15,8 @@ export const majors = [
   { id: 'other', en: 'Other', bn: 'অন্যান্য' },
 ];
 
-// track = which question pool the designation draws from (bcs | bank | tech)
-export const employers = [
+// track = which question pool the designation draws from. Only 'tech' is live (alignment slice 7); the rest are legacy.
+const allEmployers = [
   {
     id: 'bcs', en: 'BCS', bn: 'বিসিএস', track: 'bcs',
     designations: [
@@ -62,11 +62,16 @@ export const employers = [
       { id: 'tech-swe', en: 'Software Engineer', bn: 'সফটওয়্যার ইঞ্জিনিয়ার', track: 'tech' },
       { id: 'tech-ba', en: 'Business Analyst', bn: 'বিজনেস অ্যানালিস্ট', track: 'tech' },
       { id: 'tech-qa', en: 'QA Engineer', bn: 'কিউএ ইঞ্জিনিয়ার', track: 'tech' },
+      { id: 'tech-ml', en: 'Data / ML Engineer', bn: 'ডেটা / এমএল ইঞ্জিনিয়ার', track: 'tech' },
+      { id: 'tech-net', en: 'Networking / IT Engineer', bn: 'নেটওয়ার্কিং / আইটি ইঞ্জিনিয়ার', track: 'tech' },
     ],
   },
 ];
 
-export const findEmployer = (id) => employers.find((e) => e.id === id);
+// Live employers (what lists and onboarding show) vs. legacy BCS / bank employers, kept only so older profiles, interviews and certificates still show their labels.
+export const employers = allEmployers.filter((e) => e.track === 'tech');
+export const legacyEmployers = allEmployers.filter((e) => e.track !== 'tech');
+export const findEmployer = (id) => employers.find((e) => e.id === id) || legacyEmployers.find((e) => e.id === id);
 export const findDesignation = (empId, desId) =>
   findEmployer(empId)?.designations.find((d) => d.id === desId);
 export const findMajor = (id) => majors.find((m) => m.id === id);
@@ -90,6 +95,8 @@ export const expectations = {
   'tech-swe': { majors: TECH_MAJORS, basics: 'tech' },
   'tech-ba': { majors: [...TECH_MAJORS, 'bba', 'management', 'economics', 'finance'], basics: 'tech' },
   'tech-qa': { majors: TECH_MAJORS, basics: 'tech' },
+  'tech-ml': { majors: [...TECH_MAJORS, 'economics'], basics: 'tech' },
+  'tech-net': { majors: TECH_MAJORS, basics: 'tech' },
 };
 /** Returns the basics domain ('accounting' | 'tech' | 'banking') if the major does not normally fit the designation, else null. */
 export function crossFieldDomain(majorId, designationId) {

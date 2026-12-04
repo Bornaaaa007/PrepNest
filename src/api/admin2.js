@@ -108,7 +108,11 @@ export async function setCatalogActive(actor, kind, parentId, id, active) {
 // =====================================================================
 // 2. Pricing, plans, quotas, coin and streak rules
 // =====================================================================
-export async function getConfig() { await delay(); return load().config; }
+export async function getConfig() {
+  await delay();
+  const c = load().config;
+  return { ...c, coins: { ...BASE.COIN_RULES, ...c.coins } }; // rules added after the store was created
+}
 export function validateConfig(section, v) {
   const bad = [];
   const num = (x, min = 0) => x !== '' && x !== null && Number.isFinite(Number(x)) && Number(x) >= min && Number.isInteger(Number(x));
@@ -189,6 +193,7 @@ export async function usageReport() {
 export function qualityFlags(r) {
   const f = []; const n = r.answers.length || 1;
   const skipped = r.answers.filter((a) => a.scores.verdict === 'skipped').length;
+  if (r.flag) f.push('user_flag'); // report feedback button (FR-6.21)
   if (r.rating && r.rating <= 2) f.push('low_rating');
   if (r.overall < 40) f.push('low_score');
   if (skipped / n >= 0.5) f.push('many_skipped');

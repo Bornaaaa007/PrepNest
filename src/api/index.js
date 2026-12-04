@@ -4,7 +4,11 @@
  * Demo values: OTP is always 123456. Referral codes: DEMO100 (valid), FULL001 (seats full), OLD2020 (expired).
  */
 import { questions, bank } from '../data/questions';
+import { typeOf, isWritten } from '../data/questionTypes';
+import { gradeWritten } from './written';
 import { available, spend } from './quota';
+import { findInviter } from './invites';
+import { pickQuestions } from '../utils/mix';
 import { ensureStaffSeed } from './admin';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
@@ -58,7 +62,7 @@ export async function validateReferral(code) {
   if (hit.status !== 'ok') return { valid: false, reason: hit.status, org: hit.org };
   return { valid: true, org: hit.org };
 }
-export async function signupPersonal({ name, contact, password, referral }) {
+export async function signupPersonal({ name, contact, password, referral, invite }) {
   await delay();
   const users = read('vm_users', []);
   const key = normalize(contact);
@@ -68,10 +72,11 @@ export async function signupPersonal({ name, contact, password, referral }) {
     const r = await validateReferral(referral);
     if (r.valid) org = { name: r.org, code: referral.trim().toUpperCase(), joinedAt: Date.now() };
   }
+  const invitedBy = invite ? findInviter(invite)?.id : undefined;
   const user = {
     id: uid('u'), role: 'personal', key, name, contact, password: hash(password),
     lang: localStorage.getItem('vm_lang') || 'en', prep: null, org,
-    quota: { mcq: FREE_MCQ, interview: FREE_INTERVIEW }, createdAt: Date.now(),
+    quota: { mcq: FREE_MCQ, interview: FREE_INTERVIEW }, createdAt: Date.now(), ...(invitedBy ? { invitedBy } : {}),
   };
   write('vm_users', [...users, user]);
   return publicUser(user);
@@ -83,7 +88,7 @@ export async function signupOrg(form) {
   if (users.some((u) => u.key === key)) throw fail('exists', 'An account with this email already exists.');
   const user = {
     id: uid('o'), role: 'org', key, name: form.contactPerson, contact: form.email, password: hash(form.password),
-    orgInfo: { name: form.orgName, phone: form.phone, address: form.address, license: form.license || '', logoName: form.logoName || '' },
+    orgInfo: { name: form.orgName, phone: form.phone, address: form.address, license: form.license || '', logo: form.logo || '' },
     status: 'pending', createdAt: Date.now(),
   };
   write('vm_users', [...users, user]);
@@ -91,7 +96,7 @@ export async function signupOrg(form) {
 }
 export async function login(identifier, password, otp) {
   await delay();
-  ensureStaffSeed(hash); // demo staff: admin@vivamaze.test / admin123, editor@vivamaze.test / editor123
+  ensureStaffSeed(hash); // demo staff: admin@prepnest.test / admin123, editor@prepnest.test / editor123
   const user = read('vm_users', []).find((u) => u.key === normalize(identifier));
   if (!user || user.password !== hash(password)) throw fail('credentials', 'Phone, email or password is incorrect.');
   if (user.suspended) throw fail('suspended', 'This account is suspended. Contact support.');
@@ -170,26 +175,38 @@ export async function exportUserData(id) {
 const shuffle = (a) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 export const getQuestion = (id) => bank.get(id);
 
-export async function createMcqSession(user, { track, mode, count, subject, negative, lang }) {
-  await delay(200);
-  if (available(user, 'mcq') <= 0) throw fail('quota', 'No free MCQ sessions left.');
-  let pool = questions.filter((x) => x.tracks.includes(track));
+/** Questions that match the setup choices. `difficulty` is 'auto' (default), 'easy', 'medium' or 'hard'. `type` is mcq / short / open (only mcq runs in sessions today). */
+export function mcqPool({ track, mode, subject, lang, difficulty, type = 'mcq' }) {
+  let pool = questions.filter((x) => x.tracks.includes(track) && typeOf(x) === type);
   if (subject && mode === 'topic') pool = pool.filter((x) => x.subject === subject);
   if (lang && lang !== 'both') pool = pool.filter((x) => x.lang === lang);
+  if (difficulty && difficulty !== 'auto') pool = pool.filter((x) => x.difficulty === difficulty);
+  return pool;
+}
+export async function createMcqSession(user, { track, mode, count, subject, negative, lang, difficulty = 'auto', type = 'mcq' }) {
+  await delay(200);
+  if (available(user, 'mcq') <= 0) throw fail('quota', 'No free MCQ sessions left.');
+  const pool = mcqPool({ track, mode, subject, lang, difficulty, type });
   if (!pool.length) throw fail('empty', 'No questions match these choices. Try another language or topic.');
-  const ids = shuffle(pool).slice(0, count).map((x) => x.id);
-  return startSession(user, { ids, mode, negative, label: subject || null });
+  // FR-5.1: sets follow the experience level. Questions tagged for another level are left out when enough remain.
+  const lv = user.prep?.level;
+  const fit = lv ? pool.filter((x) => !x.level || x.level === 'all' || x.level === lv) : pool;
+  const usable = fit.length >= Math.min(count, pool.length) ? fit : pool;
+  const opts = difficulty === 'auto' ? { readiness: user.prep?.readiness?.level, level: user.prep?.level } : null;
+  const ids = pickQuestions(usable, count, opts).map((x) => x.id);
+  return startSession(user, { ids, mode, negative: type === 'mcq' && negative, label: subject || null, type });
 }
 export async function createRetrySession(user, ids) {
   await delay(200);
   if (!ids.length) throw fail('empty', 'Your Mistake Notebook is empty.');
   return startSession(user, { ids: ids.slice(0, 15), mode: 'practice', negative: false, label: 'Mistake retry', retry: true });
 }
-async function startSession(user, { ids, mode, negative, label, retry }) {
+async function startSession(user, { ids, mode, negative, label, retry, type = 'mcq' }) {
   const session = {
-    id: uid('s'), userId: user.id, mode, ids, negative: !!negative, label, retry: !!retry,
+    id: uid('s'), userId: user.id, mode, type, ids, negative: !!negative, label, retry: !!retry,
     answers: {}, marked: [], index: 0, elapsed: 0,
-    durationSec: mode === 'exam' ? ids.length * 60 : null, status: 'active', createdAt: Date.now(),
+    durationSec: mode === 'exam' ? ids.length * (type === 'mcq' ? 60 : 180) : null, // written answers get 3 minutes each
+    status: 'active', createdAt: Date.now(),
   };
   // Retry sessions do not use up a session; they are revision. Otherwise the organization pool is used first (FR-10.6).
   const charge = retry ? null : spend(user, 'mcq');
@@ -208,15 +225,23 @@ export async function submitSession(session) {
   const items = session.ids.map((id) => {
     const q = getQuestion(id);
     const picked = session.answers[id];
-    return { id, picked: picked ?? null, correct: picked === q.answer, skipped: picked == null };
+    if (isWritten(q)) { // short / open: graded against the rubric (FR-5.5); `picked` holds the learner's text
+      const g = gradeWritten(q, picked);
+      return { id, type: typeOf(q), picked: picked ?? null, correct: g.correct, skipped: g.verdict === 'skipped', points: g.score / 100, grade: g };
+    }
+    return { id, type: 'mcq', picked: picked ?? null, correct: picked === q.answer, skipped: picked == null, points: picked === q.answer ? 1 : 0 };
   });
   const correct = items.filter((i) => i.correct).length;
   const wrong = items.filter((i) => !i.correct && !i.skipped).length;
   const skipped = items.length - correct - wrong;
-  const score = correct - (session.negative ? wrong * 0.25 : 0);
+  const wrongMcq = items.filter((i) => i.type === 'mcq' && !i.correct && !i.skipped).length;
+  const score = items.reduce((n, i) => n + i.points, 0) - (session.negative ? wrongMcq * 0.25 : 0);
+  // split by question type (FR-8.3)
+  const byType = {};
+  items.forEach((i) => { const b = (byType[i.type] ||= { total: 0, correct: 0, points: 0 }); b.total++; if (i.correct) b.correct++; b.points += i.points; });
   const result = {
     id: session.id, userId: session.userId, mode: session.mode, label: session.label, retry: session.retry,
-    total: items.length, correct, wrong, skipped, score: Math.max(score, 0), negative: session.negative,
+    total: items.length, correct, wrong, skipped, score: Math.max(Math.round(score * 100) / 100, 0), negative: session.negative, byType,
     timeSec: session.elapsed, items, finishedAt: Date.now(),
   };
   const key = `vm_results_${session.userId}`;
@@ -225,6 +250,7 @@ export async function submitSession(session) {
   const mKey = `vm_mistakes_${session.userId}`;
   let notebook = read(mKey, []);
   items.forEach((i) => {
+    // FR-5.9: wrong MCQs and low-scoring written answers (under 60/100) both go to the notebook
     if (i.correct) notebook = notebook.filter((x) => x !== i.id);
     else if (!i.skipped && !notebook.includes(i.id)) notebook.push(i.id);
   });
@@ -248,10 +274,10 @@ export async function reportQuestion(userId, qid, reason, note) {
 export async function googleSignIn() {
   await delay();
   const users = read('vm_users', []);
-  let user = users.find((u) => u.key === 'google.demo@vivamaze.test');
+  let user = users.find((u) => u.key === 'google.demo@prepnest.test');
   if (!user) {
     user = {
-      id: uid('u'), role: 'personal', key: 'google.demo@vivamaze.test', name: 'Google Demo', contact: 'google.demo@vivamaze.test',
+      id: uid('u'), role: 'personal', key: 'google.demo@prepnest.test', name: 'Google Demo', contact: 'google.demo@prepnest.test',
       password: hash(uid('pw')), lang: localStorage.getItem('vm_lang') || 'en', prep: null, org: null,
       quota: { mcq: FREE_MCQ, interview: FREE_INTERVIEW }, createdAt: Date.now(),
     };

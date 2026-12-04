@@ -48,7 +48,7 @@ export default function AdminSessions() {
           <thead><tr><th>{t('res.date')}</th><th>{t('auth.name')}</th><th>{t('p6.ses.type')}</th><th>{t('res.score')}</th><th>{t('p6.ses.paid')}</th><th>{t('p5.status')}</th><th /></tr></thead>
           <tbody>{shown.slice(0, 100).map((r) => (
             <tr key={r.id}>
-              <td>{new Date(r.at).toLocaleString()}</td><td>{r.userName} {r.demo && <Badge tone="amber">demo</Badge>}</td>
+              <td>{new Date(r.at).toLocaleString()}</td><td>{r.userName} {r.demo && <Badge tone="amber">{t('p7.demo')}</Badge>}</td>
               <td>{t(`p6.type.${r.type}`)}{r.retry ? ` (${t('mode.retry')})` : ''}</td><td>{r.score ?? '-'}</td>
               <td>{t(`p6.fund.${r.funding || 'personal'}`)}</td>
               <td><Badge tone={r.refunded ? 'red' : r.status === 'active' ? 'amber' : ''}>{t(`p6.st.${stateOf(r)}`)}</Badge>{r.refunded && <><br /><small className="muted">{r.refunded.reason}</small></>}</td>

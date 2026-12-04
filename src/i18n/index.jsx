@@ -9,8 +9,31 @@ import p5ben from './p5b.en';
 import p5bbn from './p5b.bn';
 import p6en from './p6.en';
 import p6bn from './p6.bn';
+import p7en from './p7.en';
+import p7bn from './p7.bn';
+import p8en from './p8.en';
+import p8bn from './p8.bn';
+import p9en from './p9.en';
+import p9bn from './p9.bn';
+import p10en from './p10.en';
+import p10bn from './p10.bn';
+import p11en from './p11.en';
+import p11bn from './p11.bn';
+import p12en from './p12.en';
+import p12bn from './p12.bn';
+import p13en from './p13.en';
+import p13bn from './p13.bn';
+import p14en from './p14.en';
+import p14bn from './p14.bn';
+import p15en from './p15.en';
+import p15bn from './p15.bn';
+import p16en from './p16.en';
+import p16bn from './p16.bn';
+import p17en from './p17.en';
+import p17bn from './p17.bn';
+import { toBangla } from './messages';
 
-const dicts = { en: { ...en, ...p4en, ...p5en, ...p5ben, ...p6en }, bn: { ...bn, ...p4bn, ...p5bn, ...p5bbn, ...p6bn } };
+const dicts = { en: { ...en, ...p4en, ...p5en, ...p5ben, ...p6en, ...p7en, ...p8en, ...p9en, ...p10en, ...p11en, ...p12en, ...p13en, ...p14en, ...p15en, ...p16en, ...p17en }, bn: { ...bn, ...p4bn, ...p5bn, ...p5bbn, ...p6bn, ...p7bn, ...p8bn, ...p9bn, ...p10bn, ...p11bn, ...p12bn, ...p13bn, ...p14bn, ...p15bn, ...p16bn, ...p17bn } };
 const Ctx = createContext(null);
 
 export function I18nProvider({ children }) {
@@ -27,7 +50,9 @@ export function I18nProvider({ children }) {
   }, [lang]);
   // tr({en, bn}) picks the right language from catalog-style objects
   const tr = useCallback((obj) => (obj ? obj[lang] || obj.en : ''), [lang]);
-  const value = useMemo(() => ({ lang, setLang, t, tr }), [lang, t, tr]);
+  // msg() translates text that comes from the API (errors, reward history)
+  const msg = useCallback((s) => (lang === 'bn' ? toBangla(s) : s), [lang]);
+  const value = useMemo(() => ({ lang, setLang, t, tr, msg }), [lang, t, tr, msg]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 export const useI18n = () => useContext(Ctx);

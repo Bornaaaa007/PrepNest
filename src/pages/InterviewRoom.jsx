@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Mascot from '../components/Mascot';
+import useNetwork from '../components/useNetwork';
+import usePostureDetector from '../components/usePostureDetector';
 import { Badge, Button, Loading, Modal } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -16,8 +18,8 @@ const words = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 /**
  * AI video-call style interview room (requirements 4.6.2 and 4.6.3).
  * Speech: browser SpeechSynthesis (questions) and SpeechRecognition (answers, Chrome/Edge/Android). If either is missing the
- * room falls back to subtitles and typed answers. Posture detection is SIMULATED here with demo buttons; the real build runs
- * MediaPipe pose detection in the browser and raises the same events.
+ * room falls back to subtitles and typed answers. Posture detection runs MediaPipe in the browser (see usePostureDetector);
+ * the demo buttons raise the same events and remain useful when there is no camera or the model cannot load.
  */
 export default function InterviewRoom() {
   const { id } = useParams();
@@ -35,6 +37,8 @@ export default function InterviewRoom() {
   const [alertsOn, setAlertsOn] = useState(true);
   const [banner, setBanner] = useState(null);
   const [leave, setLeave] = useState(false);
+  const [fakeSlow, setFakeSlow] = useState(false); // demo switch
+  const network = useNetwork();
   const [, tick] = useState(0);
 
   const sRef = useRef(null); sRef.current = s;
@@ -168,6 +172,16 @@ export default function InterviewRoom() {
     nav(`/interview/report/${id}`, { replace: true });
   };
 
+  // ---------- weak connection (NFR 6.2): drop the video, keep the microphone ----------
+  const goAudioOnly = async () => {
+    await stopRecording(); // keeps what was recorded so far
+    const current = streamRef.current;
+    current?.getVideoTracks().forEach((x) => x.stop());
+    const audio = new MediaStream(current?.getAudioTracks() || []);
+    streamRef.current = audio; setStream(audio); setBanner(null);
+    setS((p) => ({ ...p, audioOnly: true }));
+  };
+
   // ---------- answer / controls ----------
   const submit = async (skipped = false) => {
     const sess = sRef.current;
@@ -193,15 +207,19 @@ export default function InterviewRoom() {
   const pause = () => { prevPhase.current = phaseRef.current; stopAll(); setPhase('paused'); };
   const resume = () => { const sess = sRef.current; if (prevPhase.current === 'answering') { setPhase('answering'); startListening(sess.lang); } else ask(sess, sess.index, true); };
 
-  // ---------- posture alerts (demo detector) ----------
-  const detect = (type) => {
+  // ---------- posture alerts ----------
+  const detect = (type, fromDemo = false) => {
     setS((p) => ({ ...p, alerts: [...p.alerts, { type, at: p.elapsed, q: p.index }] }));
     const now = Date.now();
     if (alertsOn && now - lastAlert.current > ALERT_GAP_MS) {
       lastAlert.current = now; setBanner(type);
       setTimeout(() => setBanner(null), 5000);
-    } else if (alertsOn) toast(t('p3.room.limited'));
+    } else if (alertsOn && fromDemo) toast(t('p3.room.limited'));
   };
+  const posture = usePostureDetector(videoRef, {
+    enabled: !!stream && !!s && !s.audioOnly && ['asking', 'answering', 'paused'].includes(phase),
+    active: ['asking', 'answering'].includes(phase),
+  }, detect);
 
   if (!s || phase === 'loading') return <Loading />;
   if (phase === 'finishing') return <div className="center-screen stack" style={{ textAlign: 'center' }}><span className="spinner" /><p role="status">{t('p3.room.finishing')}</p></div>;
@@ -242,6 +260,11 @@ export default function InterviewRoom() {
         <Button size="small" variant="secondary" style={{ background: 'transparent', color: '#fff', borderColor: '#fff' }} onClick={() => setLeave(true)}>{t('p3.room.end')}</Button>
       </header>
 
+      {network === 'offline' && <div className="net-banner" role="alert">{t('p8.net.offline')}</div>}
+      {(network === 'slow' || fakeSlow) && network !== 'offline' && !s.audioOnly && (
+        <div className="net-banner row between" role="alert"><span>{t('p8.net.slow')}</span><Button size="small" onClick={goAudioOnly}>{t('p8.net.switch')}</Button></div>
+      )}
+
       <div className={`room-main ${phase === 'paused' ? 'paused' : ''}`}>
         <section className="room-stage" aria-live="polite">
           <Mascot state={mascot} />
@@ -263,11 +286,18 @@ export default function InterviewRoom() {
             {live.wpm && <p className="muted" style={{ margin: 0 }}>{live.wpm < 90 ? t('p3.pace.slow') : live.wpm > 180 ? t('p3.pace.fast') : t('p3.pace.good')}</p>}
           </div>
           <label className="check"><input type="checkbox" checked={alertsOn} onChange={(e) => setAlertsOn(e.target.checked)} /><span>{t('p3.room.alerts')}</span></label>
+          {!s.audioOnly && stream && (
+            <div className="row between posture-status" role="status">
+              <span>{t(`p7.pose.${posture.status}`)}</span>
+              {posture.status === 'on' && <button className="btn small secondary" onClick={posture.recalibrate}>{t('p7.pose.recal')}</button>}
+            </div>
+          )}
           {!s.audioOnly && (
             <details className="panel" style={{ padding: '.8rem 1rem' }}>
               <summary>{t('p3.room.demo')}</summary>
               <p className="muted" style={{ fontSize: '.85rem' }}>{t('p3.room.demo.p')}</p>
-              <div className="row">{POSTURE_EVENTS.map((e) => <Button key={e} size="small" variant="secondary" onClick={() => detect(e)}>{t(`p3.demo.${e}`)}</Button>)}</div>
+              <div className="row">{POSTURE_EVENTS.map((e) => <Button key={e} size="small" variant="secondary" onClick={() => detect(e, true)}>{t(`p3.demo.${e}`)}</Button>)}
+                <Button size="small" variant="secondary" onClick={() => setFakeSlow(true)}>{t('p8.net.demo')}</Button></div>
             </details>
           )}
         </aside>

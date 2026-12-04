@@ -1,45 +1,49 @@
-import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import PageOutlet from './PageOutlet';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
-import { Button, LangToggle, Logo, MazeArt, Modal } from './ui';
-import NotificationBell from './NotificationBell';
+import { Button, MazeArt, Modal } from './ui';
+import SidebarShell from './Sidebar';
+import { OrgLogo } from './OrgLogo';
+import NavIcon from './NavIcon';
 
-function Navbar() {
+/** Left sidebar for visitors, learners and organizations. */
+function Shell({ children }) {
   const { t } = useI18n();
   const { user, signOut } = useAuth();
-  const [open, setOpen] = useState(false);
   const nav = useNavigate();
-  const close = () => setOpen(false);
-  const home = user?.role === 'org' ? '/org' : '/dashboard';
+  const role = user?.role;
+  const home = role === 'org' ? '/org' : '/dashboard';
+  const learner = [
+    { to: '/ielts', label: t('p4.nav.ielts'), icon: 'headphones' },
+    { to: '/practice/mistakes', label: t('nav.mistakes'), icon: 'book' },
+    { to: '/analytics', label: t('p4.nav.analytics'), icon: 'chart' },
+    { to: '/rewards', label: t('p3.nav.rewards'), icon: 'coin' },
+    { to: '/certificates', label: t('p8.nav.cert'), icon: 'award' },
+    { to: '/billing', label: t('p4.nav.billing'), icon: 'card' },
+    { to: '/profile', label: t('nav.profile'), icon: 'user' },
+  ];
+  const links = [
+    user ? { to: home, label: t('nav.dashboard'), icon: 'home' } : { to: '/', label: t('p9.home'), icon: 'home', end: true },
+    ...(role === 'personal' ? learner : []),
+    { to: '/pricing', label: t('nav.pricing'), icon: 'price' },
+    { to: '/samples', label: t('nav.samples'), icon: 'question' },
+  ];
   return (
-    <header className="nav">
-      <div className="container">
-        <Logo />
-        <button className="btn ghost small burger" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">☰</button>
-        <nav className={`nav-links ${open ? 'open' : ''}`} onClick={close}>
-          <NavLink to="/pricing">{t('nav.pricing')}</NavLink>
-          <NavLink to="/samples">{t('nav.samples')}</NavLink>
-          {user && <NavLink to={home}>{t('nav.dashboard')}</NavLink>}
-          {user?.role === 'personal' && <NavLink to="/ielts">{t('p4.nav.ielts')}</NavLink>}
-          {user?.role === 'personal' && <NavLink to="/analytics">{t('p4.nav.analytics')}</NavLink>}
-          {user?.role === 'personal' && <NavLink to="/rewards">{t('p3.nav.rewards')}</NavLink>}
-          {user?.role === 'personal' && <NavLink to="/practice/mistakes">{t('nav.mistakes')}</NavLink>}
-          {user?.role === 'personal' && <NavLink to="/billing">{t('p4.nav.billing')}</NavLink>}
-          {user?.role === 'personal' && <NavLink to="/profile">{t('nav.profile')}</NavLink>}
-          <NotificationBell />
-          <LangToggle />
-          {user ? (
-            <Button variant="secondary" size="small" onClick={() => { signOut(); nav('/'); }}>{t('nav.logout')}</Button>
-          ) : (
-            <>
-              <Button to="/login" variant="ghost" size="small">{t('nav.login')}</Button>
-              <Button to="/join" size="small">{t('nav.signup')}</Button>
-            </>
-          )}
-        </nav>
-      </div>
-    </header>
+    <SidebarShell
+      links={links}
+      account={user && <p className="side-user"><OrgLogo src={user.orgInfo?.logo} size={32} /> {user.name}</p>}
+      actions={user ? (
+        <button className="btn side-btn" onClick={() => { signOut(); nav('/'); }}><NavIcon name="logout" />{t('nav.logout')}</button>
+      ) : (
+        <>
+          <Button to="/join" className="side-cta">{t('nav.signup')}</Button>
+          <Link to="/login" className="btn side-btn"><NavIcon name="login" />{t('nav.login')}</Link>
+        </>
+      )}
+    >
+      {children}
+    </SidebarShell>
   );
 }
 
@@ -48,7 +52,7 @@ function Footer() {
   return (
     <footer className="footer">
       <div className="container">
-        <div><strong style={{ fontFamily: 'var(--font-head)', fontSize: '1.2rem', color: '#fff' }}>VivaMaze</strong><p>{t('footer.tag')}</p></div>
+        <div><strong style={{ fontFamily: 'var(--font-head)', fontSize: '1.2rem', color: '#fff' }}>PrepNest</strong><p>{t('footer.tag')}</p></div>
         <div className="stack"><Link to="/pricing">{t('nav.pricing')}</Link><br /><Link to="/samples">{t('nav.samples')}</Link></div>
         <div className="stack"><Link to="/privacy">{t('footer.privacy')}</Link><br /><Link to="/terms">{t('footer.terms')}</Link></div>
       </div>
@@ -71,20 +75,18 @@ function TimeoutNotice() {
 
 export function AppLayout() {
   return (
-    <>
-      <Navbar />
+    <Shell>
       <TimeoutNotice />
-      <main><Outlet /></main>
+      <main><PageOutlet /></main>
       <Footer />
-    </>
+    </Shell>
   );
 }
 
 export function AuthLayout() {
   const { t } = useI18n();
   return (
-    <>
-      <Navbar />
+    <Shell>
       <TimeoutNotice />
       <main className="auth">
         <aside className="auth-side">
@@ -92,13 +94,13 @@ export function AuthLayout() {
           <p>{t('auth.side.text')}</p>
           <div className="hide-sm" style={{ maxWidth: 220, marginTop: '1rem' }}><MazeArt /></div>
         </aside>
-        <section className="auth-main"><div className="auth-card"><Outlet /></div></section>
+        <section className="auth-main"><div className="auth-card"><PageOutlet /></div></section>
       </main>
-    </>
+    </Shell>
   );
 }
 
 /** Distraction-free layout for tests */
 export function FocusLayout() {
-  return <main><Outlet /></main>;
+  return <main><PageOutlet /></main>;
 }

@@ -3,6 +3,7 @@
 // NOTE: interview scoring here is a simple keyword/heuristic DEMO. The real system sends the transcript to an LLM with the rubric.
 import { updateUser } from './index';
 import { available, spend } from './quota';
+import { settleInvite } from './invites';
 import { basics, levelFor } from '../data/basics';
 import { buildQuestions, common } from '../data/interviewBank';
 
@@ -46,11 +47,12 @@ export async function parseCv(file, user, majorLabel) {
 export async function createInterview(user, { lang, subtitles, minutes, audioOnly, cv, allowRecording }) {
   await delay(300);
   if (available(user, 'interview') <= 0) throw fail('quota', 'No mock interviews left.');
-  const track = user.prep?.track || 'bcs';
-  const questions = buildQuestions({ track, minutes, cv });
+  const track = user.prep?.track || 'tech';
+  const questions = buildQuestions({ track, minutes, cv, level: user.prep?.level });
   const session = {
     id: uid('i'), userId: user.id, lang, subtitles, minutes, audioOnly: !!audioOnly, allowRecording: !!allowRecording,
     cv: cv || null, track, designation: user.prep?.designation, employer: user.prep?.employer,
+    level: user.prep?.level || 'fresher', // experience level from the profile sets interview depth (FR-4.4, FR-6.6)
     questions, answers: [], alerts: [], index: 0, followupsUsed: 0, elapsed: 0, status: 'active', createdAt: Date.now(),
   };
   const charge = spend(user, 'interview');
@@ -71,18 +73,26 @@ export async function findActiveInterview(userId) {
   return null;
 }
 
-/** FR-6.7: decides if a short answer should get a follow-up question. Max 2 per session. */
+// Interview depth by experience level: more experienced candidates get more follow-ups and are expected to say more.
+// Numbers are a starting assumption to confirm with expert contributors.
+export const DEPTH = {
+  fresher: { maxFollowups: 2, minWords: 15 },
+  junior: { maxFollowups: 2, minWords: 20 },
+  mid: { maxFollowups: 3, minWords: 25 },
+};
+/** FR-6.7: decides if a short answer should get a follow-up question. Limit and length depend on the level (FR-4.4). */
 export function needsFollowUp(session, text) {
   const words = countWords(text);
   const last = session.questions[session.index];
-  return session.followupsUsed < 2 && words > 0 && words < 15 && ['tech', 'cv', 'situational'].includes(last.kind);
+  const d = DEPTH[session.level] || DEPTH.fresher;
+  return session.followupsUsed < d.maxFollowups && words > 0 && words < d.minWords && ['tech', 'cv', 'situational'].includes(last.kind);
 }
 export const followUpQuestion = () => ({ ...common.followup, id: `fu_${Math.random().toString(36).slice(2, 6)}` });
 
 const countWords = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 const norm = (s) => s.toLowerCase();
 
-function scoreAnswer(q, text, lang) {
+export function scoreAnswer(q, text, lang) {
   const words = countWords(text);
   if (!words) return { content: 0, relevance: 0, completeness: 0, structure: 0, overall: 0, verdict: 'skipped', hints: ['skipped'] };
   const t = norm(text);
@@ -168,6 +178,11 @@ export async function rateInterview(userId, id, rating) {
   const key = `vm_interviews_${userId}`;
   write(key, read(key, []).map((r) => (r.id === id ? { ...r, rating } : r)));
 }
+/** FR-6.21: the user says the AI evaluation is inaccurate; it appears in the admin interview quality queue for expert review. */
+export async function flagInterview(userId, id, note) {
+  const key = `vm_interviews_${userId}`;
+  write(key, read(key, []).map((r) => (r.id === id ? { ...r, flag: { note: String(note).trim().slice(0, 500), at: Date.now() } } : r)));
+}
 export async function deleteInterview(userId, id) {
   const key = `vm_interviews_${userId}`;
   write(key, read(key, []).filter((r) => r.id !== id));
@@ -183,7 +198,7 @@ export const COIN_RULES = {
   baseDaily: 5, streakBonusPerDay: 1, maxDaily: 15, // day 1 = 5 coins, +1 each streak day, capped at 15
   graceDays: 1,                                      // missing ONE day keeps the streak; missing more resets it (open question 3 in the requirements)
   streakGoal: 30,                                    // streak days for a free session
-  profile: 20, mcqSession: 10, interviewSession: 25, // one-off and per-session earnings
+  profile: 20, mcqSession: 10, interviewSession: 25, invite: 50, invited: 20, // one-off and per-session earnings
   redeemMcq: 100, redeemInterview: 250,              // conversion rules
 };
 
@@ -236,7 +251,8 @@ export async function earnCoins(user, type, amount, label, once) {
   const c = getRewards(user);
   if (once && c.history.some((h) => h.type === once)) return user;
   addTx(c, once || type, amount, label);
-  return save(user, c);
+  const saved = await save(user, c);
+  return type === 'mcq' || type === 'interview' ? settleInvite(saved, COIN_RULES, getRewards, addTx) : saved;
 }
 
 export async function redeem(user, which) {

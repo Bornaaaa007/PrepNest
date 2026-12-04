@@ -5,7 +5,7 @@ import { useToast } from '../../components/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n';
 
-const COIN_FIELDS = ['baseDaily', 'streakBonusPerDay', 'maxDaily', 'graceDays', 'streakGoal', 'profile', 'mcqSession', 'interviewSession', 'redeemMcq', 'redeemInterview'];
+const COIN_FIELDS = ['baseDaily', 'streakBonusPerDay', 'maxDaily', 'graceDays', 'streakGoal', 'profile', 'mcqSession', 'interviewSession', 'invite', 'invited', 'redeemMcq', 'redeemInterview'];
 const QUOTA_FIELDS = ['freeMcq', 'freeInterview', 'freeIelts', 'unlockMcq', 'unlockInterview'];
 const TABS = ['plans', 'org', 'quotas', 'coins'];
 

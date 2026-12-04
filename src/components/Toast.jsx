@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useState } from 'react';
+import { useI18n } from '../i18n';
 
 const Ctx = createContext(() => {});
 
 export function ToastProvider({ children }) {
+  const { msg } = useI18n();
   const [items, setItems] = useState([]);
   const push = useCallback((message, type = 'success') => {
     const id = Math.random();
@@ -13,7 +15,7 @@ export function ToastProvider({ children }) {
     <Ctx.Provider value={push}>
       {children}
       <div className="toasts" role="status" aria-live="polite">
-        {items.map((i) => <div key={i.id} className={`toast ${i.type}`}>{i.message}</div>)}
+        {items.map((i) => <div key={i.id} className={`toast ${i.type}`}>{msg(i.message)}</div>)}
       </div>
     </Ctx.Provider>
   );

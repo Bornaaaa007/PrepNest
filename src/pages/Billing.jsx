@@ -81,7 +81,7 @@ export function Invoice() {
       <div className="panel lift invoice stack">
         <div className="row between"><h1 style={{ fontSize: 'var(--step-3)', margin: 0 }}>{t('p4.bill.invoice')}</h1><Badge>{t('p4.bill.s.paid')}</Badge></div>
         <div className="grid two">
-          <div><b>VivaMaze</b><div className="muted">Dhaka, Bangladesh</div></div>
+          <div><b>PrepNest</b><div className="muted">Dhaka, Bangladesh</div></div>
           <div><b>{t('p4.bill.to')}</b><div>{billTo}</div><div className="muted">{user.contact}</div></div>
         </div>
         <div className="muted">{t('p2.order')}: {o.id} · {date(o.paidAt || o.at)} · {t(`p2.m.${o.method}`)}</div>

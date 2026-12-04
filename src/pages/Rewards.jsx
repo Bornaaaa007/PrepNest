@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { advanceDemoDay, canClaim, chooseStreakReward, claimDaily, COIN_RULES, dayKey, demoSetStreak, getRewards, redeem } from '../api/part3';
 import { Badge, Button, EmptyState, ProgressBar } from '../components/ui';
 import { useToast } from '../components/Toast';
+import InviteCard from '../components/InviteCard';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 
 /** Coins, daily streak calendar, redeem and history (requirements 4.9, FR-9.7). */
 export default function Rewards() {
-  const { t } = useI18n();
+  const { t, msg } = useI18n();
   const { user, setUser } = useAuth();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -84,11 +85,13 @@ export default function Rewards() {
         </div>
       </div>
 
+      <InviteCard />
+
       <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rw.history')}</h2>
       {c.history.length === 0 ? <EmptyState title={t('p3.rw.history.empty')} /> : (
         <div className="scroll-x"><table className="table">
           <thead><tr><th>{t('res.date')}</th><th>{t('p3.rw.what')}</th><th>{t('p3.rw.coins')}</th></tr></thead>
-          <tbody>{c.history.slice(0, 20).map((h) => <tr key={h.id}><td>{new Date(h.at).toLocaleDateString()}</td><td>{h.label}</td><td><Badge tone={h.amount < 0 ? 'amber' : ''}>{h.amount > 0 ? '+' : ''}{h.amount}</Badge></td></tr>)}</tbody>
+          <tbody>{c.history.slice(0, 20).map((h) => <tr key={h.id}><td>{new Date(h.at).toLocaleDateString()}</td><td>{msg(h.label)}</td><td><Badge tone={h.amount < 0 ? 'amber' : ''}>{h.amount > 0 ? '+' : ''}{h.amount}</Badge></td></tr>)}</tbody>
         </table></div>
       )}
 

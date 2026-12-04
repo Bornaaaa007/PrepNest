@@ -2,6 +2,7 @@
 // Same rule as the other api files: keep function names, swap bodies for fetch() calls later.
 // Demo data lives in localStorage key `vm_adm`; real sign-ups from `vm_users` are merged in so you can moderate them too.
 import { questions } from '../data/questions';
+import { TYPES, LEVELS, typeOf, rubricLines } from '../data/questionTypes';
 
 const delay = (ms = 200) => new Promise((r) => setTimeout(r, ms));
 const read = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } };
@@ -14,8 +15,8 @@ const baseQuestions = structuredClone(questions); // built-in bank, before admin
 
 // ---------- demo staff accounts (seeded into vm_users on first login attempt) ----------
 export const STAFF_DEMO = [
-  { id: 'staff_admin', key: 'admin@vivamaze.test', name: 'Platform Admin', contact: 'admin@vivamaze.test', pw: 'admin123', staffRole: 'admin' },
-  { id: 'staff_editor', key: 'editor@vivamaze.test', name: 'Content Editor', contact: 'editor@vivamaze.test', pw: 'editor123', staffRole: 'editor' },
+  { id: 'staff_admin', key: 'admin@prepnest.test', name: 'Platform Admin', contact: 'admin@prepnest.test', pw: 'admin123', staffRole: 'admin' },
+  { id: 'staff_editor', key: 'editor@prepnest.test', name: 'Content Editor', contact: 'editor@prepnest.test', pw: 'editor123', staffRole: 'editor' },
 ];
 export function ensureStaffSeed(hash) {
   const users = read('vm_users', []);
@@ -38,10 +39,10 @@ const ORG_SEED = [
   ['Old Batch Institute', 'Delwar Hossain', 'suspended', 40], ['Quick Fix Coaching', 'Rubel Mia', 'rejected', 0],
 ];
 const PENDING_Q = [
-  ['Banking', 'Basics', 'easy', 'en', 'Which document is the primary identity proof usually required to open a bank account in Bangladesh?', ['Trade licence', 'National ID card', 'Utility bill', 'Student card'], 1, 'The NID is the standard primary identity document for KYC.'],
+  ['Networking', 'Basics', 'easy', 'en', 'Which protocol resolves a domain name to an IP address?', ['DHCP', 'DNS', 'ARP', 'FTP'], 1, 'DNS maps domain names to IP addresses.'],
   ['Computer Science', 'Databases', 'medium', 'en', 'Which SQL clause is used to filter groups after aggregation?', ['WHERE', 'GROUP BY', 'HAVING', 'ORDER BY'], 2, 'HAVING filters groups; WHERE filters rows before grouping.'],
-  ['Bangladesh Affairs', 'Liberation War', 'medium', 'bn', 'মুজিবনগর সরকার শপথ গ্রহণ করে কবে?', ['২৬ মার্চ ১৯৭১', '১০ এপ্রিল ১৯৭১', '১৭ এপ্রিল ১৯৭১', '১৬ ডিসেম্বর ১৯৭১'], 2, '১৭ এপ্রিল ১৯৭১ মেহেরপুরের বৈদ্যনাথতলায় শপথ অনুষ্ঠিত হয়।'],
-  ['Accounting', 'Basics', 'easy', 'en', 'The accounting equation is', ['Assets = Liabilities + Equity', 'Assets = Revenue - Expenses', 'Equity = Assets + Liabilities', 'Liabilities = Assets + Equity'], 0, 'Every asset is financed by liabilities or owner equity.'],
+  ['Programming', 'Python', 'medium', 'en', 'What does len([1, [2, 3], 4]) return in Python?', ['3', '4', '5', 'It raises an error'], 0, 'The list has three items; the inner list counts as one item.'],
+  ['Operating Systems', 'Processes', 'medium', 'en', 'Which structure stores a process\'s saved registers during a context switch?', ['Page table', 'Process control block', 'Inode', 'Interrupt vector'], 1, 'The process control block (PCB) holds the state needed to resume the process.'],
   ['English', 'Grammar', 'medium', 'en', 'Choose the correct sentence.', ['Neither of them are ready.', 'Neither of them is ready.', 'Neither of them were ready.', 'Neither of them be ready.'], 1, '"Neither" takes a singular verb.'],
   ['Mathematics', 'Ratio', 'hard', 'en', 'If A:B = 2:3 and B:C = 4:5, then A:C is', ['8:15', '2:5', '6:10', '3:5'], 0, 'A:B:C = 8:12:15, so A:C = 8:15.'],
 ];
@@ -50,7 +51,7 @@ const REASONS = ['wrong_answer', 'unclear', 'typo', 'outdated'];
 function seed() {
   const r = rng(42); const now = Date.now();
   const users = NAMES.map((n, i) => ({
-    id: `du_${i + 1}`, name: n, contact: `${n.split(' ')[0].toLowerCase()}${i + 1}@example.com`, track: ['bcs', 'bank', 'tech'][i % 3],
+    id: `du_${i + 1}`, name: n, contact: `${n.split(' ')[0].toLowerCase()}${i + 1}@example.com`, track: 'tech',
     createdAt: now - Math.floor(r() * 28) * DAY - Math.floor(r() * DAY), quota: { mcq: Math.floor(r() * 8), interview: Math.floor(r() * 3) },
     sessions: Math.floor(r() * 24), org: i % 4 === 0 ? ORG_SEED[i % 2][0] : null, suspended: i === 7, demo: true,
   }));
@@ -60,13 +61,24 @@ function seed() {
     status, seats, createdAt: now - (i + 1) * 3 * DAY, demo: true,
   }));
   const questions = baseQuestions.map((q, i) => ({
-    ...q, employer: q.tracks.length === 3 ? 'General' : q.tracks[0].toUpperCase(), designation: '', year: 2019 + (i % 7), status: i === 4 ? 'archived' : 'approved', updatedAt: now - i * DAY, by: 'seed',
+    ...q, employer: 'General', designation: '', year: 2019 + (i % 7), status: i === 4 ? 'archived' : 'approved', updatedAt: now - i * DAY, by: 'seed',
   }));
   PENDING_Q.forEach((p, i) => questions.push({
-    id: `qp_${i + 1}`, tracks: i === 0 ? ['bank'] : i === 1 ? ['tech'] : ['bcs', 'bank'], subject: p[0], topic: p[1], difficulty: p[2], lang: p[3], text: p[4], options: p[5], answer: p[6], explanation: p[7],
-    source: 'Editor draft', employer: i === 0 ? 'Bangladesh Bank' : 'General', designation: '', year: 2025, status: 'pending', updatedAt: now - i * 3600e3, by: 'Content Editor',
+    id: `qp_${i + 1}`, tracks: ['tech'], subject: p[0], topic: p[1], difficulty: p[2], lang: p[3], text: p[4], options: p[5], answer: p[6], explanation: p[7],
+    source: 'Editor draft', employer: 'General', designation: '', year: 2025, status: 'pending', updatedAt: now - i * 3600e3, by: 'Content Editor',
   }));
-  const flagged = ['q05', 'q07', 'q13', 'q10', 'q03', 'q12', 'q08'];
+  [ // two approved written-answer samples (tech track) so short / open practice can be tried
+    ['short', 'junior', 'Databases', 'Indexing', 'medium', 'Explain what a database index is and one trade-off of adding one.',
+      'An index is a separate structure that lets the database find rows without scanning the whole table. It speeds up reads but takes storage and slows writes.',
+      ['Defines an index correctly', 'Mentions faster lookups or reads', 'Names a cost such as slower writes or extra storage']],
+    ['open', 'mid', 'System design', 'Scaling', 'hard', 'A service slows down as traffic grows. How would you find the cause and decide what to fix first?',
+      'Measure first: check metrics and logs to find the bottleneck (CPU, memory, database, network). Fix the biggest one, for example add caching or an index, then scale out, and measure again.',
+      ['Starts with measurement, not guessing', 'Names at least two possible bottlenecks', 'Prioritises by impact', 'Mentions verifying the fix']],
+  ].forEach((p, i) => questions.push({
+    id: `qw_${i + 1}`, type: p[0], level: p[1], tracks: ['tech'], subject: p[2], topic: p[3], difficulty: p[4], lang: 'en', text: p[5], options: [], answer: null,
+    reference: p[6], rubric: p[7], explanation: '', source: 'Editor draft', employer: 'General', designation: '', year: 2026, status: 'approved', updatedAt: now - (i + 2) * 3600e3, by: 'Content Editor',
+  }));
+  const flagged = ['q05', 'q07', 'q22', 'q10', 'q23', 'q25', 'q08'];
   const flags = flagged.map((qid, i) => ({
     key: `df_${i + 1}`, qid, reason: REASONS[i % 4], note: ['I think the answer should be 250.', 'Option B and C look the same.', 'Spelling mistake in option A.', 'This fact changed in 2024.', '', 'Needs a source.', 'Duplicate of another question.'][i],
     userName: NAMES[(i * 3) % NAMES.length], at: now - (i + 1) * 5 * 3600e3, status: i === 5 ? 'resolved' : i === 6 ? 'dismissed' : 'open', demo: true,
@@ -119,7 +131,7 @@ export async function listOrgs() {
   await delay();
   const s = load(); const users = realUsers();
   const real = users.filter((u) => u.role === 'org').map((u) => ({
-    id: u.id, name: u.orgInfo?.name, contactPerson: u.name, email: u.contact, phone: u.orgInfo?.phone, license: u.orgInfo?.license || '', address: u.orgInfo?.address || '',
+    id: u.id, name: u.orgInfo?.name, contactPerson: u.name, email: u.contact, phone: u.orgInfo?.phone, license: u.orgInfo?.license || '', logo: u.orgInfo?.logo || '', address: u.orgInfo?.address || '',
     status: u.status || 'pending', seats: 0, students: users.filter((x) => x.org?.name === u.orgInfo?.name).length, createdAt: u.createdAt, demo: false,
   }));
   const demo = s.orgs.map((o) => ({ ...o, students: s.users.filter((x) => x.org === o.name).length }));
@@ -139,19 +151,33 @@ export async function setOrgStatus(actor, id, status, reason = '') {
 
 // ---------- question bank ----------
 export const DIFFS = ['easy', 'medium', 'hard'];
-export const TRACKS = ['bcs', 'bank', 'tech'];
+export const TRACKS = ['tech']; // BCS and bank tracks are retired (alignment slice 7)
 export function validateQuestion(q) {
   const e = [];
   if (!q.subject?.trim()) e.push('subject');
   if (!q.text || q.text.trim().length < 10) e.push('text');
-  const opts = (q.options || []).map((o) => String(o).trim());
-  if (opts.length !== 4 || opts.some((o) => !o)) e.push('options');
-  else if (new Set(opts.map((o) => o.toLowerCase())).size < 4) e.push('duplicate');
-  if (!(q.answer >= 0 && q.answer <= 3)) e.push('answer');
+  if (!TYPES.includes(typeOf(q))) e.push('type');
+  else if (typeOf(q) === 'mcq') {
+    const opts = (q.options || []).map((o) => String(o).trim());
+    if (opts.length !== 4 || opts.some((o) => !o)) e.push('options');
+    else if (new Set(opts.map((o) => o.toLowerCase())).size < 4) e.push('duplicate');
+    if (!(q.answer >= 0 && q.answer <= 3)) e.push('answer');
+  } else { // short / open: an expert reference answer and at least two rubric criteria grade the learner's text (FR-5.4)
+    if (String(q.reference ?? '').trim().length < 10) e.push('reference');
+    if (rubricLines(q.rubric).length < 2) e.push('rubric');
+  }
+  if (q.level && q.level !== 'all' && !LEVELS.includes(q.level)) e.push('level');
   if (!DIFFS.includes(q.difficulty)) e.push('difficulty');
   if (!['en', 'bn'].includes(q.lang)) e.push('lang');
   if (!q.tracks?.length) e.push('tracks');
   return e;
+}
+/** Shape stored for a question. Short / open questions carry no options or correct letter; MCQs carry no rubric. */
+export function shapeQuestion(q) {
+  const type = typeOf(q);
+  const base = { ...q, type, level: q.level || 'all' };
+  if (type === 'mcq') { delete base.rubric; delete base.reference; return base; }
+  return { ...base, options: [], answer: null, reference: String(q.reference).trim(), rubric: rubricLines(q.rubric) };
 }
 export async function listQuestions() { await delay(); return load().questions; }
 export async function saveQuestion(actor, q) {
@@ -160,7 +186,7 @@ export async function saveQuestion(actor, q) {
   if (errs.length) throw fail('invalid', errs.join(','));
   const s = load();
   const i = s.questions.findIndex((x) => x.id === q.id);
-  const rec = { ...q, updatedAt: Date.now(), by: actor.name };
+  const rec = { ...shapeQuestion(q), updatedAt: Date.now(), by: actor.name };
   if (i >= 0) { s.questions[i] = { ...s.questions[i], ...rec }; logAudit(s, actor, 'question.edit', q.id, q.text.slice(0, 60)); }
   else { rec.id = uid('qa'); rec.status = 'pending'; s.questions.unshift(rec); logAudit(s, actor, 'question.add', rec.id, q.text.slice(0, 60)); }
   save(s); return rec;
@@ -172,9 +198,11 @@ export async function setQuestionStatus(actor, ids, status) {
   logAudit(s, actor, `question.${status}`, ids.length === 1 ? ids[0] : `${ids.length} questions`); save(s);
 }
 
-// CSV import. Columns: subject,topic,difficulty,lang,text,optionA,optionB,optionC,optionD,answer,explanation,employer,designation,year,source,tracks
-export const CSV_HEADER = ['subject', 'topic', 'difficulty', 'lang', 'text', 'optionA', 'optionB', 'optionC', 'optionD', 'answer', 'explanation', 'employer', 'designation', 'year', 'source', 'tracks'];
-export const CSV_SAMPLE = [CSV_HEADER, ['Banking', 'Basics', 'easy', 'en', 'What does ATM stand for?', 'Automated Teller Machine', 'Auto Transfer Money', 'Account Teller Method', 'Anywhere Time Money', 'A', 'ATM means Automated Teller Machine.', 'Bangladesh Bank', 'Officer', '2025', 'Own', 'bank']];
+// CSV import. Columns: subject,topic,difficulty,lang,text,optionA,optionB,optionC,optionD,answer,explanation,employer,designation,year,source,tracks,type,level,reference,rubric
+// type is mcq (default when blank), short or open. Short / open rows leave the option and answer columns empty and fill reference + rubric (criteria separated by |). level is all (default), fresher, junior or mid.
+export const CSV_HEADER = ['subject', 'topic', 'difficulty', 'lang', 'text', 'optionA', 'optionB', 'optionC', 'optionD', 'answer', 'explanation', 'employer', 'designation', 'year', 'source', 'tracks', 'type', 'level', 'reference', 'rubric'];
+export const CSV_SAMPLE = [CSV_HEADER, ['Networking', 'Basics', 'easy', 'en', 'What does DNS stand for?', 'Domain Name System', 'Data Network Service', 'Direct Node Signal', 'Domain Node Setup', 'A', 'DNS means Domain Name System.', 'General', '', '2026', 'Own', 'tech', 'mcq', 'all', '', ''],
+  ['Databases', 'Indexing', 'medium', 'en', 'Explain what a database index is and one trade-off of adding one.', '', '', '', '', '', '', 'General', '', '2025', 'Own', 'tech', 'short', 'junior', 'An index is a separate structure that lets the database find rows without scanning the whole table. It speeds up reads but takes storage and slows writes.', 'Defines an index correctly|Mentions faster lookups or reads|Names a cost such as slower writes or extra storage']];
 export function parseCsv(text) {
   const rows = []; let row = []; let cur = ''; let q = false;
   const clean = text.replace(/^\ufeff/, '');
@@ -195,11 +223,13 @@ export function csvToQuestions(matrix) {
   return matrix.slice(1).map((cells, n) => {
     const g = (k) => (cells[head.indexOf(k)] ?? '').trim();
     const letter = g('answer').toUpperCase();
+    const type = g('type').toLowerCase() || 'mcq'; // an unknown word stays as written, so validation reports it
     const q = {
+      type, level: g('level').toLowerCase() || 'all', reference: g('reference'), rubric: rubricLines(g('rubric')),
       subject: g('subject'), topic: g('topic'), difficulty: g('difficulty').toLowerCase(), lang: g('lang').toLowerCase(), text: g('text'),
       options: ['optionA', 'optionB', 'optionC', 'optionD'].map(g), answer: 'ABCD'.indexOf(letter), explanation: g('explanation'),
-      employer: g('employer') || 'General', designation: g('designation'), year: Number(g('year')) || new Date().getFullYear(), source: g('source') || 'CSV import',
-      tracks: (g('tracks') || 'bcs,bank,tech').toLowerCase().split(/[,;| ]+/).filter((x) => TRACKS.includes(x)),
+      employer: g('employer') || 'General', designation: g('designation'), year: Number(g('year')) || new Date().getFullYear(), source: g('source') || 'File import',
+      tracks: (g('tracks') || 'tech').toLowerCase().split(/[,;| ]+/).filter((x) => TRACKS.includes(x)),
     };
     return { row: n + 2, q, errors: validateQuestion(q) };
   });
@@ -207,9 +237,9 @@ export function csvToQuestions(matrix) {
 export async function importQuestions(actor, items) {
   await delay(400);
   const s = load();
-  const fresh = items.map((q) => ({ ...q, id: uid('qa'), status: 'pending', updatedAt: Date.now(), by: actor.name }));
+  const fresh = items.map((q) => ({ ...shapeQuestion(q), id: uid('qa'), status: 'pending', updatedAt: Date.now(), by: actor.name }));
   s.questions.unshift(...fresh);
-  logAudit(s, actor, 'question.import', `${fresh.length} questions`, 'CSV import (pending approval)'); save(s);
+  logAudit(s, actor, 'question.import', `${fresh.length} questions`, 'File import (pending approval)'); save(s);
   return fresh.length;
 }
 

@@ -29,7 +29,7 @@ export default function AdminInterviews() {
         <div className="scroll-x"><table className="table">
           <thead><tr><th>{t('p5.users.name')}</th><th>{t('p5.int.role')}</th><th>{t('p5.int.score')}</th><th>{t('p5.int.rating')}</th><th>{t('p5.int.flags')}</th><th>{t('p5.when')}</th><th /></tr></thead>
           <tbody>{shown.map((r) => (
-            <tr key={r.id}><td>{r.userName} {r.demo && <Badge tone="amber">demo</Badge>}</td><td>{r.designation || '-'}<br /><small className="muted">{String(r.track || '').toUpperCase()} · {r.lang === 'bn' ? 'বাংলা' : 'EN'}</small></td>
+            <tr key={r.id}><td>{r.userName} {r.demo && <Badge tone="amber">{t('p7.demo')}</Badge>}</td><td>{r.designation || '-'}<br /><small className="muted">{String(r.track || '').toUpperCase()} · {r.lang === 'bn' ? 'বাংলা' : 'EN'}</small></td>
               <td><b>{r.overall}</b>/100</td><td>{r.rating ? `${r.rating}/5` : '-'}</td>
               <td className="row" style={{ gap: '.3rem' }}>{r.flags.length ? r.flags.map((k) => <Badge key={k} tone="red">{t(`p5.int.flag.${k}`)}</Badge>) : <span className="muted">-</span>}</td>
               <td>{new Date(r.createdAt).toLocaleDateString()}</td>
@@ -41,6 +41,7 @@ export default function AdminInterviews() {
           actions={<><Button variant="secondary" onClick={() => setView(null)}>{t('p4.close')}</Button>
             <Button variant="secondary" onClick={() => decide('ok')}>{t('p5.int.markok')}</Button>
             <Button disabled={!note.trim()} onClick={() => decide('escalated')}>{t('p5.int.escalate')}</Button></>}>
+          {view.flag && <p className="panel" style={{ borderColor: 'var(--red)' }}><b>{t('p17.flag.admin')}</b> {view.flag.note}</p>}
           <p>{t('p5.int.score')}: <b>{view.overall}</b>/100 · {t('p5.int.rating')}: {view.rating ? `${view.rating}/5` : '-'}</p>
           {view.delivery && <p className="muted">{t('p5.int.delivery', { w: view.delivery.wpm ?? '-', f: view.delivery.fillers ?? '-', a: view.delivery.alerts ?? '-' })}</p>}
           <div className="stack">{view.answers.map((a, i) => (

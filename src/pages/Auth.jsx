@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import * as api from '../api';
+import { findInviter } from '../api/invites';
 import { Button, Field, OtpInput } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
+import { LogoField } from '../components/OrgLogo';
 import { useI18n } from '../i18n';
 
 const isPhone = (v) => /^(\+?88)?01[3-9]\d{8}$/.test(v.replace(/[\s-]/g, ''));
@@ -88,11 +90,14 @@ export function Login() {
 }
 
 export function SignupPersonal() {
-  const { t } = useI18n();
+  const { t, msg } = useI18n();
   const { signIn } = useAuth();
   const toast = useToast();
   const nav = useNavigate();
   const [step, setStep] = useState('form');
+  const [params] = useSearchParams();
+  const invite = params.get('invite') || '';
+  const inviter = invite ? findInviter(invite) : null;
   const [f, setF] = useState({ name: '', contact: '', password: '', referral: '' });
   const [ref, setRef] = useState(null); // {valid, reason, org}
   const [seen, setSeen] = useState(false);
@@ -124,7 +129,7 @@ export function SignupPersonal() {
     setBusy(true);
     try {
       await api.verifyOtp(f.contact, otp);
-      const u = await api.signupPersonal({ ...f, referral: ref?.valid ? f.referral : '' });
+      const u = await api.signupPersonal({ ...f, referral: ref?.valid ? f.referral : '', invite });
       signIn(u);
       toast(t('auth.welcome'));
       nav('/onboarding');
@@ -137,7 +142,7 @@ export function SignupPersonal() {
         <h1 style={{ fontSize: 'var(--step-3)' }}>{t('auth.otp.h')}</h1>
         <p>{t('auth.otp.p', { to: f.contact })}</p>
         <OtpInput value={otp} onChange={setOtp} />
-        {errs.otp && <p className="err" role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{errs.otp}</p>}
+        {errs.otp && <p className="err" role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{msg(errs.otp)}</p>}
         <p className="hint muted">{t('auth.otp.demo', { code: api.OTP_DEMO })}</p>
         <Button block loading={busy} disabled={otp.length < 6}>{t('auth.otp.cta')}</Button>
         <Button type="button" variant="ghost" onClick={() => setStep('form')}>{t('auth.back')}</Button>
@@ -149,6 +154,7 @@ export function SignupPersonal() {
   return (
     <form onSubmit={submit} noValidate>
       <h1 style={{ fontSize: 'var(--step-3)' }}>{t('auth.personal.h')}</h1>
+      {invite && <p className="panel rule">{inviter ? t('p8.inv.from', { name: inviter.name.split(' ')[0] }) : t('p8.inv.invalid')}</p>}
       <Field label={t('auth.name')} value={f.name} onChange={set('name')} error={errs.name} autoComplete="name" />
       <Field label={t('auth.contact')} hint={t('auth.contact.hint')} value={f.contact} onChange={set('contact')} error={errs.contact} autoComplete="username" />
       <Field label={t('auth.password')} hint={t('auth.password.hint')} type="password" value={f.password} onChange={set('password')} error={errs.password} autoComplete="new-password" />
@@ -172,7 +178,7 @@ export function SignupOrg() {
   const { t } = useI18n();
   const { signIn } = useAuth();
   const nav = useNavigate();
-  const [f, setF] = useState({ orgName: '', contactPerson: '', phone: '', email: '', address: '', license: '', password: '', logoName: '' });
+  const [f, setF] = useState({ orgName: '', contactPerson: '', phone: '', email: '', address: '', license: '', password: '', logo: '' });
   const [errs, setErrs] = useState({});
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -199,7 +205,7 @@ export function SignupOrg() {
       <Field label={t('org.email')} type="email" value={f.email} onChange={set('email')} error={errs.email} autoComplete="username" />
       <Field label={t('org.address')} as="textarea" rows={2} value={f.address} onChange={set('address')} error={errs.address} />
       <Field label={t('org.license')} hint={t('org.license.hint')} value={f.license} onChange={set('license')} />
-      <Field label={t('org.logo')} type="file" accept="image/*" onChange={(e) => setF({ ...f, logoName: e.target.files[0]?.name || '' })} />
+      <LogoField value={f.logo} onChange={(logo) => setF((prev) => ({ ...prev, logo }))} />
       <Field label={t('auth.password')} hint={t('auth.password.hint')} type="password" value={f.password} onChange={set('password')} error={errs.password} autoComplete="new-password" />
       <Button block loading={busy}>{t('org.submit')}</Button>
       <p style={{ marginTop: '1.2rem' }}>{t('auth.have')} <Link to="/login">{t('nav.login')}</Link></p>
@@ -208,7 +214,7 @@ export function SignupOrg() {
 }
 
 export function Forgot() {
-  const { t } = useI18n();
+  const { t, msg } = useI18n();
   const toast = useToast();
   const nav = useNavigate();
   const [step, setStep] = useState(0);
@@ -237,7 +243,7 @@ export function Forgot() {
     <form className="stack" onSubmit={run(async () => { await api.verifyOtp(id, otp); setStep(2); })}>
       <h1 style={{ fontSize: 'var(--step-3)' }}>{t('auth.otp.h')}</h1>
       <OtpInput value={otp} onChange={setOtp} />
-      {err && <p role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{err}</p>}
+      {err && <p role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{msg(err)}</p>}
       <p className="hint muted">{t('auth.otp.demo', { code: api.OTP_DEMO })}</p>
       <Button block loading={busy} disabled={otp.length < 6}>{t('auth.otp.cta')}</Button>
     </form>

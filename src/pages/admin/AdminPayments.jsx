@@ -36,7 +36,7 @@ export default function AdminPayments() {
     <div className="scroll-x"><table className="table">
       <thead><tr><th>{t('p5.pay.order')}</th><th>{t('p5.pay.user')}</th><th>{t('p5.pay.plan')}</th><th>{t('p4.bill.method')}</th><th>{t('p4.bill.amount')}</th><th>{t('p5.status')}</th><th>{t('p5.when')}</th>{withActions && <th />}</tr></thead>
       <tbody>{rows.map((o) => (
-        <tr key={o.id}><td><small>{o.id}</small> {o.demo && <Badge tone="amber">demo</Badge>}</td><td>{o.userName}</td><td>{o.planId}</td><td>{o.method}</td><td>{tk(o.amount)}</td>
+        <tr key={o.id}><td><small>{o.id}</small> {o.demo && <Badge tone="amber">{t('p7.demo')}</Badge>}</td><td>{o.userName}</td><td>{o.planId}</td><td>{o.method}</td><td>{tk(o.amount)}</td>
           <td><Badge tone={TONE[o.status]}>{t(`p4.bill.s.${o.status}`)}</Badge></td><td>{new Date(o.at).toLocaleDateString()}</td>
           {withActions && <td className="row">
             {o.status === 'refund_requested' && <><Button size="small" onClick={() => setDec({ order: o, approve: true, note: '' })}>{t('p5.pay.approve')}</Button><Button size="small" variant="secondary" onClick={() => setDec({ order: o, approve: false, note: '' })}>{t('p5.pay.deny')}</Button></>}

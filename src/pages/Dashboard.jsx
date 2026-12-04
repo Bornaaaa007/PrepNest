@@ -77,7 +77,7 @@ export default function Dashboard() {
         <div className="scroll-x"><table className="table">
           <thead><tr><th>{t('res.date')}</th><th>{t('p3.rep.lang')}</th><th>{t('res.score')}</th><th>{t('p3.rep.tech')}</th><th /></tr></thead>
           <tbody>{interviews.slice(0, 5).map((r) => (
-            <tr key={r.id}><td>{new Date(r.finishedAt).toLocaleDateString()}</td><td>{r.lang === 'bn' ? 'বাংলা' : 'English'}</td><td>{r.overall}/100</td><td>{r.tech.correct}/{r.tech.total}</td><td>{r.demo ? <Badge tone="amber">demo</Badge> : <Link to={`/interview/report/${r.id}`}>{t('res.view')}</Link>}</td></tr>
+            <tr key={r.id}><td>{new Date(r.finishedAt).toLocaleDateString()}</td><td>{r.lang === 'bn' ? 'বাংলা' : 'English'}</td><td>{r.overall}/100</td><td>{r.tech.correct}/{r.tech.total}</td><td>{r.demo ? <Badge tone="amber">{t('p7.demo')}</Badge> : <Link to={`/interview/report/${r.id}`}>{t('res.view')}</Link>}</td></tr>
           ))}</tbody>
         </table></div>
       )}
@@ -96,7 +96,7 @@ export default function Dashboard() {
                   <td>{t(`mode.${r.mode}`)}{r.retry ? ` (${t('mode.retry')})` : ''}</td>
                   <td>{r.score}/{r.total}</td>
                   <td>{Math.round((r.correct / r.total) * 100)}%</td>
-                  <td>{r.demo ? <Badge tone="amber">demo</Badge> : <Link to={`/practice/result/${r.id}`}>{t('res.view')}</Link>}</td>
+                  <td>{r.demo ? <Badge tone="amber">{t('p7.demo')}</Badge> : <Link to={`/practice/result/${r.id}`}>{t('res.view')}</Link>}</td>
                 </tr>
               ))}
             </tbody>

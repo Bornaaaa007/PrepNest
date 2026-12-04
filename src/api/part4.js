@@ -132,18 +132,20 @@ export async function getAnalytics(user) {
   const mistakes = await getMistakes(user.id);
   const unlocked = results.length >= ANALYTICS_MIN.mcq && interviews.length >= ANALYTICS_MIN.interview;
 
-  const topic = {}; const diff = { easy: [0, 0], medium: [0, 0], hard: [0, 0] };
+  const topic = {}; const diff = { easy: [0, 0], medium: [0, 0], hard: [0, 0] }; const typ = {};
   let timeSum = 0; let qCount = 0;
   results.forEach((r) => {
     timeSum += r.timeSec || 0; qCount += r.total;
     r.items.forEach((i) => {
       const q = r.demoItems ? i.q : getQuestion(i.id); if (!q) return;
+      const ty = i.type || q.type || 'mcq'; const tt = typ[ty] || (typ[ty] = [0, 0]); tt[1]++; if (i.correct) tt[0]++;
       const k = q.subject; topic[k] = topic[k] || [0, 0]; topic[k][1]++; if (i.correct) topic[k][0]++;
       const d = diff[q.difficulty] || (diff[q.difficulty] = [0, 0]); d[1]++; if (i.correct) d[0]++;
     });
   });
   const topics = Object.entries(topic).map(([subject, [c, n]]) => ({ subject, pct: Math.round((c / n) * 100), n })).sort((a, b) => b.pct - a.pct);
   const difficulty = Object.entries(diff).filter(([, v]) => v[1]).map(([k, [c, n]]) => ({ level: k, pct: Math.round((c / n) * 100), n }));
+  const byType = ['mcq', 'short', 'open'].filter((k) => typ[k]).map((k) => ({ type: k, pct: Math.round((typ[k][0] / typ[k][1]) * 100), n: typ[k][1] }));
   const trend = [...results].reverse().map((r) => ({ at: r.finishedAt, pct: Math.round((r.correct / r.total) * 100) }));
   const mcqAvg = results.length ? Math.round(trend.reduce((a, b) => a + b.pct, 0) / trend.length) : null;
 
@@ -158,11 +160,12 @@ export async function getAnalytics(user) {
   };
   const intAvg = avgOf((r) => r.overall);
   const levelBonus = { ready: 0, needs: -5, not: -12 }[user.prep?.readiness?.level] ?? 0;
+  const lvAdj = { fresher: 0, junior: -3, mid: -6 }[user.prep?.level] ?? 0; // FR-8.6: higher expectations at higher levels
   const parts = [mcqAvg, intAvg].filter((x) => x != null);
-  const readiness = parts.length ? clamp(Math.round(parts.reduce((a, b) => a + b, 0) / parts.length) + levelBonus) : null;
+  const readiness = parts.length ? clamp(Math.round(parts.reduce((a, b) => a + b, 0) / parts.length) + levelBonus + lvAdj) : null;
   const rw = getRewards(user);
   return {
-    unlocked, counts: { mcq: results.length, interview: interviews.length }, topics, difficulty, trend,
+    unlocked, counts: { mcq: results.length, interview: interviews.length }, topics, difficulty, byType, trend,
     interviewTrend: [...interviews].reverse().map((r) => ({ at: r.finishedAt, pct: r.overall })),
     avgSecPerQ: qCount ? Math.round(timeSum / qCount) : null, mcqAvg, intAvg, skills, readiness,
     mistakes: mistakes.length, streak: rw.streak, coins: rw.balance, canClaim: canClaim(user),
@@ -174,7 +177,8 @@ export async function getAnalytics(user) {
 export async function seedAnalyticsDemo(user) {
   await delay(400);
   const track = user.prep?.track;
-  let pool = questions.filter((q) => !track || q.tracks.includes(track)); if (pool.length < 10) pool = questions;
+  const mcqs = questions.filter((q) => (q.type || 'mcq') === 'mcq'); // demo sessions use options and answers
+  let pool = mcqs.filter((q) => !track || q.tracks.includes(track)); if (pool.length < 10) pool = mcqs;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const bias = {}; [...new Set(pool.map((q) => q.subject))].forEach((s) => { bias[s] = rnd(0.35, 0.9); });
   const rKey = `vm_results_${user.id}`; const iKey = `vm_interviews_${user.id}`;
@@ -227,7 +231,7 @@ export async function clearNotifications(userId) { write(nKey(userId), []); }
 /** Looks at the account and creates any notification that is due. Call it when the app loads or the user opens the bell. */
 export async function syncNotifications(user) {
   const id = user.id; const today = new Date().toISOString().slice(0, 10);
-  pushNotification(id, { key: 'welcome', type: 'system', title: { en: 'Welcome to VivaMaze', bn: 'ভিভামেজে স্বাগতম' }, body: { en: 'Notifications about your sessions, rewards and plan appear here.', bn: 'আপনার সেশন, রিওয়ার্ড ও প্ল্যান সম্পর্কিত নোটিফিকেশন এখানে দেখা যাবে।' } });
+  pushNotification(id, { key: 'welcome', type: 'system', title: { en: 'Welcome to PrepNest', bn: 'ভিভামেজে স্বাগতম' }, body: { en: 'Notifications about your sessions, rewards and plan appear here.', bn: 'আপনার সেশন, রিওয়ার্ড ও প্ল্যান সম্পর্কিত নোটিফিকেশন এখানে দেখা যাবে।' } });
   if (user.role === 'org') {
     const students = await listStudentsV2(user);
     students.filter((s) => !s.demo).forEach((s) => pushNotification(id, { key: `joined_${s.id}`, type: 'student', title: { en: 'New student joined', bn: 'নতুন শিক্ষার্থী যুক্ত হয়েছে' }, body: { en: `${s.name} joined with code ${s.code}.`, bn: `${s.name} কোড ${s.code} দিয়ে যুক্ত হয়েছে।` }, link: '/org' }));
@@ -330,6 +334,11 @@ export async function seedOrgDemo(orgUser) {
 export async function clearOrgDemo(orgId) { localStorage.removeItem(`vm_demo_students_${orgId}`); }
 export const hasOrgDemo = (orgId) => read(`vm_demo_students_${orgId}`, []).length > 0;
 
+/** Profile summary for organizations. Only built when the student ticked "share my profile" (section 7, FR-3.2). */
+function profileView(prep) {
+  if (!prep?.targetRole) return { empty: true };
+  return { role: prep.targetRole, level: prep.level, fit: prep.fit, skills: prep.skills || [], extra: prep.extraSkills || [], education: (prep.education || []).map((e) => ({ degree: e.degree, field: e.field })) };
+}
 /** Consent-limited view of every student (real + demo): scores and summaries only, never raw audio/video (section 7). */
 export async function listStudentsV2(orgUser) {
   const codes = new Set(read('vm_codes', []).filter((c) => c.orgId === orgUser.id).map((c) => c.code));
@@ -342,6 +351,7 @@ export async function listStudentsV2(orgUser) {
     const trend = [...results].reverse().map((r) => ({ at: r.finishedAt, pct: Math.round((r.correct / r.total) * 100) }));
     const lastAt = Math.max(results[0]?.finishedAt || 0, ints[0]?.finishedAt || 0) || null;
     return {
+      profile: u.shareProfile ? profileView(u.prep) : null,
       id: u.id, demo: false, name: u.name, code: u.org.code, joinedAt: u.org.joinedAt, lastAt, sessions: results.length,
       accuracy: trend.length ? Math.round(trend.reduce((a, b) => a + b.pct, 0) / trend.length) : null, trend,
       topics: Object.fromEntries(Object.entries(topic).map(([k, [c, n]]) => [k, Math.round((c / n) * 100)])),

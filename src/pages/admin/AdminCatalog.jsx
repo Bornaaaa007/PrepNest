@@ -30,7 +30,7 @@ export default function AdminCatalog() {
       </div>
     </div>
   );
-  const add = (kind, parentId) => <Button size="small" onClick={() => setM({ kind, parentId, item: { en: '', bn: '', ...(kind === 'employer' || kind === 'designation' ? { track: 'bcs' } : {}) } })}>{t('p5.cat.add')}</Button>;
+  const add = (kind, parentId) => <Button size="small" onClick={() => setM({ kind, parentId, item: { en: '', bn: '', ...(kind === 'employer' || kind === 'designation' ? { track: 'tech' } : {}) } })}>{t('p5.cat.add')}</Button>;
 
   return (
     <>
@@ -93,7 +93,7 @@ function ItemModal({ m, t, onClose, onSaved, actor }) {
       actions={<><Button variant="secondary" onClick={onClose}>{t('p4.cancel')}</Button><Button onClick={save}>{t('p5.save')}</Button></>}>
       <Field label={t('p5.cat.en')} value={it.en} error={err} onChange={(e) => setIt({ ...it, en: e.target.value })} />
       <Field label={t('p5.cat.bn')} value={it.bn} onChange={(e) => setIt({ ...it, bn: e.target.value })} />
-      {hasTrack && <Field as="select" label={t('p5.cat.track')} hint={t('p5.cat.track.hint')} value={it.track} onChange={(e) => setIt({ ...it, track: e.target.value })}><option value="bcs">BCS</option><option value="bank">Bank / SOE</option><option value="tech">Tech</option></Field>}
+      {hasTrack && <Field as="select" label={t('p5.cat.track')} hint={t('p5.cat.track.hint')} value={it.track} onChange={(e) => setIt({ ...it, track: e.target.value })}><option value="tech">Tech</option></Field>}
     </Modal>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import * as p4 from '../api/part4';
 import { SECTIONS, listening, reading, speaking, writing } from '../data/ielts';
@@ -7,6 +7,7 @@ import { Badge, Button, EmptyState, Loading, ProgressBar } from '../components/u
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
+import ListeningPlayer from '../components/ListeningPlayer';
 
 const Disclaimer = () => { const { t } = useI18n(); return <p className="muted" style={{ fontSize: '.85rem' }}>{t('p4.ie.disclaimer')}</p>; };
 const fmtTime = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -139,31 +140,18 @@ function ObjectiveRunner({ section, mock }) {
   const test = (section === 'listening' ? listening : reading)[0];
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
-  const [plays, setPlays] = useState(0);
-  const [speaking_, setSpeaking] = useState(false);
+  const [noAudio, setNoAudio] = useState(false);
+  const cannotPlay = useCallback(() => setNoAudio(true), []);
   const save = useSave(section, mock);
-  const tts = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
   const submit = async () => {
     if (result) return;
-    window.speechSynthesis?.cancel();
     const g = p4.gradeObjective(test, answers);
     setResult(g);
     await save(g.band, `${g.correct}/${g.total}`);
   };
   const left = useCountdown(test.minutes * 60, submit, !result);
 
-  const play = () => {
-    if (!tts || plays >= 2) return;
-    setPlays(plays + 1); setSpeaking(true);
-    const synth = window.speechSynthesis; synth.cancel();
-    test.script.forEach(([who, line], i) => {
-      const u = new SpeechSynthesisUtterance(line); u.lang = 'en-GB'; u.rate = 0.92; u.pitch = who === 'A' ? 1 : 1.35;
-      if (i === test.script.length - 1) u.onend = () => setSpeaking(false);
-      synth.speak(u);
-    });
-  };
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
   const set = (id, v) => !result && setAnswers((a) => ({ ...a, [id]: v }));
   const answered = Object.keys(answers).length;
 
@@ -172,7 +160,7 @@ function ObjectiveRunner({ section, mock }) {
     return (
       <div key={q.id} className="panel" style={r ? { borderLeft: `6px solid ${r.correct ? 'var(--green-700)' : 'var(--red)'}` } : undefined}>
         <p style={{ marginTop: 0 }}><b>{n + 1}.</b> {q.text}</p>
-        {q.type === 'fill' && <input className="input" aria-label={`Answer ${n + 1}`} value={answers[q.id] || ''} disabled={!!result} onChange={(e) => set(q.id, e.target.value)} />}
+        {q.type === 'fill' && <input className="input" aria-label={t('p7.ui.answer', { n: n + 1 })} value={answers[q.id] || ''} disabled={!!result} onChange={(e) => set(q.id, e.target.value)} />}
         {q.type === 'mcq' && <div className="option-list">{q.options.map((o, i) => <button key={i} className={`choice ${answers[q.id] === i ? 'selected' : ''}`} onClick={() => set(q.id, i)}>{'ABCD'[i]}. {o}</button>)}</div>}
         {q.type === 'tfng' && <div className="row">{['true', 'false', 'ng'].map((v) => <button key={v} className={`btn small ${answers[q.id] === v ? '' : 'secondary'}`} onClick={() => set(q.id, v)}>{t(`p4.ie.${v}`)}</button>)}</div>}
         {r && !r.correct && <p style={{ margin: '.6rem 0 0', color: 'var(--red)' }}>{t('p4.ie.correct')}: <b>{q.type === 'fill' ? q.answers[0] : q.type === 'mcq' ? q.options[q.answer] : t(`p4.ie.${q.answer}`)}</b></p>}
@@ -197,8 +185,8 @@ function ObjectiveRunner({ section, mock }) {
       {section === 'listening' ? (
         <div className="panel rule stack">
           <strong>{tr(test.title)}</strong>
-          {tts ? <div className="row"><Button onClick={play} disabled={plays >= 2 || speaking_ || !!result}>{speaking_ ? t('p4.ie.playing') : t('p4.ie.play', { n: 2 - plays })}</Button><span className="muted">{t('p4.ie.play.hint')}</span></div> : <p>{t('p4.ie.notts')}</p>}
-          {(result || !tts) && <details open={!tts}><summary>{t('p4.ie.transcript')}</summary>{test.script.map(([w, l], i) => <p key={i} style={{ margin: '.3rem 0' }}><b>{w}:</b> {l}</p>)}</details>}
+          <ListeningPlayer test={test} disabled={!!result} onUnavailable={cannotPlay} />
+          {(result || noAudio) && <details open={noAudio}><summary>{t('p4.ie.transcript')}</summary>{test.script.map(([w, l], i) => <p key={i} style={{ margin: '.3rem 0' }}><b>{w}:</b> {l}</p>)}</details>}
         </div>
       ) : (
         <div className="panel rule"><h3 style={{ marginTop: 0 }}>{tr(test.title)}</h3>{test.passage.map((p, i) => <p key={i}><b>{String.fromCharCode(65 + i)}</b> {p}</p>)}</div>

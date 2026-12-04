@@ -3,9 +3,10 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { syncNotifications, unreadCount } from '../api/part4';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
+import NavIcon from './NavIcon';
 
-/** Navbar bell. Re-checks for due notifications on every page change. */
-export default function NotificationBell() {
+/** Notifications link with unread count. Re-checks for due notifications on every page change. */
+export default function NotificationBell({ withLabel }) {
   const { user } = useAuth();
   const { t } = useI18n();
   const loc = useLocation();
@@ -16,8 +17,10 @@ export default function NotificationBell() {
   }, [user, loc.pathname]);
   if (!user) return null;
   return (
-    <NavLink to="/notifications" aria-label={t('p4.nt.h') + (n ? ` (${n})` : '')} style={{ position: 'relative' }}>
-      🔔{n > 0 && <span className="badge red" style={{ marginInlineStart: 4 }}>{n > 9 ? '9+' : n}</span>}
+    <NavLink to="/notifications" className={withLabel ? 'side-link' : 'top-bell'} aria-label={t('p4.nt.h') + (n ? ` (${n})` : '')}>
+      <NavIcon name="bell" />
+      {withLabel && <span>{t('p4.nt.h')}</span>}
+      {n > 0 && <span className="badge red">{n > 9 ? '9+' : n}</span>}
     </NavLink>
   );
 }

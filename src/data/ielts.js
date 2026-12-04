@@ -5,7 +5,8 @@ export const listening = [{
   id: 'L1',
   title: { en: 'Sports centre membership', bn: 'স্পোর্টস সেন্টারের সদস্যপদ' },
   minutes: 10,
-  // Played with the browser's text-to-speech in the demo. Real build: recorded audio files.
+  // If public/audio/ielts-L1.mp3 exists it is played; otherwise the browser reads the script.
+  audio: '/audio/ielts-L1.mp3',
   script: [
     ['A', 'Good morning, Riverside Community Centre, how can I help?'],
     ['B', "Hi, I'd like to join the swimming club."],
