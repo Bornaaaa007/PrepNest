@@ -23,6 +23,7 @@ export default function InterviewReport() {
   const [r, setR] = useState(undefined);
   const [rating, setRating] = useState(null);
   const [video, setVideo] = useState(() => recordings.get(id) || null);
+  const [flagNote, setFlagNote] = useState('');
   useEffect(() => { getInterviewReport(user.id, id).then((x) => { setR(x); setRating(x?.rating ?? null); }); }, [id, user.id]);
 
   if (r === undefined) return <Loading />;
@@ -31,7 +32,6 @@ export default function InterviewReport() {
   const d = r.delivery;
   const emp = findEmployer(r.employer); const des = findDesignation(r.employer, r.designation);
   const answered = r.answers.filter((a) => !a.skipped);
-  const [flagNote, setFlagNote] = useState('');
   const sendFlag = async () => { await flagInterview(user.id, id, flagNote); setR({ ...r, flag: { note: flagNote, at: Date.now() } }); };
   const rate = async (n) => { setRating(n); await rateInterview(user.id, id, n); };
   const dropVideo = () => { URL.revokeObjectURL(video); recordings.delete(id); setVideo(null); };
@@ -60,7 +60,7 @@ export default function InterviewReport() {
           <Metric label={t('p3.rep.fillers')} value={d.fillers} />
           <Metric label={t('p3.rep.repeats')} value={d.repeats} />
           <Metric label={t('p3.rep.pauses')} value={d.pauses} sub={t('p3.rep.pauses.sub')} />
-          <Metric label={t('p3.rep.posture')} value={d.posture == null ? t('p3.rep.off') : `${d.posture}%`} sub={d.posture != null ? t('p3.rep.alerts', { n: d.alerts }) : t('p3.rep.audiosub')} />
+          <Metric label={t('p3.rep.posture')} value={d.posture == null ? t('p3.rep.off') : `${d.posture}%`} sub={d.posture != null ? t('p3.rep.alerts', { n: d.alerts }) : r.audioOnly ? t('p3.rep.audiosub') : t('p7.rep.posture.none')} />
         </div>
         {d.grammar != null && (
           <div className="stack" style={{ marginTop: '1.2rem' }}>

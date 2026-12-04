@@ -220,6 +220,8 @@ export default function InterviewRoom() {
     enabled: !!stream && !!s && !s.audioOnly && ['asking', 'answering', 'paused'].includes(phase),
     active: ['asking', 'answering'].includes(phase),
   }, detect);
+  // Remember (in the saved session) that the detector really ran, so the report can say "not measured" instead of a false 100%.
+  useEffect(() => { if (posture.status === 'on') setS((p) => (p && !p.postureOk ? { ...p, postureOk: true } : p)); }, [posture.status]);
 
   if (!s || phase === 'loading') return <Loading />;
   if (phase === 'finishing') return <div className="center-screen stack" style={{ textAlign: 'center' }}><span className="spinner" /><p role="status">{t('p3.room.finishing')}</p></div>;

@@ -21,4 +21,6 @@ export default {
   'p7.ui.answer': 'Answer {n}',
   'p7.load.fail': 'This page could not load. Check your connection and try again.',
   'p7.load.retry': 'Try again',
+  'p7.rep.posture.none': 'Posture check did not run, so it is not scored',
+  'p7.load.crash': 'Something went wrong while showing this page. Your data is safe. Please try again.',
 };

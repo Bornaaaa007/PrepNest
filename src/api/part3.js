@@ -129,7 +129,8 @@ function analyseDelivery(session, answers) {
   for (let i = 1; i < toks.length; i++) if (toks[i] === toks[i - 1] && toks[i].length > 1) repeats++;
   const pauses = answers.filter((a) => (a.delaySec || 0) > 6).length;
   const alerts = session.alerts.length;
-  const posture = session.audioOnly ? null : clamp(100 - alerts * 8, 30, 100);
+  // Posture is scored only if the detector really ran (postureOk) or the demo buttons raised alerts. Otherwise "not measured", never a fake 100%.
+  const posture = session.audioOnly || !(session.postureOk || alerts > 0) ? null : clamp(100 - alerts * 8, 30, 100);
   let pace = null;
   if (wpm) pace = wpm < 90 ? 'slow' : wpm > 180 ? 'fast' : 'good';
 
