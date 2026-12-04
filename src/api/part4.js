@@ -173,35 +173,127 @@ export async function getAnalytics(user) {
   };
 }
 
-/** Demo only: fills the account with 6 MCQ sessions + 5 interviews so the full analytics dashboard can be previewed. */
+/** Small seeded random generator, so the same account always gets the same demo numbers (the demo looks identical every time you present it). */
+function seededRandom(seed) {
+  let h = 1779033703 ^ String(seed).length;
+  for (let i = 0; i < String(seed).length; i++) { h = Math.imul(h ^ String(seed).charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  return () => {
+    h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Demo only: fills the account with a realistic 5-week history so the whole analytics dashboard can be previewed.
+ * - 14 MCQ sessions (20 questions each) + 4 written sessions (2 short, 2 open-ended, 10 answers each), 7 mock interviews
+ * - accuracy and interview scores rise over time, time per question falls, two strong topics and two weak topics,
+ *   easy > medium > hard, and a Mistake Notebook with a few questions
+ * Running it again replaces the earlier demo data instead of adding to it. Numbers are the same on every run for the same account.
+ */
 export async function seedAnalyticsDemo(user) {
   await delay(400);
-  const track = user.prep?.track;
+  const rnd = seededRandom(user.id);
+  const between = (a, b) => a + rnd() * (b - a);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
   const mcqs = questions.filter((q) => (q.type || 'mcq') === 'mcq'); // demo sessions use options and answers
+  const track = user.prep?.track;
   let pool = mcqs.filter((q) => !track || q.tracks.includes(track)); if (pool.length < 10) pool = mcqs;
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  const bias = {}; [...new Set(pool.map((q) => q.subject))].forEach((s) => { bias[s] = rnd(0.35, 0.9); });
-  const rKey = `vm_results_${user.id}`; const iKey = `vm_interviews_${user.id}`;
-  const results = Array.from({ length: 6 }, (_, n) => {
-    const picks = [...pool].sort(() => Math.random() - 0.5).slice(0, 10);
-    const items = picks.map((q) => { const ok = Math.random() < Math.min(bias[q.subject] + n * 0.03, 0.95); return { id: q.id, q: { subject: q.subject, difficulty: q.difficulty }, picked: ok ? q.answer : (q.answer + 1) % 4, correct: ok, skipped: false }; });
+  const subjects = shuffle([...new Set(pool.map((q) => q.subject))]);
+  const weakN = subjects.length >= 6 ? 2 : 1; const strongN = subjects.length >= 5 ? 2 : 1;
+  const base = {}; // starting skill per subject: first ones strong, last ones weak, the rest in the middle
+  subjects.forEach((s, i) => { base[s] = i < strongN ? 0.7 : i >= subjects.length - weakN ? 0.3 : between(0.45, 0.6); });
+  const diffAdj = { easy: 0.2, medium: 0, hard: -0.2 };
+  // How likely a question is answered correctly. Used only to decide WHICH questions are right; HOW MANY are right follows the target accuracy line below.
+  const chance = (q) => base[q.subject] + (diffAdj[q.difficulty] ?? 0) + rnd() * 0.7;
+  const accLine = (t) => lerp(56, 88, t); // target accuracy (%) from the first session to the latest
+  const markCorrect = (items, chanceOf, pct) => { // the k most likely answers are right, so the session hits its target and topic / difficulty differences still show
+    const k = Math.round((pct / 100) * items.length);
+    [...items].sort((a, b) => chanceOf(b) - chanceOf(a)).forEach((it, i) => { it.correct = i < k; });
+  };
+
+  const MCQ_N = 14; const WRITTEN = ['short', 'open', 'short', 'open']; const Q_PER = 20; const W_PER = 10;
+  const when = (t, spread = 35) => Date.now() - Math.round((1 - t) * spread * DAY + between(0, 0.5) * DAY) - 3600e3;
+  const rKey = `vm_results_${user.id}`; const iKey = `vm_interviews_${user.id}`; const mKey = `vm_mistakes_${user.id}`; const dmKey = `vm_demo_mistakes_${user.id}`;
+  const missed = [];
+
+  const mcqSessions = Array.from({ length: MCQ_N }, (_, n) => {
+    const t = n / (MCQ_N - 1);
+    // spread the questions over all subjects so every topic gets enough answers
+    const order = shuffle(subjects); const used = new Set();
+    const picks = Array.from({ length: Q_PER }, (_, k) => {
+      const subj = order[k % order.length]; const options = pool.filter((q) => q.subject === subj && !used.has(q.id));
+      const q = options.length ? options[Math.floor(rnd() * options.length)] : pool[Math.floor(rnd() * pool.length)];
+      used.add(q.id); return q;
+    });
+    const items = picks.map((q) => ({ id: q.id, type: 'mcq', q: { subject: q.subject, difficulty: q.difficulty }, correct: false, skipped: false, points: 0, _q: q }));
+    markCorrect(items, (it) => chance(it._q), accLine(t) + between(-2, 2));
+    items.forEach((it) => {
+      const q = it._q; delete it._q;
+      it.points = it.correct ? 1 : 0; it.picked = it.correct ? q.answer : (q.answer + 1 + Math.floor(rnd() * 3)) % 4;
+      if (!it.correct && n >= MCQ_N - 3) missed.push(q.id);
+    });
+    const correct = items.filter((i) => i.correct).length; const skipped = 0;
+    return {
+      id: uid('demo'), userId: user.id, mode: n % 4 === 3 ? 'exam' : 'practice', type: 'mcq', label: 'Demo session', retry: false,
+      total: Q_PER, correct, wrong: Q_PER - correct - skipped, skipped, score: correct, negative: false,
+      byType: { mcq: { total: Q_PER, correct, points: correct } },
+      timeSec: Math.round(Q_PER * (lerp(48, 34, t) + between(-3, 3))), // answers get faster over time
+      items, demo: true, demoItems: true, finishedAt: when(t),
+    };
+  });
+
+  const writtenSessions = WRITTEN.map((type, n) => {
+    const t = 0.25 + (n / (WRITTEN.length - 1)) * 0.65; // written sessions sit in the middle and late part of the timeline
+    const wid = type === 'short' ? 'qw_1' : 'qw_2'; const ref = getQuestion(wid); const rubric = ref?.rubric || [];
+    const items = Array.from({ length: W_PER }, () => {
+      const q = pool[Math.floor(rnd() * pool.length)];
+      return { id: wid, type, q: { subject: q.subject, difficulty: q.difficulty }, picked: 'Demo answer', correct: false, skipped: false, points: 0, _q: q };
+    });
+    markCorrect(items, (it) => chance(it._q), accLine(t) - (type === 'short' ? 2 : 6) + between(-1, 1)); // written answers score a little lower than MCQs
+    items.forEach((it) => {
+      delete it._q;
+      const score = Math.round(it.correct ? between(66, 92) : between(28, 58));
+      it.points = score / 100; it.grade = { score, verdict: it.correct ? 'correct' : 'weak', criteria: rubric.map((text, k) => ({ text, met: it.correct ? true : k === 0 })), correct: it.correct };
+    });
     const correct = items.filter((i) => i.correct).length;
-    return { id: uid('demo'), userId: user.id, mode: n % 2 ? 'exam' : 'practice', label: 'Demo session', retry: false, total: 10, correct, wrong: 10 - correct, skipped: 0, score: correct, negative: false, timeSec: Math.round(rnd(250, 600)), items, demo: true, demoItems: true, finishedAt: Date.now() - (6 - n) * 2 * DAY };
-  }).reverse();
-  const interviews = Array.from({ length: 5 }, (_, n) => ({
-    id: uid('demoint'), userId: user.id, demo: true, finishedAt: Date.now() - (5 - n) * 3 * DAY, lang: n % 2 ? 'bn' : 'en', overall: Math.round(rnd(48, 62) + n * 5),
-    answers: [{ question: { kind: 'cv' }, scores: { overall: Math.round(rnd(45, 80)) } }, { question: { kind: 'tech' }, scores: { overall: Math.round(rnd(40, 85)) } }],
-    delivery: { pace: n > 1 ? 'good' : 'slow', posture: Math.round(rnd(65, 95)), fluency: n % 2 ? null : Math.round(rnd(55, 85)) },
-    tech: { total: 4, correct: 1 + (n % 3), acceptable: 1 }, rating: null,
-  })).reverse();
-  write(rKey, [...results, ...read(rKey, [])].sort((a, b) => b.finishedAt - a.finishedAt));
-  write(iKey, [...interviews, ...read(iKey, [])].sort((a, b) => b.finishedAt - a.finishedAt));
+    return {
+      id: uid('demo'), userId: user.id, mode: 'practice', type, label: 'Demo session', retry: false,
+      total: W_PER, correct, wrong: W_PER - correct, skipped: 0, score: Math.round(items.reduce((a, i) => a + i.points, 0) * 100) / 100, negative: false,
+      byType: { [type]: { total: W_PER, correct, points: items.reduce((a, i) => a + i.points, 0) } },
+      timeSec: W_PER * Math.round(between(60, 100)), items, demo: true, demoItems: true, finishedAt: when(t, 30),
+    };
+  });
+
+  const INT_N = 7;
+  const interviews = Array.from({ length: INT_N }, (_, n) => {
+    const t = n / (INT_N - 1); const overall = Math.round(lerp(58, 86, t) + between(-2, 2));
+    const part = (kind, spread) => ({ question: { kind }, scores: { overall: Math.round(Math.max(30, Math.min(97, overall + between(-spread, spread)))) } });
+    return {
+      id: uid('demoint'), userId: user.id, demo: true, finishedAt: when(t, 34), lang: n % 3 === 2 ? 'bn' : 'en', overall,
+      answers: [part('cv', 8), part('tech', 9), part('tech', 9), part('cv', 8)],
+      delivery: { pace: n >= 2 ? 'good' : 'slow', posture: Math.round(lerp(64, 90, t) + between(-2, 2)), fluency: n % 3 === 2 ? null : Math.round(lerp(58, 84, t) + between(-2, 2)) },
+      tech: { total: 4, correct: Math.round(lerp(1.4, 3.2, t)), acceptable: 1 }, rating: null,
+    };
+  });
+
+  const keep = (r) => !r.demo; // run twice and you still get one clean set
+  write(rKey, [...mcqSessions, ...writtenSessions, ...read(rKey, []).filter(keep)].sort((a, b) => b.finishedAt - a.finishedAt));
+  write(iKey, [...interviews, ...read(iKey, []).filter(keep)].sort((a, b) => b.finishedAt - a.finishedAt));
+  const demoMistakes = [...new Set(missed)].slice(0, 8); // a few wrong answers from the latest sessions for the Mistake Notebook
+  write(dmKey, demoMistakes);
+  write(mKey, [...new Set([...read(mKey, []), ...demoMistakes])]);
   return true;
 }
 export async function clearAnalyticsDemo(user) {
   write(`vm_results_${user.id}`, read(`vm_results_${user.id}`, []).filter((r) => !r.demo));
   write(`vm_interviews_${user.id}`, read(`vm_interviews_${user.id}`, []).filter((r) => !r.demo));
+  const demoM = new Set(read(`vm_demo_mistakes_${user.id}`, []));
+  write(`vm_mistakes_${user.id}`, read(`vm_mistakes_${user.id}`, []).filter((id) => !demoM.has(id)));
+  localStorage.removeItem(`vm_demo_mistakes_${user.id}`);
 }
+  
 
 // =====================================================================
 // 3. Notifications (section 4.11). Delivered in-app here; email/SMS are sent by the real backend.
@@ -231,7 +323,7 @@ export async function clearNotifications(userId) { write(nKey(userId), []); }
 /** Looks at the account and creates any notification that is due. Call it when the app loads or the user opens the bell. */
 export async function syncNotifications(user) {
   const id = user.id; const today = new Date().toISOString().slice(0, 10);
-  pushNotification(id, { key: 'welcome', type: 'system', title: { en: 'Welcome to PrepNest', bn: 'ভিভামেজে স্বাগতম' }, body: { en: 'Notifications about your sessions, rewards and plan appear here.', bn: 'আপনার সেশন, রিওয়ার্ড ও প্ল্যান সম্পর্কিত নোটিফিকেশন এখানে দেখা যাবে।' } });
+  pushNotification(id, { key: 'welcome', type: 'system', title: { en: 'Welcome to PrepNest', bn: 'প্রেপনেস্টে স্বাগতম' }, body: { en: 'Notifications about your sessions, rewards and plan appear here.', bn: 'আপনার সেশন, রিওয়ার্ড ও প্ল্যান সম্পর্কিত নোটিফিকেশন এখানে দেখা যাবে।' } });
   if (user.role === 'org') {
     const students = await listStudentsV2(user);
     students.filter((s) => !s.demo).forEach((s) => pushNotification(id, { key: `joined_${s.id}`, type: 'student', title: { en: 'New student joined', bn: 'নতুন শিক্ষার্থী যুক্ত হয়েছে' }, body: { en: `${s.name} joined with code ${s.code}.`, bn: `${s.name} কোড ${s.code} দিয়ে যুক্ত হয়েছে।` }, link: '/org' }));
