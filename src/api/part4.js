@@ -323,7 +323,7 @@ export async function clearNotifications(userId) { write(nKey(userId), []); }
 /** Looks at the account and creates any notification that is due. Call it when the app loads or the user opens the bell. */
 export async function syncNotifications(user) {
   const id = user.id; const today = new Date().toISOString().slice(0, 10);
-  pushNotification(id, { key: 'welcome', type: 'system', title: { en: 'Welcome to PrepNest', bn: 'ভিভামেজে স্বাগতম' }, body: { en: 'Notifications about your sessions, rewards and plan appear here.', bn: 'আপনার সেশন, রিওয়ার্ড ও প্ল্যান সম্পর্কিত নোটিফিকেশন এখানে দেখা যাবে।' } });
+  pushNotification(id, { key: 'welcome', type: 'system', title: { en: 'Welcome to PrepNest', bn: 'প্রেপনেস্টে স্বাগতম' }, body: { en: 'Notifications about your sessions, rewards and plan appear here.', bn: 'আপনার সেশন, রিওয়ার্ড ও প্ল্যান সম্পর্কিত নোটিফিকেশন এখানে দেখা যাবে।' } });
   if (user.role === 'org') {
     const students = await listStudentsV2(user);
     students.filter((s) => !s.demo).forEach((s) => pushNotification(id, { key: `joined_${s.id}`, type: 'student', title: { en: 'New student joined', bn: 'নতুন শিক্ষার্থী যুক্ত হয়েছে' }, body: { en: `${s.name} joined with code ${s.code}.`, bn: `${s.name} কোড ${s.code} দিয়ে যুক্ত হয়েছে।` }, link: '/org' }));
