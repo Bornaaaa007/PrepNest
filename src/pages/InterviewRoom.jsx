@@ -217,7 +217,7 @@ export default function InterviewRoom() {
     } else if (alertsOn && fromDemo) toast(t('p3.room.limited'));
   };
   const posture = usePostureDetector(videoRef, {
-    enabled: !!stream && !!s && !s.audioOnly && ['asking', 'answering', 'paused'].includes(phase),
+    enabled: false, // posture check is switched off until the Dec 11 build phase; restore: !!stream && !!s && !s.audioOnly && ['asking', 'answering', 'paused'].includes(phase)
     active: ['asking', 'answering'].includes(phase),
   }, detect);
   // Remember (in the saved session) that the detector really ran, so the report can say "not measured" instead of a false 100%.
