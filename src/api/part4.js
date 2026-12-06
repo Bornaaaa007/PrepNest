@@ -59,57 +59,14 @@ const LINKERS = ['however', 'moreover', 'furthermore', 'in addition', 'on the ot
 const wc = (s) => (s.trim().match(/[\p{L}\p{N}'-]+/gu) || []).length;
 
 /** Heuristic estimate against the four IELTS writing criteria. */
-export async function gradeWriting(task, text) {
-  await delay(900);
-  const words = wc(text);
-  const lower = text.toLowerCase();
-  const paras = text.split(/\n\s*\n/).filter((p) => p.trim()).length;
-  const sentences = text.split(/[.!?]+/).filter((s) => s.trim());
-  const toks = lower.match(/[a-z']+/g) || [];
-  const diversity = new Set(toks).size / Math.max(toks.length, 1);
-  const long = toks.filter((w) => w.length >= 8).length / Math.max(toks.length, 1);
-  const linkers = LINKERS.filter((l) => lower.includes(l)).length;
-  const keyHits = task.keys.filter((k) => lower.includes(k)).length / task.keys.length;
-  const issues = [...new Set(GRAMMAR.filter(([re]) => re.test(text)).map(([, k]) => k))];
-  const avgLen = words / Math.max(sentences.length, 1);
-  const lenFactor = Math.min(words / task.minWords, 1);
-  const cap = 1 + lenFactor * 8; // very short answers cannot score high on any criterion
-  const q = (v) => roundBand(clamp(Math.min(v, cap), 1, 9));
-  const tr = q(2.5 + lenFactor * 3 + keyHits * 3 + (task.minWords === 250 && /(in my opinion|i believe|i think|i agree|i disagree)/.test(lower) ? 0.5 : 0));
-  const cc = q(2.5 + Math.min(paras, 4) * 0.7 + Math.min(linkers, 5) * 0.55 + lenFactor);
-  const lr = q(3 + diversity * 4 + long * 8 + lenFactor);
-  const gra = q(7.5 - issues.length * 0.75 - (avgLen < 8 ? 1.2 : 0) - (avgLen > 32 ? 1 : 0) + (lenFactor - 1));
-  const band = roundBand((tr + cc + lr + gra) / 4);
-  const tips = [];
-  if (words < task.minWords) tips.push('short');
-  if (paras < (task.minWords === 250 ? 4 : 3)) tips.push('paras');
-  if (linkers < 3) tips.push('linkers');
-  if (diversity < 0.55) tips.push('vocab');
-  if (issues.length) tips.push('grammar');
-  if (keyHits < 0.4) tips.push('relevance');
-  return { band, criteria: { tr, cc, lr, gra }, words, issues, tips };
+export async function gradeWriting(task, text = '') {
+  await delay(900); // Round 1 prototype: fixed demo result
+  return { band: 6.5, criteria: { tr: 6.5, cc: 6.5, lr: 6.5, gra: 6.5 }, words: wc(text), issues: [], tips: ['linkers', 'vocab'] };
 }
 
-/** Heuristic speaking estimate from transcripts. confidence (0-1) comes from browser speech recognition when available. */
-export async function gradeSpeaking(answers) {
-  await delay(900);
-  const all = answers.map((a) => a.text).join(' ');
-  const words = wc(all);
-  const avgWords = words / Math.max(answers.filter((a) => a.text.trim()).length, 1);
-  const lower = all.toLowerCase();
-  const toks = lower.match(/[a-z']+/g) || [];
-  const fillers = (lower.match(/\b(um|uh|umm|er|like|you know|i mean|actually|basically)\b/g) || []).length;
-  const diversity = new Set(toks).size / Math.max(toks.length, 1);
-  const issues = [...new Set(GRAMMAR.filter(([re]) => re.test(all)).map(([, k]) => k))];
-  const conf = answers.map((a) => a.confidence).filter((c) => typeof c === 'number');
-  const cap = Math.max(2, Math.min(9, words / 12)); // very short answers cannot score high
-  const q = (v) => roundBand(clamp(Math.min(v, cap), 1, 9));
-  const fluency = q(3 + Math.min(avgWords / 40, 1.4) * 2.6 - Math.min(fillers, 8) * 0.25 + (words > 120 ? 0.5 : 0));
-  const vocabulary = q(3 + diversity * 5 + (toks.filter((w) => w.length >= 8).length / Math.max(toks.length, 1)) * 6);
-  const grammar = q(7 - issues.length * 0.8 - (avgWords < 12 ? 1 : 0));
-  const pronunciation = conf.length ? q(3 + (conf.reduce((a, b) => a + b, 0) / conf.length) * 5) : null;
-  const parts = [fluency, vocabulary, grammar, ...(pronunciation ? [pronunciation] : [])];
-  return { band: roundBand(parts.reduce((a, b) => a + b, 0) / parts.length), criteria: { fluency, vocabulary, grammar, pronunciation }, words, fillers, issues };
+export async function gradeSpeaking(answers = []) {
+  await delay(900); // Round 1 prototype: fixed demo result
+  return { band: 6.5, criteria: { fluency: 6.5, vocabulary: 6.5, grammar: 6.5, pronunciation: 6.5 }, words: wc(answers.map((a) => a.text).join(' ')), fillers: 0, issues: [] };
 }
 
 // full mock progress (FR-7.5)

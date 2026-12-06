@@ -1,6 +1,6 @@
 // Mock API for Part 3: readiness check, AI mock interview, coins and streaks.
 // Same rule as the other api files: keep function names, swap bodies for fetch() calls later.
-// NOTE: interview scoring here is a simple keyword/heuristic DEMO. The real system sends the transcript to an LLM with the rubric.
+// NOTE: Round 1 prototype. Interview scores are fixed demo values; there is no answer analysis in this build.
 import { updateUser } from './index';
 import { available, spend } from './quota';
 import { settleInvite } from './invites';
@@ -92,27 +92,11 @@ export const followUpQuestion = () => ({ ...common.followup, id: `fu_${Math.rand
 const countWords = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 const norm = (s) => s.toLowerCase();
 
-export function scoreAnswer(q, text, lang) {
+export function scoreAnswer(q, text) {
+  // Round 1 prototype: fixed demo scores. No real answer analysis happens in this build.
   const words = countWords(text);
   if (!words) return { content: 0, relevance: 0, completeness: 0, structure: 0, overall: 0, verdict: 'skipped', hints: ['skipped'] };
-  const t = norm(text);
-  const keys = [...(q.keys?.en || []), ...(q.keys?.bn || [])];
-  const hits = keys.filter((k) => t.includes(norm(k))).length;
-  const need = Math.max(3, Math.min(6, Math.ceil(keys.length / 2)));
-  const content = clamp(Math.round((hits / need) * 100));
-  const completeness = clamp(Math.round((words / (q.kind === 'followup' ? 30 : 55)) * 100));
-  const sentences = text.split(/[.!?।]+/).filter((s) => s.trim()).length;
-  const connectors = /(first|second|then|finally|because|for example|for instance|therefore|as a result|however|প্রথমে|তারপর|কারণ|উদাহরণ|অবশেষে|তাই)/i.test(text);
-  const structure = clamp(Math.round(Math.min(sentences, 4) * 18 + (connectors ? 28 : 0)));
-  const relevance = clamp(Math.round(content * 0.7 + Math.min(words, 40) * 0.75));
-  const overall = Math.round(content * 0.4 + relevance * 0.25 + completeness * 0.2 + structure * 0.15);
-  const hints = [];
-  if (words < 20) hints.push('short');
-  if (hits < 2 && q.kind === 'tech') hints.push('keywords');
-  if (!connectors && words > 25) hints.push('structure');
-  if (q.kind === 'tech' && content >= 60) hints.push('good_tech');
-  if (!hints.length) hints.push('good');
-  return { content, relevance, completeness, structure, overall, verdict: overall >= 65 ? 'correct' : overall >= 40 ? 'acceptable' : 'weak', hints };
+  return { content: 72, relevance: 75, completeness: 68, structure: 70, overall: 72, verdict: 'correct', hints: ['good'] };
 }
 
 function analyseDelivery(session, answers) {
@@ -134,15 +118,10 @@ function analyseDelivery(session, answers) {
   let pace = null;
   if (wpm) pace = wpm < 90 ? 'slow' : wpm > 180 ? 'fast' : 'good';
 
-  let grammar = null; let fluency = null; let issues = [];
-  if (session.lang === 'en' && words > 10) {
-    issues = [...new Set(GRAMMAR_RULES.filter(([re]) => re.test(all)).map(([, k]) => k))];
-    const sentences = all.split(/[.!?]+/).filter((s) => s.trim());
-    const avg = words / Math.max(sentences.length, 1);
-    const diversity = new Set(toks).size / Math.max(toks.length, 1);
-    grammar = clamp(100 - issues.length * 12 - (avg > 35 ? 10 : 0));
-    fluency = clamp(Math.round(55 + diversity * 40 - fillers * 2 - repeats * 2 + (avg >= 8 && avg <= 25 ? 8 : 0)));
-  }
+  // Round 1 prototype: fixed demo values instead of grammar analysis
+  const grammar = session.lang === 'en' && words > 10 ? 78 : null;
+  const fluency = session.lang === 'en' && words > 10 ? 74 : null;
+  const issues = [];
   return { words, wpm, pace, fillers, repeats, pauses, alerts, posture, grammar, fluency, issues, speakSecs: Math.round(speakSecs) };
 }
 
