@@ -30,7 +30,7 @@ export default {
   'legal.privacy.p2': 'You will be able to view, download and delete your data from your profile. If you join a coaching center, we will tell you exactly what it can see before you confirm.',
   'legal.privacy.p3': 'The final policy will follow applicable Bangladesh law and be reviewed before launch.',
   'legal.terms.p1': 'This page will set out the rules for using PrepNest, including account use, session quotas and payments.',
-  'legal.terms.p2': 'Practice scores and any future IELTS band estimates are for practice only and are not official results.',
+  'legal.terms.p2': 'Practice scores are for practice only and are not official results.',
   'legal.terms.p3': 'The final terms will be reviewed before launch.',
   'nf.h': 'This page does not exist', 'nf.p': 'The link may be old or mistyped.', 'nf.cta': 'Go to the home page',
 
@@ -68,7 +68,6 @@ export default {
   'onb.interview': 'Mock interview', 'onb.interview.p': 'Talk to an AI interviewer and get a detailed report.',
   'soon.badge': 'Coming soon', 'soon.cta': 'Practice MCQs instead',
   'soon.interview.h': 'AI mock interview is coming soon', 'soon.interview.p': 'We are building the AI interviewer. Meanwhile, MCQ practice is ready for you.',
-  'soon.ielts.h': 'IELTS practice is coming soon', 'soon.ielts.p': 'Listening, reading, writing and speaking practice will arrive in a later release.',
 
   'dash.hi': 'Hello, {name}', 'dash.target': 'Your target', 'dash.change': 'Change', 'dash.start': 'Start practice',
   'dash.org': 'Sessions funded by {org}', 'dash.q.mcq': 'MCQ sessions left', 'dash.q.interview': 'Mock interviews left', 'dash.mistakes': 'Questions in your Mistake Notebook',

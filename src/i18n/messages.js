@@ -12,7 +12,6 @@ const BN = {
   'Enter a phone number or email.': 'ফোন নম্বর বা ইমেইল লিখুন।',
   'Enter your verification code.': 'ভেরিফিকেশন কোড লিখুন।',
   'Item not found.': 'আইটেম পাওয়া যায়নি।',
-  'No IELTS credits left.': 'আর কোনো IELTS ক্রেডিট নেই।',
   'No account found with this phone or email.': 'এই ফোন বা ইমেইলে কোনো অ্যাকাউন্ট নেই।',
   'No free MCQ sessions left.': 'আর কোনো ফ্রি MCQ সেশন নেই।',
   'No mock interviews left.': 'আর কোনো মক ইন্টারভিউ বাকি নেই।',

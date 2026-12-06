@@ -37,7 +37,7 @@ export default function Dashboard() {
           <h1 style={{ fontSize: 'var(--step-3)', marginBottom: '.2rem' }}>{t('dash.hi', { name: user.name.split(' ')[0] })}</h1>
           <p className="muted" style={{ margin: 0 }}>{t('dash.target')}: <strong>{tr(emp)} · {tr(des)}</strong> <Link to="/onboarding">{t('dash.change')}</Link></p>
         </div>
-        <div className="row"><Button to="/practice/setup" disabled={out}>{t('dash.start')}</Button><Button to="/interview/setup" variant="secondary">{t('p3.dash.interview')}</Button><Button to="/ielts" variant="secondary">{t('p4.dash.ielts')}</Button></div>
+        <div className="row"><Button to="/practice/setup" disabled={out}>{t('dash.start')}</Button><Button to="/interview/setup" variant="secondary">{t('p3.dash.interview')}</Button></div>
       </div>
 
       {active && (

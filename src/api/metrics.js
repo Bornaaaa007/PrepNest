@@ -29,7 +29,6 @@ export async function getMetrics() {
   const personalPayers = paid.filter((p) => !p.org);
   const ofType = (type) => sessions.filter((s) => s.type === type);
   const perUser = (n) => (users.length ? Number((n / users.length).toFixed(1)) : null);
-  const ielts = real.reduce((a, u) => a + read(`vm_ielts_${u.id}`, []).length, 0);
   const seatCodes = codes.filter((c) => c.active && c.limit);
   const orgPayments = paid.filter((p) => p.org && p.planId !== 'topup');
   const buyers = [...new Set(orgPayments.map((p) => p.userId))];
@@ -44,7 +43,7 @@ export async function getMetrics() {
       perUser: users.length ? Math.round(personalPayers.reduce((a, p) => a + p.amount, 0) / users.length) : null,
       perPayer: payers.size ? Math.round(revenue / payers.size) : null,
     },
-    usage: { mcq: perUser(ofType('mcq').length), interview: perUser(ofType('interview').length), ielts: perUser(ielts), completion: pct(ofType('interview').filter((s) => s.status === 'done').length, ofType('interview').length), rating: avg(interviews.map((i) => i.rating).filter(Boolean)) },
+    usage: { mcq: perUser(ofType('mcq').length), interview: perUser(ofType('interview').length), completion: pct(ofType('interview').filter((s) => s.status === 'done').length, ofType('interview').length), rating: avg(interviews.map((i) => i.rating).filter(Boolean)) },
     orgs: { count: orgs.length, seats: pct(seatCodes.reduce((a, c) => a + c.used, 0), seatCodes.reduce((a, c) => a + c.limit, 0)), renewal: pct(buyers.filter((id) => orgPayments.filter((p) => p.userId === id).length > 1).length, buyers.length) },
     quality: { reported: pct(new Set(flags.map((f) => f.qid)).size, questions.length) },
   };

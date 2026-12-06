@@ -6,7 +6,7 @@ import { common, technical } from '../data/interviewBank';
 import { skillList, skillBank, targetRoles, roleBank, BASE_SKILLS, BASE_ROLES } from '../data/profile';
 import { PLANS } from './part2';
 import { COIN_RULES } from './part3';
-import { ORG_PLANS, TOPUP, ANALYTICS_MIN, setIeltsFree, IELTS_FREE } from './part4';
+import { ORG_PLANS, TOPUP, ANALYTICS_MIN } from './part4';
 import { setQuotas, FREE_MCQ, FREE_INTERVIEW, UNLOCK_MCQ, UNLOCK_INTERVIEW } from './index';
 
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -16,7 +16,7 @@ let base; // built-in defaults, captured before the first overlay
 export function applyLive() {
   base ||= structuredClone({
     common, technical, questions, majors, employers, PLANS, ORG_PLANS, TOPUP, COIN_RULES,
-    quotas: { freeMcq: FREE_MCQ, freeInterview: FREE_INTERVIEW, freeIelts: IELTS_FREE, unlockMcq: UNLOCK_MCQ, unlockInterview: UNLOCK_INTERVIEW },
+    quotas: { freeMcq: FREE_MCQ, freeInterview: FREE_INTERVIEW, unlockMcq: UNLOCK_MCQ, unlockInterview: UNLOCK_INTERVIEW },
   });
   const content = read('vm_adm');
   const admin = read('vm_adm2');
@@ -55,7 +55,6 @@ export function applyLive() {
   Object.assign(COIN_RULES, base.COIN_RULES, config?.coins);
   const q = { ...base.quotas, ...config?.quotas };
   setQuotas(q);
-  setIeltsFree(q.freeIelts);
   Object.assign(ANALYTICS_MIN, { mcq: q.unlockMcq, interview: q.unlockInterview });
 }
 

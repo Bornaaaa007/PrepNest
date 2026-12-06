@@ -1,12 +1,10 @@
-// Mock API for Part 4: IELTS, analytics, notifications, billing, organization portal v2.
+// Mock API for Part 4: analytics, notifications, billing, organization portal v2.
 // Same rule as the other api files: keep function names, swap bodies for fetch() calls later.
-// NOTE: IELTS writing/speaking grading here is a heuristic DEMO. The real system sends text to an LLM with the IELTS rubric.
 import { getUser, updateUser, listResults, getQuestion, getMistakes } from './index';
 import { listInterviews, getRewards, canClaim } from './part3';
 import { listOrders, PLANS } from './part2';
 import { questions } from '../data/questions';
 import { available } from './quota';
-import { rawToBand, roundBand } from '../data/ielts';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const read = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } };
@@ -17,69 +15,7 @@ const clamp = (n, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n));
 const DAY = 864e5;
 
 // =====================================================================
-// 1. IELTS (FR-7.1 to FR-7.7). IELTS credits are separate from job-prep quotas (FR-7.7).
-// =====================================================================
-export let IELTS_FREE = 3;
-export const setIeltsFree = (n) => { IELTS_FREE = n; };
-export const IELTS_PACK = { id: 'ielts-pack', en: 'IELTS pack', bn: 'আইইএলটিএস প্যাক', mcq: 0, interview: 0, ielts: 5, price: 300 };
-export const ieltsCredits = (user) => user.ieltsQuota ?? IELTS_FREE;
-
-export async function listIelts(userId) { return read(`vm_ielts_${userId}`, []); }
-
-export async function saveIelts(user, attempt) {
-  await delay(200);
-  const left = ieltsCredits(user);
-  if (left <= 0) throw fail('quota', 'No IELTS credits left.');
-  const entry = { id: uid('ie'), at: Date.now(), ...attempt };
-  write(`vm_ielts_${user.id}`, [entry, ...read(`vm_ielts_${user.id}`, [])]);
-  const updated = await updateUser(user.id, { ieltsQuota: left - 1 });
-  return { entry, user: updated };
-}
-
-export function gradeObjective(test, answers) {
-  const items = test.questions.map((q) => {
-    const a = answers[q.id];
-    let ok = false;
-    if (q.type === 'fill') ok = !!a && q.answers.includes(String(a).trim().toLowerCase());
-    else ok = a === q.answer;
-    return { id: q.id, picked: a ?? null, correct: ok };
-  });
-  const correct = items.filter((i) => i.correct).length;
-  const { raw, band } = rawToBand(correct, items.length);
-  return { items, correct, total: items.length, raw, band };
-}
-
-const GRAMMAR = [
-  [/\bi (am|was|have|think|will)\b/, 'lowercase "i"'], [/\bdont\b|\bcant\b|\bwont\b/i, 'missing apostrophe'],
-  [/\b(peoples|informations|advices|furnitures)\b/i, 'uncountable or plural noun error'],
-  [/\b(he|she|it) (have|do|go)\b/i, 'subject-verb agreement'], [/\bmore better\b|\bmost best\b/i, 'double comparative'],
-  [/ {2,}/, 'extra spaces'], [/\b(a) [aeiou]\w+/i, '"a" before a vowel sound'],
-];
-const LINKERS = ['however', 'moreover', 'furthermore', 'in addition', 'on the other hand', 'for example', 'for instance', 'as a result', 'therefore', 'in conclusion', 'firstly', 'secondly', 'finally', 'whereas', 'although', 'while', 'overall'];
-const wc = (s) => (s.trim().match(/[\p{L}\p{N}'-]+/gu) || []).length;
-
-/** Heuristic estimate against the four IELTS writing criteria. */
-export async function gradeWriting(task, text = '') {
-  await delay(900); // Round 1 prototype: fixed demo result
-  return { band: 6.5, criteria: { tr: 6.5, cc: 6.5, lr: 6.5, gra: 6.5 }, words: wc(text), issues: [], tips: ['linkers', 'vocab'] };
-}
-
-export async function gradeSpeaking(answers = []) {
-  await delay(900); // Round 1 prototype: fixed demo result
-  return { band: 6.5, criteria: { fluency: 6.5, vocabulary: 6.5, grammar: 6.5, pronunciation: 6.5 }, words: wc(answers.map((a) => a.text).join(' ')), fillers: 0, issues: [] };
-}
-
-// full mock progress (FR-7.5)
-export const getMock = (userId) => read(`vm_ielts_mock_${userId}`, null);
-export const startMock = (userId) => write(`vm_ielts_mock_${userId}`, { startedAt: Date.now(), bands: {} });
-export function recordMock(userId, section, band) {
-  const m = getMock(userId); if (!m) return null;
-  m.bands[section] = band; write(`vm_ielts_mock_${userId}`, m); return m;
-}
-export const clearMock = (userId) => localStorage.removeItem(`vm_ielts_mock_${userId}`);
-
-// =====================================================================
-// 2. Personal analytics (FR-8.1 to FR-8.7)
+// 1. Personal analytics (FR-8.1 to FR-8.7)
 // =====================================================================
 export const ANALYTICS_MIN = { mcq: 5, interview: 5 };
 
@@ -253,7 +189,7 @@ export async function clearAnalyticsDemo(user) {
   
 
 // =====================================================================
-// 3. Notifications (section 4.11). Delivered in-app here; email/SMS are sent by the real backend.
+// 2. Notifications (section 4.11). Delivered in-app here; email/SMS are sent by the real backend.
 // =====================================================================
 export const NOTIF_TYPES = ['streak', 'reward', 'balance', 'report', 'plan', 'payment', 'student', 'system'];
 const nKey = (id) => `vm_notifs_${id}`;
@@ -300,12 +236,12 @@ export async function syncNotifications(user) {
 }
 
 // =====================================================================
-// 4. Billing (FR-10.3 to FR-10.5): history, invoices, refunds, bank confirmation
+// 3. Billing (FR-10.3 to FR-10.5): history, invoices, refunds, bank confirmation
 // =====================================================================
 export const VAT_RATE = 0.15; // placeholder: confirm the applicable VAT treatment with an accountant
-export const ALL_PLANS = PLANS; // PLANS already includes the IELTS pack
+export const ALL_PLANS = PLANS;
 export const planName = (o) => ALL_PLANS.find((p) => p.id === o.planId) || ORG_PLANS.find((p) => p.id === o.planId) || { en: o.planId, bn: o.planId };
-export const planIncludes = (p) => ({ mcq: p.mcq, interview: p.interview, ielts: p.ielts || 0 });
+export const planIncludes = (p) => ({ mcq: p.mcq, interview: p.interview });
 export async function getOrder(id) { return read('vm_orders', []).find((o) => o.id === id) || null; }
 export const invoiceParts = (amount) => { const net = Math.round((amount / (1 + VAT_RATE)) * 100) / 100; return { net, vat: Math.round((amount - net) * 100) / 100, total: amount }; };
 export async function requestRefund(orderId) {
@@ -320,11 +256,11 @@ export async function confirmBankOrder(orderId) {
   write('vm_orders', orders.map((x) => (x.id === orderId ? { ...x, status: 'paid', paidAt: Date.now() } : x)));
   const u = await getUser(o.userId);
   if (u.role === 'org') return u;
-  return updateUser(u.id, { quota: { mcq: u.quota.mcq + (o.mcq || 0), interview: u.quota.interview + (o.interview || 0) }, ...(o.ielts ? { ieltsQuota: ieltsCredits(u) + o.ielts } : {}) });
+  return updateUser(u.id, { quota: { mcq: u.quota.mcq + (o.mcq || 0), interview: u.quota.interview + (o.interview || 0) } });
 }
 
 // =====================================================================
-// 5. Organization portal v2 (FR-8.8 to FR-8.13, FR-2.3, FR-2.7, FR-10.5)
+// 4. Organization portal v2 (FR-8.8 to FR-8.13, FR-2.3, FR-2.7, FR-10.5)
 // =====================================================================
 // PLACEHOLDER prices: admins will set these in the real system.
 export const ORG_PLANS = [

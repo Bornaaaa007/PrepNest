@@ -6,7 +6,6 @@ import { PLANS } from './part2';
 import { ORG_PLANS, TOPUP, confirmBankOrder } from './part4';
 import { COIN_RULES } from './part3';
 import { FREE_MCQ, FREE_INTERVIEW, UNLOCK_MCQ, UNLOCK_INTERVIEW } from './index';
-import { IELTS_FREE } from './part4';
 import { addAudit } from './admin';
 
 const delay = (ms = 200) => new Promise((r) => setTimeout(r, ms));
@@ -20,7 +19,7 @@ const DAY = 864e5;
 const KEY = 'vm_adm2';
 // built-in defaults, copied before admin changes are overlaid on the shared objects
 const BASE = structuredClone({ majors, employers, questions, PLANS, ORG_PLANS, TOPUP, COIN_RULES });
-const BASE_QUOTAS = { freeMcq: FREE_MCQ, freeInterview: FREE_INTERVIEW, freeIelts: IELTS_FREE, unlockMcq: UNLOCK_MCQ, unlockInterview: UNLOCK_INTERVIEW };
+const BASE_QUOTAS = { freeMcq: FREE_MCQ, freeInterview: FREE_INTERVIEW, unlockMcq: UNLOCK_MCQ, unlockInterview: UNLOCK_INTERVIEW };
 const rng = (seed) => { let s = seed; return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296; };
 const act = (x) => ({ ...x, active: x.active !== false });
 
@@ -117,7 +116,7 @@ export function validateConfig(section, v) {
   const bad = [];
   const num = (x, min = 0) => x !== '' && x !== null && Number.isFinite(Number(x)) && Number(x) >= min && Number.isInteger(Number(x));
   if (section === 'plans' || section === 'orgPlans') {
-    v.forEach((p, i) => { if (!p.en?.trim() || !num(p.price)) bad.push(`${p.id}:price`); ['mcq', 'interview', 'ielts', 'seats', 'days'].forEach((k) => { if (p[k] !== undefined && !num(p[k])) bad.push(`${p.id}:${k}`); }); });
+    v.forEach((p, i) => { if (!p.en?.trim() || !num(p.price)) bad.push(`${p.id}:price`); ['mcq', 'interview', 'seats', 'days'].forEach((k) => { if (p[k] !== undefined && !num(p[k])) bad.push(`${p.id}:${k}`); }); });
   } else Object.entries(v).forEach(([k, x]) => { if (!num(x)) bad.push(k); });
   if (section === 'coins' && !bad.length && v.maxDaily < v.baseDaily) bad.push('maxDaily');
   if (section === 'coins' && !bad.length && v.streakGoal < 1) bad.push('streakGoal');
@@ -177,14 +176,14 @@ export async function usageReport() {
   const r = rng(11); const now = Date.now();
   const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
   const realOf = (prefix, field) => keys.filter((k) => k.startsWith(prefix)).flatMap((k) => read(k, [])).map((x) => x[field] || x.at || x.createdAt || now);
-  const real = { mcq: realOf('vm_results_', 'finishedAt'), interview: realOf('vm_interviews_', 'finishedAt'), ielts: realOf('vm_ielts_', 'at') };
+  const real = { mcq: realOf('vm_results_', 'finishedAt'), interview: realOf('vm_interviews_', 'finishedAt') };
   const series = Array.from({ length: 14 }, (_, i) => {
     const d = new Date(now - (13 - i) * DAY); d.setHours(0, 0, 0, 0); const t0 = d.getTime();
     const inDay = (a) => a.filter((t) => t >= t0 && t < t0 + DAY).length;
-    return { label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), mcq: Math.round(20 + r() * 40) + inDay(real.mcq), interview: Math.round(4 + r() * 12) + inDay(real.interview), ielts: Math.round(1 + r() * 6) + inDay(real.ielts) };
+    return { label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), mcq: Math.round(20 + r() * 40) + inDay(real.mcq), interview: Math.round(4 + r() * 12) + inDay(real.interview) };
   });
   const tot = (k) => series.reduce((n, d) => n + d[k], 0);
-  return { series, totals: { mcq: tot('mcq'), interview: tot('interview'), ielts: tot('ielts') }, realCounts: { mcq: real.mcq.length, interview: real.interview.length, ielts: real.ielts.length } };
+  return { series, totals: { mcq: tot('mcq'), interview: tot('interview') }, realCounts: { mcq: real.mcq.length, interview: real.interview.length } };
 }
 
 // =====================================================================

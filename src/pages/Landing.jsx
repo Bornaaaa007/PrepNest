@@ -4,7 +4,7 @@ import { useI18n } from '../i18n';
 import { questions } from '../data/questions';
 
 const demo = questions.find((q) => q.id === 'q22');
-const targets = ['Software Engineer', 'Data / ML Engineer', 'Networking / IT Engineer', 'IELTS'];
+const targets = ['Software Engineer', 'Data / ML Engineer', 'Networking / IT Engineer'];
 
 export default function Landing() {
   const { t } = useI18n();

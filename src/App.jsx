@@ -45,8 +45,6 @@ const Notifications = lazy(() => import('./pages/Notifications'));
 const Readiness = lazy(() => import('./pages/Readiness'));
 const Rewards = lazy(() => import('./pages/Rewards'));
 const Checkout = lazy(() => import('./pages/Checkout'));
-const IeltsHub = lazy(() => import('./pages/Ielts').then((m) => ({ default: m.IeltsHub })));
-const IeltsRunner = lazy(() => import('./pages/Ielts').then((m) => ({ default: m.IeltsRunner })));
 const Invoice = lazy(() => import('./pages/Billing').then((m) => ({ default: m.Invoice })));
 const Billing = lazy(() => import('./pages/Billing'));
 
@@ -76,7 +74,6 @@ export default function App() {
             <Route path="/rewards" element={<Rewards />} />
             <Route path="/certificates" element={<Certificates />} />
             <Route path="/checkout/:planId" element={<Checkout />} />
-            <Route path="/ielts" element={<IeltsHub />} />
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/billing" element={<Billing />} />
           </Route>
@@ -105,7 +102,6 @@ export default function App() {
         <Route element={<FocusLayout />}>
           <Route path="/practice/session/:id" element={<McqSession />} />
           <Route path="/interview/room/:id" element={<InterviewRoom />} />
-          <Route path="/ielts/:section" element={<IeltsRunner />} />
         </Route>
       </Route>
       <Route element={<RequireAuth role="admin" />}>

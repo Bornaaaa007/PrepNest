@@ -15,7 +15,6 @@ function Shell({ children }) {
   const role = user?.role;
   const home = role === 'org' ? '/org' : '/dashboard';
   const learner = [
-    { to: '/ielts', label: t('p4.nav.ielts'), icon: 'headphones' },
     { to: '/practice/mistakes', label: t('nav.mistakes'), icon: 'book' },
     { to: '/analytics', label: t('p4.nav.analytics'), icon: 'chart' },
     { to: '/rewards', label: t('p3.nav.rewards'), icon: 'coin' },

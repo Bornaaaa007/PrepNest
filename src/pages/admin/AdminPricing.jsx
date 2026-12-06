@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n';
 
 const COIN_FIELDS = ['baseDaily', 'streakBonusPerDay', 'maxDaily', 'graceDays', 'streakGoal', 'profile', 'mcqSession', 'interviewSession', 'invite', 'invited', 'redeemMcq', 'redeemInterview'];
-const QUOTA_FIELDS = ['freeMcq', 'freeInterview', 'freeIelts', 'unlockMcq', 'unlockInterview'];
+const QUOTA_FIELDS = ['freeMcq', 'freeInterview', 'unlockMcq', 'unlockInterview'];
 const TABS = ['plans', 'org', 'quotas', 'coins'];
 
 export default function AdminPricing() {
@@ -25,7 +25,7 @@ export default function AdminPricing() {
   const save = async (section, summary) => {
     const value = cfg[section];
     const num = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)) ? Number(v) : v]));
-    const cleaned = Array.isArray(value) ? value.map((p) => ({ ...p, ...Object.fromEntries(['price', 'mcq', 'interview', 'ielts', 'seats', 'days'].filter((k) => p[k] !== undefined).map((k) => [k, p[k] === '' ? NaN : Number(p[k])])) })) : num(value);
+    const cleaned = Array.isArray(value) ? value.map((p) => ({ ...p, ...Object.fromEntries(['price', 'mcq', 'interview', 'seats', 'days'].filter((k) => p[k] !== undefined).map((k) => [k, p[k] === '' ? NaN : Number(p[k])])) })) : num(value);
     try { await a2.saveConfig(actor, section, cleaned, summary); setBad([]); toast(t('p5.saved')); load(); } catch (e) { setBad(e.message.split(',')); toast(t('p5.price.invalid'), 'error'); }
   };
   const err = (k) => (bad.includes(k) ? t('p5.price.whole') : undefined);
@@ -52,7 +52,7 @@ export default function AdminPricing() {
       <div className="row between"><h1>{t('p5.price.h')}</h1><Button variant="secondary" onClick={() => setReset(true)}>{t('p5.price.reset')}</Button></div>
       <p className="panel rule">{t('p5.price.note')}</p>
       <div className="row" role="tablist">{TABS.map((k) => <button key={k} role="tab" aria-selected={tab === k} className={`btn small ${tab === k ? '' : 'secondary'}`} onClick={() => { setTab(k); setBad([]); }}>{t(`p5.price.tab.${k}`)}</button>)}</div>
-      {tab === 'plans' && <><p className="muted">{t('p5.price.plans.p')}</p>{planTable('plans', ['price', 'mcq', 'interview', 'ielts'])}<div><Button onClick={() => save('plans', 'Personal plans')}>{t('p5.save')}</Button></div></>}
+      {tab === 'plans' && <><p className="muted">{t('p5.price.plans.p')}</p>{planTable('plans', ['price', 'mcq', 'interview'])}<div><Button onClick={() => save('plans', 'Personal plans')}>{t('p5.save')}</Button></div></>}
       {tab === 'org' && <>
         {planTable('orgPlans', ['price', 'seats', 'mcq', 'interview', 'days'])}
         <h2 style={{ fontSize: 'var(--step-1)' }}>{t('p5.price.topup')}</h2>{kv('topup', ['seat', 'interview', 'mcq'], 'p5.price.topup')}

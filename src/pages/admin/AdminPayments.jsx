@@ -76,10 +76,10 @@ export default function AdminPayments() {
       )}
       {tab === 'usage' && (usage ? (
         <div className="stack">
-          <p className="muted">{t('p5.pay.usage.p', { a: usage.realCounts.mcq, b: usage.realCounts.interview, c: usage.realCounts.ielts })}</p>
-          <div className="grid three">{stat(usage.totals.mcq, t('p5.pay.u.mcq'))}{stat(usage.totals.interview, t('p5.pay.u.interview'))}{stat(usage.totals.ielts, t('p5.pay.u.ielts'))}</div>
+          <p className="muted">{t('p5.pay.usage.p', { a: usage.realCounts.mcq, b: usage.realCounts.interview })}</p>
+          <div className="grid three">{stat(usage.totals.mcq, t('p5.pay.u.mcq'))}{stat(usage.totals.interview, t('p5.pay.u.interview'))}</div>
           <section className="panel"><LineChart label={t('p5.pay.tab.usage')} yMax={Math.max(10, ...usage.series.map((d) => d.mcq))}
-            series={[{ name: t('p5.pay.u.mcq'), points: usage.series.map((d) => ({ label: d.label, y: d.mcq })) }, { name: t('p5.pay.u.interview'), points: usage.series.map((d) => ({ label: d.label, y: d.interview })) }, { name: t('p5.pay.u.ielts'), points: usage.series.map((d) => ({ label: d.label, y: d.ielts })) }]} /></section>
+            series={[{ name: t('p5.pay.u.mcq'), points: usage.series.map((d) => ({ label: d.label, y: d.mcq })) }, { name: t('p5.pay.u.interview'), points: usage.series.map((d) => ({ label: d.label, y: d.interview })) }]} /></section>
         </div>) : <Loading />)}
 
       {dec && <Modal title={t(dec.approve ? 'p5.pay.approve' : 'p5.pay.deny') + ': ' + dec.order.id} onClose={() => setDec(null)}

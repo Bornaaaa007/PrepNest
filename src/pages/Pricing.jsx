@@ -23,7 +23,7 @@ export default function Pricing() {
           <div className="panel" key={p.id}>
             <h3>{tr(p)}</h3>
             <p style={{ font: '800 2rem var(--font-head)', margin: '0 0 .4rem' }}>Tk {p.price}</p>
-            <p className="muted">{p.ielts ? t('p4.plan.ielts', { n: p.ielts }) : t('p2.plan.includes', { m: p.mcq, i: p.interview })}</p>
+            <p className="muted">{t('p2.plan.includes', { m: p.mcq, i: p.interview })}</p>
             <Button to={buyLink(p.id)} variant="secondary" block>{t('p2.buy')}</Button>
           </div>
         ))}

@@ -60,7 +60,6 @@ export default {
   'p8.m.perPayer': 'Revenue per paying customer',
   'p8.m.mcq': 'MCQ sessions per user',
   'p8.m.interview': 'Interviews per user',
-  'p8.m.ielts': 'IELTS tests per user',
   'p8.m.completion': 'Interview completion rate',
   'p8.m.rating': 'Average rating (of 5)',
   'p8.m.count': 'Organizations',

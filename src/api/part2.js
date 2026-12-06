@@ -13,7 +13,6 @@ export const PLANS = [
   { id: 'pack-starter', en: 'Starter pack', bn: 'স্টার্টার প্যাক', mcq: 5, interview: 1, price: 100 },
   { id: 'pack-prep', en: 'Prep pack', bn: 'প্রস্তুতি প্যাক', mcq: 15, interview: 3, price: 250 },
   { id: 'monthly', en: 'Monthly plan', bn: 'মাসিক প্ল্যান', mcq: 40, interview: 8, price: 500 },
-  { id: 'ielts-pack', en: 'IELTS pack', bn: 'আইইএলটিএস প্যাক', mcq: 0, interview: 0, ielts: 5, price: 300 },
 ];
 export const METHODS = ['bkash', 'nagad', 'rocket', 'card', 'bank'];
 
@@ -27,9 +26,9 @@ export async function payForPlan(user, planId, method, { account = '' } = {}) {
     throw fail('declined', 'declined');
   }
   const pending = method === 'bank';
-  const order = { id: uid('ord'), userId: user.id, planId, method, amount: plan.price, mcq: plan.mcq, interview: plan.interview, ielts: plan.ielts || 0, status: pending ? 'pending' : 'paid', at: Date.now(), expiresAt: planId === 'monthly' ? Date.now() + 30 * 864e5 : null };
+  const order = { id: uid('ord'), userId: user.id, planId, method, amount: plan.price, mcq: plan.mcq, interview: plan.interview, status: pending ? 'pending' : 'paid', at: Date.now(), expiresAt: planId === 'monthly' ? Date.now() + 30 * 864e5 : null };
   write('vm_orders', [order, ...read('vm_orders', [])]);
-  const updated = pending ? user : await updateUser(user.id, { quota: { mcq: user.quota.mcq + plan.mcq, interview: user.quota.interview + plan.interview }, ...(plan.ielts ? { ieltsQuota: (user.ieltsQuota ?? 3) + plan.ielts } : {}) });
+  const updated = pending ? user : await updateUser(user.id, { quota: { mcq: user.quota.mcq + plan.mcq, interview: user.quota.interview + plan.interview } });
   return { order, user: updated };
 }
 export async function listOrders(userId) { return read('vm_orders', []).filter((o) => o.userId === userId); }

@@ -108,7 +108,6 @@ It is cheaper than a coaching centre, available in **Bangla and English**, and f
 | Organization portal | Seat plans, referral codes, and batch progress for coaching centres and universities; student details shown only with consent |
 | Admin panel | Question bank, rubrics, roles and skills, pricing, payments, and audit log |
 
-> The prototype also contains an IELTS practice module. It is outside the core interview product and is not part of the build-phase scope.
 
 ---
 
@@ -209,8 +208,8 @@ Target architecture for the build phase:
 
 - A React frontend: screens, layouts, navigation, design tokens, and English and Bangla text (the two languages are kept in sync by a check script)
 - A mock API in `src/api` that keeps demo data in the browser's `localStorage`. It makes no network requests and never analyses answers.
-- Demo flows that run end to end in the browser: sign-up with a demo code, profile setup, MCQ practice with results and a Mistake Notebook, a mock interview room with typed or spoken answers and a report, IELTS practice, rewards, certificates, a simulated checkout, the organization portal, and the admin panel
-- **Fixed demo scores.** Interview, written-answer, and IELTS results are fixed values, not computed from what the user says or writes. Multiple-choice answers are compared with the answer key.
+- Demo flows that run end to end in the browser: sign-up with a demo code, profile setup, MCQ practice with results and a Mistake Notebook, a mock interview room with typed or spoken answers and a report, rewards, certificates, a simulated checkout, the organization portal, and the admin panel
+- **Fixed demo scores.** Interview and written-answer results are fixed values, not computed from what the user says or writes. Multiple-choice answers are compared with the answer key.
 - Two browser-side helpers: CV pre-fill reads a PDF or DOCX in the browser by simple text matching, and the optional posture check runs a third-party pose model in the browser.
 - No backend, database, real authentication, payments, language model, or server of our own. All of these are built from scratch in the build phase.
 
