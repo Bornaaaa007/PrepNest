@@ -1,3 +1,5 @@
+
+console.log('SUPABASE ENV:', import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY);
 import { createClient } from '@supabase/supabase-js';
 
 // Put these two values in a .env.local file (see .env.example).
