@@ -1,8 +1,10 @@
 """
 PrepNest GitHub Interview Questions Server
-FastAPI + Gitingest + Gemini 3.8 Flash
+FastAPI + Gitingest + Gemini 3.6 Flash
+hi guys
+Install: 
 
-Install:
+
     pip install fastapi uvicorn httpx gitingest google-genai python-dotenv
 
 Environment variables (.env):
