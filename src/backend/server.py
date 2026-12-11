@@ -1,4 +1,3 @@
-
 """
 PrepNest GitHub Interview Questions Server
 FastAPI + Gitingest + Gemini 3.8 Flash
@@ -369,7 +368,7 @@ Return valid JSON only.
 Required structure:
 
 [
-  {
+  {{
     "question_en": "...",
     "question_bn": "...",
     "type": "design",
@@ -379,7 +378,7 @@ Required structure:
     "keys_en": ["example", "keyword"],
     "keys_bn": ["উদাহরণ", "keyword"],
     "file": "src/example.js"
-  }
+  }}
 ]
 """
 
