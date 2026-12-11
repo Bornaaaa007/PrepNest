@@ -107,12 +107,12 @@ export function pickTechnical(all, level, count = 3) {
 }
 const rank = (l) => ({ fresher: 0, junior: 1, mid: 2 }[l] ?? 1);
 
-export function buildQuestions({ track, minutes, cv, level }) {
+export function buildQuestions({ track, minutes, cv, level, github = [] }) {
   const all = technical[track] || technical.bcs;
   const tech = pickTechnical(all, level || 'fresher');
   const n = LENGTHS[minutes] || 7;
   const cvQ = cvQuestion(cv);
-  const order = [common.intro, cvQ, tech[0], tech[1], common.situational, tech[2], common.hr, common.salary, common.open].filter(Boolean);
+  const order = [common.intro, cvQ, ...github, tech[0], tech[1], common.situational, tech[2], common.hr, common.salary, common.open].filter(Boolean);
   // trim from the middle so the opening and the closing questions always stay
   while (order.length > n) order.splice(order.length - 3, 1);
   return order;

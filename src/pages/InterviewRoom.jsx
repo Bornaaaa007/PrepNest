@@ -273,6 +273,7 @@ export default function InterviewRoom() {
           <Badge tone={phase === 'asking' ? 'amber' : ''}>{phase === 'asking' ? t('p3.room.speaking') : t('p3.room.yourturn')}</Badge>
           {s.subtitles ? <p className="caption">{q[s.lang]}</p> : <p className="caption muted">{t('p3.room.subsoff')}</p>}
           {q.kind === 'followup' && <Badge>{t('p3.room.followup')}</Badge>}
+          {q.kind === 'github' && <Badge>{s.lang === 'bn' ? 'আপনার GitHub থেকে' : 'From your GitHub'}: {q.github?.repo}</Badge>}
         </section>
 
         <aside className="room-side">

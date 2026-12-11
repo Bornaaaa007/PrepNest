@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Badge, Button, Field } from '../components/ui';
-import { earnCoins, COIN_RULES } from '../api/part3';
+import { earnCoins, COIN_RULES, prewarmGithub } from '../api/part3';
 import { majors } from '../data/catalog';
 import { degreeLevels, deriveProfile, emptyEducation, emptyJob, findRole, findSkill, skillList, targetRoles } from '../data/profile';
 import { useAuth } from '../context/AuthContext';
@@ -98,8 +98,8 @@ export default function Onboarding() {
       readiness: sameGap ? old.readiness ?? null : null, // keep a finished basics quiz only while the gap and role are unchanged
     };
   };
-  const toLevel = async () => { await update({ prep: buildPrep() }); setStep(4); }; // FR-3.1: saving updates level and fit
-  const toQuiz = async () => { await update({ prep: buildPrep() }); nav('/readiness'); };
+  const toLevel = async () => { const prep = buildPrep(); await update({ prep }); prewarmGithub(prep); setStep(4); }; // FR-3.1: saving updates level and fit
+  const toQuiz = async () => { const prep = buildPrep(); await update({ prep }); prewarmGithub(prep); nav('/readiness'); };
   const finish = async (type) => {
     const u = await update({ prep: { ...(user.prep || buildPrep()) } });
     setUser(await earnCoins(u, 'profile', COIN_RULES.profile, 'Profile setup completed', 'profile')); // one-off coins (FR-9.3)

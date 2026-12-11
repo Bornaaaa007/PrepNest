@@ -8,6 +8,24 @@ import { basics, levelFor } from '../data/basics';
 import { buildQuestions, common } from '../data/interviewBank';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
+
+// ---- GitHub project questions (backend: src/backend/server.py). Any failure returns [] so the interview still starts.
+const GITHUB_API = import.meta.env.VITE_GITHUB_API_URL;
+async function fetchGithubQuestions(prep, count, timeoutMs) {
+  if (!GITHUB_API || !prep?.github) return [];
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${GITHUB_API.replace(/\/$/, '')}/interview-questions`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
+      body: JSON.stringify({ profile: prep.github, role: prep.designation || '', level: prep.level || 'fresher', count }),
+    });
+    if (!res.ok) return [];
+    return (await res.json()).questions || [];
+  } catch { return []; } finally { clearTimeout(timer); }
+}
+/** Call after the profile is saved: sends the GitHub link to the backend so it ingests the repos now and the interview start is fast. */
+export function prewarmGithub(prep) { fetchGithubQuestions(prep, 1, 120000); }
 const read = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } };
 const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 const uid = (p) => `${p}_${Math.random().toString(36).slice(2, 9)}`;
@@ -48,7 +66,8 @@ export async function createInterview(user, { lang, subtitles, minutes, audioOnl
   await delay(300);
   if (available(user, 'interview') <= 0) throw fail('quota', 'No mock interviews left.');
   const track = user.prep?.track || 'tech';
-  const questions = buildQuestions({ track, minutes, cv, level: user.prep?.level });
+  const github = await fetchGithubQuestions(user.prep, minutes >= 15 ? 2 : 1, 40000);
+  const questions = buildQuestions({ track, minutes, cv, level: user.prep?.level, github });
   const session = {
     id: uid('i'), userId: user.id, lang, subtitles, minutes, audioOnly: !!audioOnly, allowRecording: !!allowRecording,
     cv: cv || null, track, designation: user.prep?.designation, employer: user.prep?.employer,
@@ -85,7 +104,7 @@ export function needsFollowUp(session, text) {
   const words = countWords(text);
   const last = session.questions[session.index];
   const d = DEPTH[session.level] || DEPTH.fresher;
-  return session.followupsUsed < d.maxFollowups && words > 0 && words < d.minWords && ['tech', 'cv', 'situational'].includes(last.kind);
+  return session.followupsUsed < d.maxFollowups && words > 0 && words < d.minWords && ['tech', 'cv', 'situational', 'github'].includes(last.kind);
 }
 export const followUpQuestion = () => ({ ...common.followup, id: `fu_${Math.random().toString(36).slice(2, 6)}` });
 
