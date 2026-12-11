@@ -31,9 +31,11 @@ import p16en from './p16.en';
 import p16bn from './p16.bn';
 import p17en from './p17.en';
 import p17bn from './p17.bn';
+import p18en from './p18.en';
+import p18bn from './p18.bn';
 import { toBangla } from './messages';
 
-const dicts = { en: { ...en, ...p4en, ...p5en, ...p5ben, ...p6en, ...p7en, ...p8en, ...p9en, ...p10en, ...p11en, ...p12en, ...p13en, ...p14en, ...p15en, ...p16en, ...p17en }, bn: { ...bn, ...p4bn, ...p5bn, ...p5bbn, ...p6bn, ...p7bn, ...p8bn, ...p9bn, ...p10bn, ...p11bn, ...p12bn, ...p13bn, ...p14bn, ...p15bn, ...p16bn, ...p17bn } };
+const dicts = { en: { ...en, ...p4en, ...p5en, ...p5ben, ...p6en, ...p7en, ...p8en, ...p9en, ...p10en, ...p11en, ...p12en, ...p13en, ...p14en, ...p15en, ...p16en, ...p17en, ...p18en }, bn: { ...bn, ...p4bn, ...p5bn, ...p5bbn, ...p6bn, ...p7bn, ...p8bn, ...p9bn, ...p10bn, ...p11bn, ...p12bn, ...p13bn, ...p14bn, ...p15bn, ...p16bn, ...p17bn, ...p18bn } };
 const Ctx = createContext(null);
 
 export function I18nProvider({ children }) {

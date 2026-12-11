@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Mascot from '../components/Mascot';
 import useNetwork from '../components/useNetwork';
-import usePostureDetector from '../components/usePostureDetector';
+import useCameraMonitor from '../components/useCameraMonitor';
 import { Badge, Button, Loading, Modal } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -55,6 +55,7 @@ export default function InterviewRoom() {
   const chunks = useRef([]);
   const lastAlert = useRef(0);
   const videoRef = useRef(null);
+  const cameraRef = useRef(null);
   const streamRef = useRef(null);
 
   // ---------- load (and recover after a refresh or dropped connection) ----------
@@ -167,7 +168,8 @@ export default function InterviewRoom() {
     setPhase('finishing'); stopAll(); setLeave(false);
     await stopRecording();
     streamRef.current?.getTracks().forEach((x) => x.stop());
-    await finishInterview(sess);
+    const cam = cameraRef.current?.getSummary?.(); // posture / eye contact summary measured on this device
+    await finishInterview(cam ? { ...sess, camera: { ...cam, alerts: sess.alerts.filter((a) => a.type === 'sustained') } } : sess);
     setUser(await earnCoins(userRef.current, 'interview', COIN_RULES.interviewSession, 'Mock interview completed'));
     nav(`/interview/report/${id}`, { replace: true });
   };
@@ -216,10 +218,16 @@ export default function InterviewRoom() {
       setTimeout(() => setBanner(null), 5000);
     } else if (alertsOn && fromDemo) toast(t('p3.room.limited'));
   };
-  const posture = usePostureDetector(videoRef, {
-    enabled: !!stream && !!s && !s.audioOnly && ['asking', 'answering', 'paused'].includes(phase), // posture check is switched off until the Dec 11 build phase; restore: !!stream && !!s && !s.audioOnly && ['asking', 'answering', 'paused'].includes(phase)
+  // 10 seconds of continuous poor posture: always show this one (it is not held back by the 20 s rate limit)
+  const sustainedAlert = () => {
+    setS((p) => ({ ...p, alerts: [...p.alerts, { type: 'sustained', at: p.elapsed, q: p.index }] }));
+    if (alertsOn) { lastAlert.current = Date.now(); setBanner('sustained'); setTimeout(() => setBanner(null), 8000); }
+  };
+  const posture = useCameraMonitor(videoRef, {
+    enabled: !!stream && !!s && !s.audioOnly && ['asking', 'answering', 'paused'].includes(phase),
     active: ['asking', 'answering'].includes(phase),
-  }, detect);
+  }, sustainedAlert);
+  cameraRef.current = posture;
   // Remember (in the saved session) that the detector really ran, so the report can say "not measured" instead of a false 100%.
   useEffect(() => { if (posture.status === 'on') setS((p) => (p && !p.postureOk ? { ...p, postureOk: true } : p)); }, [posture.status]);
 
@@ -293,6 +301,13 @@ export default function InterviewRoom() {
             <div className="row between posture-status" role="status">
               <span>{t(`p7.pose.${posture.status}`)}</span>
               {posture.status === 'on' && <button className="btn small secondary" onClick={posture.recalibrate}>{t('p7.pose.recal')}</button>}
+            </div>
+          )}
+          {!s.audioOnly && stream && posture.status === 'on' && posture.live && (
+            <div className="cam-live" role="status">
+              {posture.live.posture && <span className={`cam-chip ${posture.live.posture}`}>{t(`p18.posture.${posture.live.posture}`)}{posture.live.issue ? ` · ${t(`p18.issue.${posture.live.issue}`)}` : ''}</span>}
+              <span className={`cam-chip ${posture.live.eyeContact ? 'good' : 'normal'}`}>{t(posture.live.eyeContact ? 'p18.eye.yes' : 'p18.eye.no')}</span>
+              {posture.live.smiling && <span className="cam-chip good">{t('p18.smile')}</span>}
             </div>
           )}
           {!s.audioOnly && (

@@ -316,3 +316,10 @@ table.table { width: 100%; border-collapse: collapse; background: var(--white); 
 .logo-field .field { flex: 1 1 210px; min-width: 0; }
 .logo-field input[type=file] { max-width: 100%; }
 .modal-scroll { max-height: 60vh; overflow-y: auto; padding-right: .25rem; }
+
+/* camera feedback chips (posture / eye contact / smile) */
+.cam-live { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
+.cam-chip { font-size: var(--step--1); font-weight: 600; padding: .2rem .6rem; border-radius: 999px; background: #e3efe9; color: #14604a; }
+.cam-chip.good { background: #d9f0e6; color: #14604a; }
+.cam-chip.normal { background: #fdf0cf; color: #8a5a00; }
+.cam-chip.bad { background: #fbe0dd; color: #b3261e; }

@@ -71,6 +71,34 @@ export default function InterviewReport() {
         )}
       </div>
 
+      {d.camera && (() => {
+        const c = d.camera;
+        const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+        const tips = [];
+        if (c.eyeContactPct < 55) tips.push('eye');
+        if (c.postureBadPct > 25) tips.push('posture');
+        if (c.eyesClosedPct > 12) tips.push('closed');
+        if (c.smilePct < 5) tips.push('smile');
+        if (!tips.length) tips.push('good');
+        return (
+          <div className="panel">
+            <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p18.rep.title')}</h2>
+            <p className="muted">{t('p18.rep.privacy')}</p>
+            <div className="grid three">
+              <Metric label={t('p18.rep.good')} value={`${c.postureGoodPct}%`} sub={t('p18.rep.goodsub', { n: c.postureBadPct })} />
+              <Metric label={t('p18.rep.eye')} value={`${c.eyeContactPct}%`} />
+              <Metric label={t('p18.rep.smile')} value={`${c.smilePct}%`} />
+              <Metric label={t('p18.rep.closed')} value={`${c.eyesClosedPct}%`} />
+              <Metric label={t('p18.rep.alerts')} value={c.alerts?.length || 0} sub={c.alerts?.length ? t('p18.rep.alertsat', { times: c.alerts.map((x) => mmss(x.at)).join(', ') }) : undefined} />
+            </div>
+            {c.topIssues?.length > 0 && <p>{t('p18.rep.issues', { list: c.topIssues.map((x) => `${t(`p18.issue.${x.issue}`)} (${x.sec}s)`).join(', ') })}</p>}
+            {c.lookedAway?.length > 0 && <p>{t('p18.rep.away', { list: c.lookedAway.map((x) => `${mmss(x.at)} (${x.len}s)`).join(', ') })}</p>}
+            <h3>{t('p18.tip.title')}</h3>
+            <ul>{tips.map((k) => <li key={k}>{t(`p18.tip.${k}`)}</li>)}</ul>
+          </div>
+        );
+      })()}
+
       <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.byanswer')}</h2>
       {r.answers.map((a, i) => (
         <div className="panel" key={`${a.qid}${i}`}>

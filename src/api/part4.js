@@ -60,6 +60,7 @@ export async function getAnalytics(user) {
   return {
     unlocked, counts: { mcq: results.length, interview: interviews.length }, topics, difficulty, byType, trend,
     interviewTrend: [...interviews].reverse().map((r) => ({ at: r.finishedAt, pct: r.overall })),
+    cameraTrend: [...interviews].reverse().filter((r) => r.delivery?.camera).map((r) => ({ at: r.finishedAt, posture: r.delivery.camera.postureGoodPct, eye: r.delivery.camera.eyeContactPct })),
     avgSecPerQ: qCount ? Math.round(timeSum / qCount) : null, mcqAvg, intAvg, skills, readiness,
     mistakes: mistakes.length, streak: rw.streak, coins: rw.balance, canClaim: canClaim(user),
     hasDemo: results.some((r) => r.demo) || interviews.some((r) => r.demo),

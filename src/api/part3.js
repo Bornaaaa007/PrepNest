@@ -135,7 +135,11 @@ function analyseDelivery(session, answers) {
   const pauses = answers.filter((a) => (a.delaySec || 0) > 6).length;
   const alerts = session.alerts.length;
   // Posture is scored only if the detector really ran (postureOk) or the demo buttons raised alerts. Otherwise "not measured", never a fake 100%.
-  const posture = session.audioOnly || !(session.postureOk || alerts > 0) ? null : clamp(100 - alerts * 8, 30, 100);
+  // Measured by the camera monitor when it ran long enough; otherwise the older alert-count score.
+  const cam = session.camera && session.camera.seconds >= 15 ? session.camera : null;
+  const posture = session.audioOnly ? null
+    : cam ? clamp(Math.round(cam.postureGoodPct + cam.postureNormalPct * 0.7 - (cam.alerts?.length || 0) * 3), 20, 100)
+    : !(session.postureOk || alerts > 0) ? null : clamp(100 - alerts * 8, 30, 100);
   let pace = null;
   if (wpm) pace = wpm < 90 ? 'slow' : wpm > 180 ? 'fast' : 'good';
 
@@ -143,7 +147,7 @@ function analyseDelivery(session, answers) {
   const grammar = session.lang === 'en' && words > 10 ? 78 : null;
   const fluency = session.lang === 'en' && words > 10 ? 74 : null;
   const issues = [];
-  return { words, wpm, pace, fillers, repeats, pauses, alerts, posture, grammar, fluency, issues, speakSecs: Math.round(speakSecs) };
+  return { words, wpm, pace, fillers, repeats, pauses, alerts, posture, camera: cam, grammar, fluency, issues, speakSecs: Math.round(speakSecs) };
 }
 
 export async function finishInterview(session) {

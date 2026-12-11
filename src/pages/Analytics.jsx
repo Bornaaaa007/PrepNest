@@ -78,6 +78,15 @@ export default function Analytics() {
         <div className="panel"><h3>{t('p4.an.inttrend')}</h3><LineChart series={[{ name: t('p4.an.inttrend'), color: '#d93a2f', points: a.interviewTrend.map((p) => ({ label: dayLabel(p.at), y: p.pct })) }]} label={t('p4.an.inttrend')} /></div>
       </div>
 
+      {a.cameraTrend?.length > 0 && (
+        <div className="panel"><h3>{t('p18.an.title')}</h3>
+          <LineChart series={[
+            { name: t('p18.an.posture'), points: a.cameraTrend.map((p) => ({ label: dayLabel(p.at), y: p.posture })) },
+            { name: t('p18.an.eye'), color: '#d93a2f', points: a.cameraTrend.map((p) => ({ label: dayLabel(p.at), y: p.eye })) },
+          ]} label={t('p18.an.title')} />
+        </div>
+      )}
+
       <div className="grid two">
         <div className="panel"><h3>{t('p4.an.topics')}</h3><BarList rows={a.topics.map((x) => ({ label: x.subject, value: x.pct, sub: t('p4.an.qs', { n: x.n }) }))} /></div>
         <div className="stack">
