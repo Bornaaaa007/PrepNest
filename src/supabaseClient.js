@@ -1,6 +1,2 @@
-import { createClient } from '@supabase/supabase-js'
-
-export const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
-)
+// Re-export the single client from lib/supabase so the app never creates two.
+export { supabase } from './lib/supabase';

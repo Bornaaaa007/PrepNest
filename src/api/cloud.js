@@ -49,7 +49,11 @@ export async function signUp(contact, password, profile) {
   const { data, error } = await supabase.auth.signUp({
     email: authEmail(contact), password, options: { data: { profile } },
   });
-  if (error) throw mapAuthError(error);
+  if (error) {
+    const mapped = mapAuthError(error);
+    // on sign-up, show Supabase's real reason instead of "password is incorrect"
+    throw mapped.code === 'credentials' ? fail('signup', error.message) : mapped;
+  }
   if (!data.session) throw fail('confirm', 'Check your email to confirm your account, then log in.');
   return getProfile(data.user.id);
 }

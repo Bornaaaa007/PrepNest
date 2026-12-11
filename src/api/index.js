@@ -10,6 +10,8 @@ import { available, spend } from './quota';
 import { findInviter } from './invites';
 import { pickQuestions } from '../utils/mix';
 import { ensureStaffSeed } from './admin';
+import { cloudEnabled, isCloudId } from '../lib/supabase';
+import * as cloud from './cloud';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const read = (k, fallback) => {
@@ -78,6 +80,10 @@ export async function signupPersonal({ name, contact, password, referral, invite
     lang: localStorage.getItem('vm_lang') || 'en', prep: null, org,
     quota: { mcq: FREE_MCQ, interview: FREE_INTERVIEW }, createdAt: Date.now(), ...(invitedBy ? { invitedBy } : {}),
   };
+  if (cloudEnabled) { // real account: the password goes to Supabase Auth, never into our own tables
+    const { id: _id, password: _pw, ...profile } = user;
+    return cloud.signUp(contact, password, profile);
+  }
   write('vm_users', [...users, user]);
   return publicUser(user);
 }
@@ -96,6 +102,10 @@ export async function signupOrg(form) {
 }
 export async function login(identifier, password, otp) {
   await delay();
+  if (cloudEnabled) {
+    try { return await cloud.signIn(identifier, password); }
+    catch (e) { if (e.code !== 'credentials') throw e; /* not a cloud account: fall through to the demo accounts */ }
+  }
   ensureStaffSeed(hash); // demo staff: admin@prepnest.test / admin123, editor@prepnest.test / editor123
   const user = read('vm_users', []).find((u) => u.key === normalize(identifier));
   if (!user || user.password !== hash(password)) throw fail('credentials', 'Phone, email or password is incorrect.');
@@ -139,10 +149,12 @@ export async function accountExists(identifier) {
 }
 const publicUser = ({ password, ...rest }) => rest;
 export async function getUser(id) {
+  if (isCloudId(id)) return cloud.getProfile(id);
   const u = read('vm_users', []).find((x) => x.id === id);
   return u ? publicUser(u) : null;
 }
 export async function updateUser(id, patch) {
+  if (isCloudId(id)) return cloud.updateProfile(patch);
   const users = read('vm_users', []);
   const i = users.findIndex((u) => u.id === id);
   if (i < 0) throw fail('missing', 'Account not found.');
@@ -151,6 +163,7 @@ export async function updateUser(id, patch) {
   return publicUser(users[i]);
 }
 export async function deleteAccount(id) {
+  if (isCloudId(id)) await cloud.deleteAccount();
   write('vm_users', read('vm_users', []).filter((u) => u.id !== id));
   localStorage.removeItem(`vm_results_${id}`);
   localStorage.removeItem(`vm_mistakes_${id}`);
@@ -168,8 +181,14 @@ export async function exportUserData(id) {
     profile: await getUser(id),
     results: read(`vm_results_${id}`, []),
     mistakes: read(`vm_mistakes_${id}`, []),
+    ...(isCloudId(id) ? { interviews: await cloud.listReports(id) } : {}),
   };
 }
+
+// ---------- cloud session helpers (used by AuthContext) ----------
+export const restoreCloudSession = () => (cloudEnabled ? cloud.restoreSession() : null);
+export const cloudSignOut = () => (cloudEnabled ? cloud.signOut() : null);
+export const onCloudSignedOut = (cb) => (cloudEnabled ? cloud.onSignedOut(cb) : () => {});
 
 // ---------- MCQ ----------
 const shuffle = (a) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };

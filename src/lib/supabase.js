@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 // Put these two values in a .env.local file (see .env.example).
 // Without them the app keeps working in demo mode on localStorage, exactly as before.
 const url = import.meta.env.VITE_SUPABASE_URL;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 export const cloudEnabled = Boolean(url && key);
 export const supabase = cloudEnabled
