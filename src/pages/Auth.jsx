@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import * as api from '../api';
+import { cloudEnabled, supabase } from '../lib/supabase';
 import { findInviter } from '../api/invites';
 import { Button, Field, OtpInput } from '../components/ui';
 import { useToast } from '../components/Toast';
@@ -223,15 +224,28 @@ export function Forgot() {
   const [pw, setPw] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [linkSent, setLinkSent] = useState(false);
   useEffect(() => setErr(''), [step]);
   const run = (fn) => async (e) => {
     e.preventDefault(); setBusy(true); setErr('');
     try { await fn(); } catch (ex) { setErr(ex.message); } finally { setBusy(false); }
   };
+  if (linkSent) return (
+    <div className="stack">
+      <h1 style={{ fontSize: 'var(--step-3)' }}>{t('auth.forgot.h')}</h1>
+      <p>If an account exists for {id}, a password reset link is on its way.</p>
+      <Link to="/login">{t('auth.back')}</Link>
+    </div>
+  );
   if (step === 0) return (
     <form className="stack" onSubmit={run(async () => {
-      if (!(await api.accountExists(id))) throw new Error(t('err.noaccount'));
-      await api.sendOtp(id); setStep(1);
+      if (await api.accountExists(id)) { await api.sendOtp(id); setStep(1); return; } // demo account
+      if (!cloudEnabled || !isEmail(id.trim())) throw new Error(t('err.noaccount'));
+      const { error } = await supabase.auth.resetPasswordForEmail(id.trim(), {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) throw error;
+      setLinkSent(true);
     })}>
       <h1 style={{ fontSize: 'var(--step-3)' }}>{t('auth.forgot.h')}</h1>
       <Field label={t('auth.contact')} value={id} onChange={(e) => setId(e.target.value)} error={err} />

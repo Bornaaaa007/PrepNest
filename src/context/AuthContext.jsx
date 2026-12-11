@@ -12,14 +12,21 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     (async () => {
+      try {
+        const cloudUser = await api.restoreCloudSession(); // real (Supabase) session, if one exists
+        if (cloudUser) { setUser(cloudUser); setReady(true); return; }
+      } catch { /* offline: fall back to the demo session below */ }
       const id = localStorage.getItem('vm_auth');
       if (id) setUser(await api.getUser(id));
       setReady(true);
     })();
+    // the Supabase session ended somewhere else (expired, or logged out in another tab)
+    return api.onCloudSignedOut(() => setUser((u) => (u && /^[0-9a-f-]{36}$/i.test(u.id) ? null : u)));
   }, []);
 
-  const signIn = useCallback((u) => { localStorage.setItem('vm_auth', u.id); setUser(u); setTimedOut(false); }, []);
-  const signOut = useCallback(() => { localStorage.removeItem('vm_auth'); setUser(null); }, []);
+  const isCloud = (u) => /^[0-9a-f-]{36}$/i.test(u?.id || '');
+  const signIn = useCallback((u) => { if (isCloud(u)) localStorage.removeItem('vm_auth'); else localStorage.setItem('vm_auth', u.id); setUser(u); setTimedOut(false); }, []);
+  const signOut = useCallback(() => { localStorage.removeItem('vm_auth'); api.cloudSignOut(); setUser(null); }, []);
   const update = useCallback(async (patch) => {
     const u = await api.updateUser(user.id, patch);
     setUser(u);

@@ -47,6 +47,7 @@ const Rewards = lazy(() => import('./pages/Rewards'));
 const Checkout = lazy(() => import('./pages/Checkout'));
 const Invoice = lazy(() => import('./pages/Billing').then((m) => ({ default: m.Invoice })));
 const Billing = lazy(() => import('./pages/Billing'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 
 export default function App() {
   return (
@@ -59,6 +60,8 @@ export default function App() {
         <Route path="/verify/:id" element={<Verify />} />
         <Route path="/privacy" element={<Legal kind="privacy" />} />
         <Route path="/terms" element={<Legal kind="terms" />} />
+        {/* Public on purpose: the Supabase recovery link signs the user in, so GuestOnly would redirect them away */}
+        <Route path="/reset-password" element={<ResetPassword />} />
 
         <Route element={<RequireAuth role="personal" />}>
           <Route path="/onboarding" element={<Onboarding />} />

@@ -6,6 +6,8 @@ import { available, spend } from './quota';
 import { settleInvite } from './invites';
 import { basics, levelFor } from '../data/basics';
 import { buildQuestions, common } from '../data/interviewBank';
+import { isCloudId } from '../lib/supabase';
+import * as cloud from './cloud';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
@@ -166,23 +168,49 @@ export async function finishInterview(session) {
     tech: { total: techs.length, correct: techs.filter((a) => a.scores.verdict === 'correct').length, acceptable: techs.filter((a) => a.scores.verdict === 'acceptable').length },
     rating: null, recording: !!session.allowRecording,
   };
-  const key = `vm_interviews_${session.userId}`;
-  write(key, [report, ...read(key, [])]);
+  if (isCloudId(session.userId)) {
+    // If the network drops right at the end, keep the report on this device and retry later: never lose a finished interview.
+    try { await cloud.saveReport(report); } catch { write(pendKey(session.userId), [report, ...read(pendKey(session.userId), [])]); }
+  } else {
+    const key = `vm_interviews_${session.userId}`;
+    write(key, [report, ...read(key, [])]);
+  }
   write(`vm_interview_${session.id}`, { ...session, status: 'done' });
   return report;
 }
-export async function listInterviews(userId) { return read(`vm_interviews_${userId}`, []); }
-export async function getInterviewReport(userId, id) { return read(`vm_interviews_${userId}`, []).find((r) => r.id === id) || null; }
+const pendKey = (userId) => `vm_pending_reports_${userId}`;
+async function flushPending(userId) {
+  const left = [];
+  for (const r of read(pendKey(userId), [])) { try { await cloud.saveReport(r); } catch { left.push(r); } }
+  write(pendKey(userId), left);
+  return left;
+}
+export async function listInterviews(userId) {
+  if (isCloudId(userId)) {
+    const pending = await flushPending(userId);
+    const saved = await cloud.listReports(userId);
+    const seen = new Set(saved.map((r) => r.id));
+    return [...pending.filter((r) => !seen.has(r.id)), ...saved];
+  }
+  return read(`vm_interviews_${userId}`, []);
+}
+export async function getInterviewReport(userId, id) {
+  if (isCloudId(userId)) return (await cloud.getReport(userId, id)) || read(pendKey(userId), []).find((r) => r.id === id) || null;
+  return read(`vm_interviews_${userId}`, []).find((r) => r.id === id) || null;
+}
 export async function rateInterview(userId, id, rating) {
+  if (isCloudId(userId)) return cloud.rateReport(userId, id, rating);
   const key = `vm_interviews_${userId}`;
   write(key, read(key, []).map((r) => (r.id === id ? { ...r, rating } : r)));
 }
 /** FR-6.21: the user says the AI evaluation is inaccurate; it appears in the admin interview quality queue for expert review. */
 export async function flagInterview(userId, id, note) {
+  if (isCloudId(userId)) return cloud.flagReport(userId, id, note);
   const key = `vm_interviews_${userId}`;
   write(key, read(key, []).map((r) => (r.id === id ? { ...r, flag: { note: String(note).trim().slice(0, 500), at: Date.now() } } : r)));
 }
 export async function deleteInterview(userId, id) {
+  if (isCloudId(userId)) return cloud.deleteReport(userId, id);
   const key = `vm_interviews_${userId}`;
   write(key, read(key, []).filter((r) => r.id !== id));
 }
