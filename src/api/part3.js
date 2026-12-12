@@ -14,6 +14,7 @@ const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 // ---- GitHub project questions (backend: src/backend/server.py). Any failure returns [] so the interview still starts.
 const GITHUB_API = import.meta.env.VITE_GITHUB_API_URL;
 async function fetchGithubQuestions(prep, count, timeoutMs) {
+  console.log('[github] API =', GITHUB_API, '| link =', prep?.github);
   if (!GITHUB_API || !prep?.github) return [];
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -22,9 +23,12 @@ async function fetchGithubQuestions(prep, count, timeoutMs) {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
       body: JSON.stringify({ profile: prep.github, role: prep.designation || '', level: prep.level || 'fresher', count }),
     });
-    if (!res.ok) return [];
-    return (await res.json()).questions || [];
-  } catch { return []; } finally { clearTimeout(timer); }
+    console.log('[github] status', res.status);
+    if (!res.ok) { console.log('[github] body', await res.text()); return []; }
+    const data = await res.json();
+    console.log('[github] questions', data.questions);
+    return data.questions || [];
+  } catch (e) { console.log('[github] failed', e); return []; } finally { clearTimeout(timer); }
 }
 /** Call after the profile is saved: sends the GitHub link to the backend so it ingests the repos now and the interview start is fast. */
 export function prewarmGithub(prep) { fetchGithubQuestions(prep, 1, 120000); }
