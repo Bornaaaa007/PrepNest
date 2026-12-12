@@ -8,6 +8,7 @@ import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import { COIN_RULES, FILLERS_BN, FILLERS_EN, earnCoins, finishInterview, followUpQuestion, getInterview, needsFollowUp, recordings, saveInterview } from '../api/part3';
+import { finishBackendSession, sendBackendAnswer } from '../api/backendSession';
 
 const SR = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 const ALERT_GAP_MS = 20000; // FR-6.14: alerts are rate-limited
@@ -20,6 +21,9 @@ const words = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
  * Speech: browser SpeechSynthesis (questions) and SpeechRecognition (answers, Chrome/Edge/Android). If either is missing the
  * room falls back to subtitles and typed answers. Posture detection runs MediaPipe in the browser (see usePostureDetector);
  * the demo buttons raise the same events and remain useful when there is no camera or the model cannot load.
+ *
+ * Backend (optional, see api/backendSession.js): when the session has a backendId, each answer's audio clip is uploaded to
+ * POST /session/{id}/answer in the background and the server's reply is shown in the side panel. The interview never waits for it.
  */
 export default function InterviewRoom() {
   const { id } = useParams();
@@ -38,6 +42,7 @@ export default function InterviewRoom() {
   const [banner, setBanner] = useState(null);
   const [leave, setLeave] = useState(false);
   const [fakeSlow, setFakeSlow] = useState(false); // demo switch
+  const [reply, setReply] = useState(null); // last reply from the backend answer endpoint
   const network = useNetwork();
   const [, tick] = useState(0);
 
@@ -53,6 +58,7 @@ export default function InterviewRoom() {
   const rec = useRef(null);
   const recorder = useRef(null);
   const chunks = useRef([]);
+  const clip = useRef(null); // audio-only recorder for the current answer
   const lastAlert = useRef(0);
   const videoRef = useRef(null);
   const cameraRef = useRef(null);
@@ -113,6 +119,28 @@ export default function InterviewRoom() {
     synth.speak(u);
   }), []);
 
+  // ---------- one audio clip per answer (uploaded to the backend when the session has a backendId) ----------
+  const startClip = useCallback(() => {
+    try { clip.current?.r.stop(); } catch { /* already stopped */ }
+    clip.current = null;
+    const st = streamRef.current;
+    if (!st || !st.getAudioTracks().length || !window.MediaRecorder) return;
+    try {
+      const r = new MediaRecorder(new MediaStream(st.getAudioTracks()));
+      const parts = [];
+      r.ondataavailable = (e) => e.data.size && parts.push(e.data);
+      clip.current = { r, parts };
+      r.start();
+    } catch { clip.current = null; }
+  }, []);
+  /** Stops the current clip and resolves to its audio Blob (or null when nothing was recorded). */
+  const endClip = useCallback(() => new Promise((resolve) => {
+    const c = clip.current; clip.current = null;
+    if (!c || c.r.state === 'inactive') { resolve(null); return; }
+    c.r.onstop = () => resolve(c.parts.length ? new Blob(c.parts, { type: c.r.mimeType || 'audio/webm' }) : null);
+    try { c.r.stop(); } catch { resolve(null); }
+  }), []);
+
   const ask = useCallback(async (sess, index, keepText = false) => {
     const token = ++askToken.current;
     const q = sess.questions[index];
@@ -124,7 +152,8 @@ export default function InterviewRoom() {
     askedEnd.current = Date.now();
     setPhase('answering');
     startListening(sess.lang);
-  }, [speak, startListening, stopListening]);
+    startClip();
+  }, [speak, startListening, stopListening, startClip]);
 
   const stopAll = useCallback(() => {
     askToken.current++;
@@ -137,6 +166,7 @@ export default function InterviewRoom() {
     window.speechSynthesis?.cancel();
     listening.current = false;
     try { rec.current?.stop(); } catch { /* ignore */ }
+    try { clip.current?.r.stop(); } catch { /* ignore */ }
     streamRef.current?.getTracks().forEach((x) => x.stop());
     if (recorder.current?.state === 'recording') recorder.current.stop();
   }, []);
@@ -166,10 +196,13 @@ export default function InterviewRoom() {
   });
   const finish = async (sess) => {
     setPhase('finishing'); stopAll(); setLeave(false);
+    endClip(); // drop any clip still running (submit() already ended and sent its own)
     await stopRecording();
     streamRef.current?.getTracks().forEach((x) => x.stop());
     const cam = cameraRef.current?.getSummary?.(); // posture / eye contact summary measured on this device
     await finishInterview(cam ? { ...sess, camera: { ...cam, alerts: sess.alerts.filter((a) => a.type === 'sustained') } } : sess);
+    // Tell the backend the interview is over. Its report is fixed stub data for now, so it is only logged; the local report is what the user sees.
+    if (sess.backendId) finishBackendSession(sess.backendId).then((r) => console.log('[session] report', r));
     setUser(await earnCoins(userRef.current, 'interview', COIN_RULES.interviewSession, 'Mock interview completed'));
     nav(`/interview/report/${id}`, { replace: true });
   };
@@ -189,6 +222,7 @@ export default function InterviewRoom() {
     const sess = sRef.current;
     if (phaseRef.current === 'finishing') return;
     stopAll();
+    const clipDone = endClip(); // stops this answer's clip; resolves to its audio Blob
     const full = skipped ? '' : textRef.current;
     const now = Date.now();
     const started = answerStart.current ?? now;
@@ -202,6 +236,16 @@ export default function InterviewRoom() {
     }
     const updated = { ...sess, answers: [...sess.answers, answer], questions, followupsUsed, index: next };
     setS(updated);
+
+    if (sess.backendId && !skipped) { // upload in the background: a slow or failed upload never blocks the interview
+      const cam = cameraRef.current?.getSummary?.();
+      const pct = (n) => (typeof n === 'number' ? Math.max(0, Math.min(100, Math.round(n))) : undefined);
+      const posture = cam ? { upright_pct: pct(cam.postureGoodPct), eye_contact_pct: pct(cam.eyeContactPct), seconds: cam.seconds } : null;
+      clipDone
+        .then((blob) => sendBackendAnswer(sess.backendId, blob, { language: sess.lang, questionIndex: sess.index, posture }))
+        .then((r) => r && setReply(r));
+    }
+
     if (next >= questions.length || updated.elapsed >= updated.minutes * 60) { finish(updated); return; }
     ask(updated, next);
   };
@@ -296,6 +340,14 @@ export default function InterviewRoom() {
             <div className="row between"><span>{t('p3.room.words')}</span><b>{live.n}</b></div>
             {live.wpm && <p className="muted" style={{ margin: 0 }}>{live.wpm < 90 ? t('p3.pace.slow') : live.wpm > 180 ? t('p3.pace.fast') : t('p3.pace.good')}</p>}
           </div>
+          {reply && (
+            <div className="panel" role="status">
+              <strong>Server reply</strong>
+              <p className="muted" style={{ margin: '.4rem 0' }}>{reply.transcript}</p>
+              <div className="row between"><span>Score</span><b>{reply.score?.overall}/5</b></div>
+              <p className="muted" style={{ margin: 0 }}>{reply.score?.feedback}</p>
+            </div>
+          )}
           <label className="check"><input type="checkbox" checked={alertsOn} onChange={(e) => setAlertsOn(e.target.checked)} /><span>{t('p3.room.alerts')}</span></label>
           {!s.audioOnly && stream && (
             <div className="row between posture-status" role="status">

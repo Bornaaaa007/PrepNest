@@ -9,6 +9,7 @@ import { buildQuestions, common } from '../data/interviewBank';
 import { isCloudId } from '../lib/supabase';
 import * as cloud from './cloud';
 import { withBankQuestions } from './interviewQuestions';
+import { startBackendSession } from './backendSession';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
@@ -81,14 +82,18 @@ export async function createInterview(user, { lang, subtitles, minutes, audioOnl
   await delay(300);
   if (available(user, 'interview') <= 0) throw fail('quota', 'No mock interviews left.');
   const track = user.prep?.track || 'tech';
+  // Backend session (POST /session/start) runs in parallel with the GitHub fetch. null means: use the local flow only.
+  const remotePromise = startBackendSession(user, { lang, audioOnly, subtitles });
   const github = await fetchGithubQuestions(user.prep, minutes >= 15 ? 2 : 1, 40000);
   const builtIn = buildQuestions({ track, minutes, cv, level: user.prep?.level, github });
   const questions = await withBankQuestions(builtIn, { prep: user.prep, cv, lang });
+  const remote = await remotePromise;
   const session = {
     id: uid('i'), userId: user.id, lang, subtitles, minutes, audioOnly: !!audioOnly, allowRecording: !!allowRecording,
     cv: cv || null, track, designation: user.prep?.designation, employer: user.prep?.employer,
     level: user.prep?.level || 'fresher', // experience level from the profile sets interview depth (FR-4.4, FR-6.6)
     questions, answers: [], alerts: [], index: 0, followupsUsed: 0, elapsed: 0, status: 'active', createdAt: Date.now(),
+    backendId: remote?.session_id ?? null, // server session id; null = backend not used for this interview
   };
   const charge = spend(user, 'interview');
   session.funding = charge.source;

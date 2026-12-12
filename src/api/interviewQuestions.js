@@ -2,6 +2,8 @@
 // Any failure keeps the built-in questions, so an interview always starts.
 import { findSkill } from '../data/profile';
 
+import { startBackendSession } from './backendSession';
+
 const API = import.meta.env.VITE_API_URL;
 
 // App designation -> role name used in the question bank.
@@ -58,3 +60,6 @@ export async function withBankQuestions(builtIn, { prep, cv, lang }) {
   for (const kind of Object.values(KINDS)) pools[kind] = order(plan.filter((q) => KINDS[q.type] === kind));
   return builtIn.map((q) => (pools[q.kind]?.length ? toAppQuestion(pools[q.kind].shift()) : q));
 }
+
+export const backendRole = (prep) => ROLES[prep?.designation];
+export const backendLevel = (level) => LEVELS[level] || 'junior';
