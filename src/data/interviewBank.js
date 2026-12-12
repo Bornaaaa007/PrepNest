@@ -111,23 +111,29 @@ export function buildQuestions({ track, minutes, cv, level, github = [] }) {
   const all = technical[track] || technical.bcs;
   const tech = pickTechnical(all, level || 'fresher');
   const n = LENGTHS[minutes] || 7;
-  const cvQ = cvQuestion(cv);
-  const order = [common.intro, cvQ, ...github, tech[0], tech[1], common.situational, tech[2], common.hr, common.salary, common.open].filter(Boolean);
+  const cvQs = cvQuestions(cv, n > 5 ? 2 : 1); // short interviews keep room for technical questions
+  const order = [common.intro, ...cvQs, ...github, tech[0], tech[1], common.situational, tech[2], common.hr, common.salary, common.open].filter(Boolean);
   // trim from the middle so the opening and the closing questions always stay
   while (order.length > n) order.splice(order.length - 3, 1);
   return order;
 }
 
-function cvQuestion(cv) {
-  if (!cv) return null;
-  if (cv.gapYears > 0) return Q('cvgap', 'cv', `I see a gap of ${cv.gapYears} year(s) in your CV. What did you do during that time?`, `আপনার সিভিতে ${cv.gapYears} বছরের বিরতি দেখছি। ওই সময়ে আপনি কী করেছেন?`,
-    'Be honest and specific: what you did (study, preparation, work, family reasons), what you learned, and how you are ready now.', 'সৎ ও নির্দিষ্ট হোন: কী করেছেন (পড়াশোনা, প্রস্তুতি, কাজ, পারিবারিক কারণ), কী শিখেছেন এবং এখন কীভাবে প্রস্তুত।',
-    ['learn', 'prepar', 'study', 'work', 'course', 'skill', 'family', 'ready', 'experience'], ['শিখ', 'প্রস্তুতি', 'পড়া', 'কাজ', 'কোর্স', 'দক্ষতা', 'অভিজ্ঞতা']);
-  if (cv.projects?.trim()) {
-    const p = cv.projects.split(/[,\n;]/)[0].trim();
-    return Q('cvproj', 'cv', `Your CV mentions "${p}". What was your role, and what did you learn from it?`, `আপনার সিভিতে "${p}" আছে। এতে আপনার ভূমিকা কী ছিল এবং কী শিখেছেন?`,
-      'Describe the goal, your own role, the tools or method, the result, and one lesson learned.', 'লক্ষ্য, আপনার নিজের ভূমিকা, ব্যবহৃত টুল বা পদ্ধতি, ফল এবং একটি শিক্ষা বর্ণনা করুন।',
-      ['role', 'responsib', 'team', 'tool', 'result', 'learn', 'challenge', 'built', 'developed', 'led'], ['ভূমিকা', 'দায়িত্ব', 'দল', 'ফল', 'শিখ', 'চ্যালেঞ্জ']);
-  }
-  return null;
+// Up to `max` questions from the confirmed CV fields: gap (if any), one project, one skill.
+function cvQuestions(cv, max) {
+  if (!cv) return [];
+  const EMPTY = /^(no|none|nil|n\/?a|not applicable|-+|no (work )?(experience|projects?|skills?))( yet)?\.?$/i; // not a real entry
+  const first = (text) => (text || '').split(/[,\n;]/).map((x) => x.trim()).find((x) => x && !EMPTY.test(x)) || '';
+  const project = first(cv.projects);
+  const skill = first(cv.skills);
+  const list = [];
+  if (cv.gapYears > 0) list.push(Q('cvgap', 'cv', `I see a gap of ${cv.gapYears} year(s) in your CV. What did you do during that time?`, `আপনার সিভিতে ${cv.gapYears} বছরের বিরতি দেখছি। ওই সময়ে আপনি কী করেছেন?`,
+    'Be honest and specific: what you did, what you learned, and how you are ready now.', 'সৎ ও নির্দিষ্ট হোন: কী করেছেন, কী শিখেছেন এবং এখন আপনি কীভাবে প্রস্তুত।',
+    ['learn', 'prepar', 'study', 'work', 'course', 'skill', 'ready'], ['শিখ', 'প্রস্তুতি', 'কাজ', 'দক্ষতা']));
+  if (project) list.push(Q('cvproj', 'cv', `Your CV mentions "${project}". What did you do there, and what was the hardest part?`, `আপনার সিভিতে "${project}" আছে। এতে আপনার ভূমিকা কী ছিল এবং সবচেয়ে কঠিন অংশ কোনটি ছিল?`,
+    'Describe the goal, your own role, the hardest problem, how you solved it, and the result.', 'লক্ষ্য, আপনার ভূমিকা, সবচেয়ে কঠিন সমস্যা, সমাধান এবং ফল বর্ণনা করুন।',
+    ['role', 'team', 'tool', 'result', 'learn', 'challenge', 'built'], ['ভূমিকা', 'দল', 'ফল', 'শিখ', 'চ্যালেঞ্জ']));
+  if (skill) list.push(Q('cvskill', 'cv', `You list ${skill} on your CV. Where have you used it, and what problem did you solve with it?`, `আপনার সিভিতে ${skill} আছে। এটি কোথায় ব্যবহার করেছেন এবং কোন সমস্যা সমাধান করেছেন?`,
+    'Name a real project or task, the problem, how you used the skill, and what came of it.', 'একটি বাস্তব প্রজেক্ট বা কাজ, সমস্যা, দক্ষতাটি কীভাবে ব্যবহার করলেন এবং ফল বলুন।',
+    ['project', 'used', 'problem', 'built', 'solve', 'result'], ['প্রজেক্ট', 'ব্যবহার', 'সমস্যা', 'ফল']));
+  return list.slice(0, max);
 }
