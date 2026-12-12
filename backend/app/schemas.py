@@ -105,7 +105,7 @@ class QuestionPlanRequest(BaseModel):
     role: Role
     level: Level
     skills: list[str] = Field(default_factory=list)
-    num_questions: int = Field(5, ge=1, le=10)
+    num_questions: int = Field(7, ge=1, le=10)  # an interview has 7 questions
 
 
 class Question(BaseModel):

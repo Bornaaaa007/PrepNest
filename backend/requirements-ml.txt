@@ -4,3 +4,5 @@ librosa>=0.10
 # Bangla speech-to-text (BanglaASR). Not in requirements.txt, so the Render deploy is unaffected.
 torch>=2.2
 transformers>=4.44,<5
+# Interviewer voice (Edge neural TTS, needs internet, no key). Not in requirements.txt.
+edge-tts>=7.0

@@ -94,7 +94,8 @@ export const technical = {
   ],
 };
 
-export const LENGTHS = { 10: 5, 15: 7, 20: 9 }; // interview minutes -> number of main questions
+// Every interview has 7 main questions; the chosen length (10, 15, 20 min) only sets the time limit.
+export const QUESTIONS_PER_INTERVIEW = 7;
 
 /** Builds the question list for a session. `cv` = confirmed CV fields (skills, projects, gapYears, education). */
 export function pickTechnical(all, level, count = 3) {
@@ -107,10 +108,10 @@ export function pickTechnical(all, level, count = 3) {
 }
 const rank = (l) => ({ fresher: 0, junior: 1, mid: 2 }[l] ?? 1);
 
-export function buildQuestions({ track, minutes, cv, level, github = [] }) {
+export function buildQuestions({ track, cv, level, github = [] }) {
   const all = technical[track] || technical.bcs;
   const tech = pickTechnical(all, level || 'fresher');
-  const n = LENGTHS[minutes] || 7;
+  const n = QUESTIONS_PER_INTERVIEW;
   const cvQs = cvQuestions(cv, n > 5 ? 2 : 1); // short interviews keep room for technical questions
   const order = [common.intro, ...cvQs, ...github, tech[0], tech[1], common.situational, tech[2], common.hr, common.salary, common.open].filter(Boolean);
   // trim from the middle so the opening and the closing questions always stay
