@@ -7,8 +7,12 @@ import { settleInvite } from './invites';
 import { basics, levelFor } from '../data/basics';
 import { buildQuestions, common } from '../data/interviewBank';
 import { isCloudId } from '../lib/supabase';
+
+import { buildQuestions, common } from '../data/interviewBank';
+import { fetchBankQuestions } from './interviewQuestions';
+
 import * as cloud from './cloud';
-import { withBankQuestions } from './interviewQuestions';
+//import { withBankQuestions } from './interviewQuestions';
 import { startBackendSession } from './backendSession';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
@@ -78,40 +82,97 @@ export async function parseCv(file, user, majorLabel) {
   } catch { return out; }
 }
 
-export async function createInterview(user, { lang, subtitles, minutes, audioOnly, cv, allowRecording }) {
+
+export async function createInterview(
+  user,
+  { lang, subtitles, minutes, audioOnly, cv, allowRecording }
+) {
   await delay(300);
-  if (available(user, 'interview') <= 0) throw fail('quota', 'No mock interviews left.');
+
+  if (available(user, 'interview') <= 0) {
+    throw fail('quota', 'No mock interviews left.');
+  }
+
   const track = user.prep?.track || 'tech';
-  // Backend session (POST /session/start) runs in parallel with the GitHub fetch. null means: use the local flow only.
-  const remotePromise = startBackendSession(user, { lang, audioOnly, subtitles });
-  const github = await fetchGithubQuestions(user.prep, minutes >= 15 ? 2 : 1, 40000);
-  const builtIn = buildQuestions({ track, minutes, cv, level: user.prep?.level, github });
-  const questions = await withBankQuestions(builtIn, { prep: user.prep, cv, lang });
-  const remote = await remotePromise;
+
+  const total = {
+    10: 5,
+    15: 7,
+    20: 9,
+  }[minutes] || 5;
+
+  // GitHub and CV are used only in the 20-minute interview.
+  let github = [];
+
+  if (minutes === 20) {
+    github = await fetchGithubQuestions(user.prep, 1, 40000);
+  }
+
+  // Reserve one question for each available GitHub/CV slot.
+  const cvAvailable = minutes === 20 && !!cv;
+  const githubAvailable = minutes === 20 && github.length > 0;
+
+  const reservedSlots =
+    minutes === 20
+      ? 2
+      : 0;
+
+  // Request enough backend questions to fill the remaining slots.
+  const bankCount =
+    minutes === 20
+      ? total - 2
+      : total;
+
+  const bankQuestions = await fetchBankQuestions(
+    user.prep,
+    cv,
+    bankCount
+  );
+
+  const builtIn = buildQuestions({
+    track,
+    cv: cvAvailable ? cv : null,
+    level: user.prep?.level,
+    minutes,
+    github: githubAvailable ? github : [],
+    bankQuestions,
+  });
+
+  const questions = builtIn.slice(0, total);
+
   const session = {
-    id: uid('i'), userId: user.id, lang, subtitles, minutes, audioOnly: !!audioOnly, allowRecording: !!allowRecording,
-    cv: cv || null, track, designation: user.prep?.designation, employer: user.prep?.employer,
-    level: user.prep?.level || 'fresher', // experience level from the profile sets interview depth (FR-4.4, FR-6.6)
-    questions, answers: [], alerts: [], index: 0, followupsUsed: 0, elapsed: 0, status: 'active', createdAt: Date.now(),
-    backendId: remote?.session_id ?? null, // server session id; null = backend not used for this interview
+    id: uid('i'),
+    userId: user.id,
+    lang,
+    subtitles,
+    minutes,
+    audioOnly: !!audioOnly,
+    allowRecording: !!allowRecording,
+    cv: cv || null,
+    track,
+    designation: user.prep?.designation,
+    employer: user.prep?.employer,
+    level: user.prep?.level || 'fresher',
+    questions,
+    answers: [],
+    alerts: [],
+    index: 0,
+    followupsUsed: 0,
+    elapsed: 0,
+    status: 'active',
+    createdAt: Date.now(),
   };
+
   const charge = spend(user, 'interview');
   session.funding = charge.source;
+
   write(`vm_interview_${session.id}`, session);
+
   const updated = await updateUser(user.id, charge.patch);
+
   return { session, user: updated };
 }
-export async function getInterview(id) { return read(`vm_interview_${id}`, null); }
-export async function saveInterview(s) {
-  if (read(`vm_interview_${s.id}`, null)?.status !== 'void') write(`vm_interview_${s.id}`, s);
-}
-export async function findActiveInterview(userId) {
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (k?.startsWith('vm_interview_')) { const s = read(k, null); if (s && s.userId === userId && s.status === 'active') return s; }
-  }
-  return null;
-}
+
 
 // Interview depth by experience level: more experienced candidates get more follow-ups and are expected to say more.
 // Numbers are a starting assumption to confirm with expert contributors.
