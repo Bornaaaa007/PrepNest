@@ -2,6 +2,10 @@
 // Demo: computed in the browser. Real build: the server must enforce this.
 const read = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } };
 
+// TESTING ONLY: unlimited mock interviews until payments are added. Set to false to restore the limit.
+const UNLIMITED_INTERVIEWS = true;
+const unlimited = (kind) => UNLIMITED_INTERVIEWS && kind === 'interview';
+
 /** The student's organization allowance, or null if no active plan or seat covers them. */
 export function orgAllowance(user) {
   if (!user?.org) return null;
@@ -21,10 +25,11 @@ export function orgAllowance(user) {
 }
 
 /** Sessions the user can start now. kind = 'mcq' | 'interview' */
-export const available = (user, kind) => (orgAllowance(user)?.[kind] || 0) + (user.quota?.[kind] || 0);
+export const available = (user, kind) => (unlimited(kind) ? 999 : (orgAllowance(user)?.[kind] || 0) + (user.quota?.[kind] || 0));
 
 /** Returns the user patch for using one session, and who paid for it. */
 export function spend(user, kind) {
+  if (unlimited(kind)) return { source: 'personal', patch: {} }; // nothing is deducted
   const org = orgAllowance(user);
   if (org && org[kind] > 0) {
     if (org[kind] === 1) notifyPoolEmpty(user.id, kind, org);
