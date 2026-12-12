@@ -1,7 +1,9 @@
 """Contract tests: every endpoint answers with the documented shape. Run: pytest (from backend/)."""
+import io
 import json
 
 import pytest
+from docx import Document
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -17,12 +19,22 @@ def test_health():
     assert r.json()["ok"] is True
 
 
-def test_cv_pdf_and_docx_accepted():
-    for name in ("cv.pdf", "cv.DOCX"):
-        r = client.post("/profile/cv", files={"file": (name, b"data", "application/octet-stream")})
-        assert r.status_code == 200, r.text
-        p = CvProfile(**r.json())
-        assert p.skills and p.projects
+def test_cv_is_read():
+    doc = Document()
+    for line in ("Skills", "Python, React", "Projects", "Library Manager - a desktop app", "Education"):
+        doc.add_paragraph(line)
+    buf = io.BytesIO()
+    doc.save(buf)
+    r = client.post("/profile/cv", files={"file": ("cv.DOCX", buf.getvalue(), "application/octet-stream")})
+    assert r.status_code == 200, r.text
+    p = CvProfile(**r.json())
+    assert {s.name for s in p.skills} == {"Python", "React"}
+    assert [x.name for x in p.projects] == ["Library Manager"]
+
+
+def test_cv_damaged_file_rejected():
+    r = client.post("/profile/cv", files={"file": ("cv.pdf", b"data", "application/pdf")})
+    assert r.status_code == 422
 
 
 def test_cv_rejects_wrong_type_empty_and_big():

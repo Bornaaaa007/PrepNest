@@ -8,6 +8,7 @@ import { basics, levelFor } from '../data/basics';
 import { buildQuestions, common } from '../data/interviewBank';
 import { isCloudId } from '../lib/supabase';
 import * as cloud from './cloud';
+import { withBankQuestions } from './interviewQuestions';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
@@ -62,10 +63,18 @@ const GRAMMAR_RULES = [ // [regex, tip key]
 
 /** Parses a CV the demo way: derive editable fields from the user's profile. Real build: upload + parser service (FR-6.1). */
 export async function parseCv(file, user, majorLabel) {
-  await delay(900);
-  const track = user.prep?.track;
-  const skills = { tech: 'JavaScript, SQL, problem solving', bank: 'MS Excel, communication, numeracy', bcs: 'Research, writing, public speaking' }[track] || 'Communication, teamwork';
-  return { fileName: file.name, education: majorLabel || '', skills, projects: track === 'tech' ? 'Final year project' : '', gapYears: 0, experience: '' };
+  // Sends the file to the backend. If that fails, the fields stay empty for the user to fill in.
+  const out = { fileName: file.name, education: majorLabel || '', skills: '', projects: '', gapYears: 0, experience: '' };
+  const api = import.meta.env.VITE_API_URL;
+  if (!api) return out;
+  try {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch(`${api.replace(/\/$/, '')}/profile/cv`, { method: 'POST', body: form, signal: AbortSignal.timeout(20000) });
+    if (!res.ok) return out;
+    const data = await res.json();
+    return { ...out, skills: data.skills.map((s) => s.name).join(', '), projects: data.projects.map((p) => p.name).join(', ') };
+  } catch { return out; }
 }
 
 export async function createInterview(user, { lang, subtitles, minutes, audioOnly, cv, allowRecording }) {
@@ -73,7 +82,8 @@ export async function createInterview(user, { lang, subtitles, minutes, audioOnl
   if (available(user, 'interview') <= 0) throw fail('quota', 'No mock interviews left.');
   const track = user.prep?.track || 'tech';
   const github = await fetchGithubQuestions(user.prep, minutes >= 15 ? 2 : 1, 40000);
-  const questions = buildQuestions({ track, minutes, cv, level: user.prep?.level, github });
+  const builtIn = buildQuestions({ track, minutes, cv, level: user.prep?.level, github });
+  const questions = await withBankQuestions(builtIn, { prep: user.prep, cv, lang });
   const session = {
     id: uid('i'), userId: user.id, lang, subtitles, minutes, audioOnly: !!audioOnly, allowRecording: !!allowRecording,
     cv: cv || null, track, designation: user.prep?.designation, employer: user.prep?.employer,
