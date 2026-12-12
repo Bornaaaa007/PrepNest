@@ -1,0 +1,1482 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PrepNest API",
+    "description": "AI mock interview backend. Endpoints return fixed stub JSON until each piece goes live.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/profile/cv": {
+      "post": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Parse Cv",
+        "description": "Skills, years of experience and projects from a CV. STUB: returns a fixed profile.",
+        "operationId": "parse_cv_profile_cv_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_cv_profile_cv_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvProfile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profile/github": {
+      "post": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Analyse Github",
+        "description": "Languages, repos and skills from a GitHub username. STUB: returns fixed data.\n\nThe real analysis already exists in src/backend/server.py; Member 2 moves it behind this route on Day 2.",
+        "operationId": "analyse_github_profile_github_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GithubRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GithubProfile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/questions/plan": {
+      "post": {
+        "tags": [
+          "questions"
+        ],
+        "summary": "Plan Questions",
+        "description": "Ranked question list with a reason for each. STUB: fixed Developer questions for any input.",
+        "operationId": "plan_questions_questions_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionPlan"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session/start": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Start Session",
+        "description": "Create a session and return the first question. STUB: fixed questions, nothing is stored yet.\n\naudio_url is null until the interviewer voice is built (Day 3). The frontend then falls back to\nthe browser's speechSynthesis, which is also the permanent fallback.",
+        "operationId": "start_session_session_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStartResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session/{session_id}/answer": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Submit Answer",
+        "description": "Transcript, speech metrics and answer score for one spoken answer. STUB: fixed result.",
+        "operationId": "submit_answer_session__session_id__answer_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_submit_answer_session__session_id__answer_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session/{session_id}/finish": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Finish Session",
+        "description": "Close the session and return the full report. STUB: fixed report with report_id = session_id.",
+        "operationId": "finish_session_session__session_id__finish_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reports/{report_id}": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Get Report",
+        "description": "Report for the dashboard. STUB: the same fixed report for any id.",
+        "operationId": "get_report_reports__report_id__get",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Report Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Health",
+        "description": "Cheap check used by Render and by the frontend's offline detection.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AnswerResponse": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "question_id": {
+            "type": "string",
+            "title": "Question Id"
+          },
+          "transcript": {
+            "type": "string",
+            "title": "Transcript"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "speech_metrics": {
+            "$ref": "#/components/schemas/SpeechMetrics"
+          },
+          "posture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostureSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score": {
+            "$ref": "#/components/schemas/AnswerScore"
+          },
+          "delivery_score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Score"
+          },
+          "delivery_feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Feedback"
+          },
+          "done": {
+            "type": "boolean",
+            "title": "Done",
+            "description": "true when that was the last question: call /finish next."
+          },
+          "next_question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Question"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_audio_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Audio Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "question_id",
+          "transcript",
+          "language",
+          "speech_metrics",
+          "score",
+          "done"
+        ],
+        "title": "AnswerResponse"
+      },
+      "AnswerScore": {
+        "properties": {
+          "content_correctness": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Content Correctness"
+          },
+          "relevance": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Relevance"
+          },
+          "completeness": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Completeness",
+            "description": "Covers the key points and goes beyond the bare definition."
+          },
+          "structure": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Structure",
+            "description": "STAR for behavioral questions. null = not applicable, left out of the average."
+          },
+          "overall": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Overall",
+            "description": "Average of the criteria that apply, one decimal."
+          },
+          "feedback": {
+            "type": "string",
+            "title": "Feedback"
+          },
+          "better_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Better Answer",
+            "description": "A model answer shown on the results page."
+          }
+        },
+        "type": "object",
+        "required": [
+          "content_correctness",
+          "relevance",
+          "completeness",
+          "overall",
+          "feedback"
+        ],
+        "title": "AnswerScore",
+        "description": "Rubric from FR-6.15. Same four criteria the results page already shows. Each is 0 to 5."
+      },
+      "Body_parse_cv_profile_cv_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "CV as PDF or DOCX, up to 5 MB."
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_parse_cv_profile_cv_post"
+      },
+      "Body_submit_answer_session__session_id__answer_post": {
+        "properties": {
+          "audio": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "Audio",
+            "description": "Recorded answer (webm, ogg, wav or mp3), up to 10 MB."
+          },
+          "posture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posture",
+            "description": "JSON string of PostureSummary for this answer."
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language",
+            "default": "en"
+          },
+          "question_index": {
+            "type": "integer",
+            "title": "Question Index",
+            "description": "STUB ONLY: which fixed question this answer is for (0 to 4). Removed on Day 2 when the server tracks the session state itself.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "audio"
+        ],
+        "title": "Body_submit_answer_session__session_id__answer_post"
+      },
+      "CvProfile": {
+        "properties": {
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/Skill"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "years_of_experience": {
+            "type": "number",
+            "title": "Years Of Experience"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            },
+            "type": "array",
+            "title": "Projects"
+          },
+          "education": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Education"
+          },
+          "detected_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "skills",
+          "years_of_experience",
+          "projects"
+        ],
+        "title": "CvProfile"
+      },
+      "GithubProfile": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "languages": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Languages",
+            "description": "Language name -> share of code, 0 to 1."
+          },
+          "repos": {
+            "items": {
+              "$ref": "#/components/schemas/GithubRepo"
+            },
+            "type": "array",
+            "title": "Repos"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/Skill"
+            },
+            "type": "array",
+            "title": "Skills"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "languages",
+          "repos",
+          "skills"
+        ],
+        "title": "GithubProfile"
+      },
+      "GithubRepo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "stars": {
+            "type": "integer",
+            "title": "Stars",
+            "default": 0
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "GithubRepo"
+      },
+      "GithubRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 39,
+            "minLength": 1,
+            "title": "Username"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "title": "GithubRequest"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Health": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode",
+            "description": "\"stub\" while endpoints return fixed JSON, \"live\" once real pieces are wired."
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "service",
+          "version",
+          "mode"
+        ],
+        "title": "Health"
+      },
+      "Language": {
+        "type": "string",
+        "enum": [
+          "en",
+          "bn"
+        ],
+        "title": "Language"
+      },
+      "Level": {
+        "type": "string",
+        "enum": [
+          "junior",
+          "mid",
+          "senior"
+        ],
+        "title": "Level"
+      },
+      "Mode": {
+        "type": "string",
+        "enum": [
+          "video",
+          "audio"
+        ],
+        "title": "Mode"
+      },
+      "Pause": {
+        "properties": {
+          "start": {
+            "type": "number",
+            "title": "Start"
+          },
+          "end": {
+            "type": "number",
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Pause"
+      },
+      "PostureSummary": {
+        "properties": {
+          "upright_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upright Pct"
+          },
+          "eye_contact_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eye Contact Pct"
+          },
+          "fidget_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fidget Count"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "title": "PostureSummary",
+        "description": "Sent by the frontend with each answer; also stored on the answer row."
+      },
+      "Project": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "tech": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tech"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Project"
+      },
+      "Question": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "type": {
+            "$ref": "#/components/schemas/QuestionType"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill"
+          },
+          "difficulty": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Difficulty"
+          },
+          "source": {
+            "$ref": "#/components/schemas/QuestionSource"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "The \"explain why this question\" line shown to the candidate."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "type",
+          "difficulty",
+          "source",
+          "reason"
+        ],
+        "title": "Question"
+      },
+      "QuestionPlan": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "level",
+          "questions"
+        ],
+        "title": "QuestionPlan"
+      },
+      "QuestionPlanRequest": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "num_questions": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Num Questions",
+            "default": 5
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "level"
+        ],
+        "title": "QuestionPlanRequest"
+      },
+      "QuestionSource": {
+        "type": "string",
+        "enum": [
+          "bank",
+          "cv",
+          "github",
+          "ai"
+        ],
+        "title": "QuestionSource"
+      },
+      "QuestionType": {
+        "type": "string",
+        "enum": [
+          "technical",
+          "HR",
+          "situational"
+        ],
+        "title": "QuestionType"
+      },
+      "Report": {
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "title": "Report Id"
+          },
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "type": "string",
+            "title": "Finished At"
+          },
+          "overall": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Overall"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/ReportAnswer"
+            },
+            "type": "array",
+            "title": "Answers"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/ReportDelivery"
+          },
+          "tips": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tips",
+            "description": "The 3 main tips, shown first on the results page."
+          },
+          "progress": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Progress",
+            "description": "Overall scores of this user's recent sessions, oldest first."
+          },
+          "stub": {
+            "type": "boolean",
+            "title": "Stub",
+            "description": "true while the data is fixed demo JSON.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "report_id",
+          "session_id",
+          "user_id",
+          "role",
+          "level",
+          "language",
+          "created_at",
+          "finished_at",
+          "overall",
+          "answers",
+          "delivery",
+          "tips"
+        ],
+        "title": "Report"
+      },
+      "ReportAnswer": {
+        "properties": {
+          "question": {
+            "$ref": "#/components/schemas/Question"
+          },
+          "transcript": {
+            "type": "string",
+            "title": "Transcript"
+          },
+          "score": {
+            "$ref": "#/components/schemas/AnswerScore"
+          },
+          "speech_metrics": {
+            "$ref": "#/components/schemas/SpeechMetrics"
+          },
+          "posture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostureSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "delivery_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "transcript",
+          "score",
+          "speech_metrics"
+        ],
+        "title": "ReportAnswer"
+      },
+      "ReportDelivery": {
+        "properties": {
+          "words": {
+            "type": "integer",
+            "title": "Words"
+          },
+          "wpm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wpm"
+          },
+          "pace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pace",
+            "description": "\"slow\", \"good\" or \"fast\"."
+          },
+          "fillers": {
+            "type": "integer",
+            "title": "Fillers"
+          },
+          "pauses": {
+            "type": "integer",
+            "title": "Pauses"
+          },
+          "longest_pause_sec": {
+            "type": "number",
+            "title": "Longest Pause Sec"
+          },
+          "grammar": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grammar"
+          },
+          "fluency": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fluency"
+          },
+          "posture": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posture"
+          },
+          "delivery_score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Delivery Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "words",
+          "fillers",
+          "pauses",
+          "longest_pause_sec",
+          "delivery_score"
+        ],
+        "title": "ReportDelivery",
+        "description": "Whole-interview speech and posture numbers. Field names follow the existing results page."
+      },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "Developer",
+          "IT",
+          "Data Analyst",
+          "AI/ML",
+          "Product Manager"
+        ],
+        "title": "Role"
+      },
+      "SessionStartRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language",
+            "default": "en"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skills",
+            "description": "Optional. Skill names from the merged profile."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode",
+            "default": "video"
+          },
+          "subtitles": {
+            "type": "boolean",
+            "title": "Subtitles",
+            "default": true
+          },
+          "use_github_questions": {
+            "type": "boolean",
+            "title": "Use Github Questions",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "role",
+          "level"
+        ],
+        "title": "SessionStartRequest"
+      },
+      "SessionStartResponse": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "total_questions": {
+            "type": "integer",
+            "title": "Total Questions"
+          },
+          "question": {
+            "$ref": "#/components/schemas/Question"
+          },
+          "audio_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Url",
+            "description": "Interviewer voice for this question. null means: use browser speechSynthesis."
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "total_questions",
+          "question"
+        ],
+        "title": "SessionStartResponse"
+      },
+      "Skill": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "description": "0 to 1. Rises when CV and GitHub agree."
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Any of \"cv\", \"github\"."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "confidence"
+        ],
+        "title": "Skill"
+      },
+      "SpeechMetrics": {
+        "properties": {
+          "duration_sec": {
+            "type": "number",
+            "title": "Duration Sec"
+          },
+          "word_count": {
+            "type": "integer",
+            "title": "Word Count"
+          },
+          "wpm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wpm"
+          },
+          "filler_count": {
+            "type": "integer",
+            "title": "Filler Count"
+          },
+          "fillers": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Fillers",
+            "description": "e.g. {\"um\": 2, \"like\": 1}."
+          },
+          "pause_count": {
+            "type": "integer",
+            "title": "Pause Count",
+            "description": "Pauses longer than 2 seconds."
+          },
+          "longest_pause_sec": {
+            "type": "number",
+            "title": "Longest Pause Sec"
+          },
+          "pauses": {
+            "items": {
+              "$ref": "#/components/schemas/Pause"
+            },
+            "type": "array",
+            "title": "Pauses"
+          },
+          "grammar_errors_per_100_words": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grammar Errors Per 100 Words"
+          },
+          "grammar_score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grammar Score"
+          },
+          "grammar_tip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grammar Tip"
+          }
+        },
+        "type": "object",
+        "required": [
+          "duration_sec",
+          "word_count",
+          "filler_count",
+          "pause_count",
+          "longest_pause_sec"
+        ],
+        "title": "SpeechMetrics"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}
