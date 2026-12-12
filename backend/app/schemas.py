@@ -49,6 +49,7 @@ class QuestionSource(str, Enum):
     cv = "cv"  # generated from the candidate's CV
     github = "github"  # generated from a GitHub project
     ai = "ai"  # other LLM-generated follow-up
+    local = "local"  # built into the frontend (intro, outro, local fallbacks)
 
 
 class Mode(str, Enum):
@@ -105,7 +106,7 @@ class QuestionPlanRequest(BaseModel):
     role: Role
     level: Level
     skills: list[str] = Field(default_factory=list)
-    num_questions: int = Field(7, ge=1, le=10)  # an interview has 7 questions
+    num_questions: int = Field(5, ge=1, le=10)  # an interview has 7 questions
 
 
 class Question(BaseModel):
@@ -136,6 +137,14 @@ class SessionStartRequest(BaseModel):
     mode: Mode = Mode.video
     subtitles: bool = True
     use_github_questions: bool = False
+    minutes: Optional[int] = Field(None, ge=1, le=60, description="Chosen interview length (10, 15 or 20). Logged and stored.")
+    questions: Optional[list[Question]] = Field(
+        None,
+        min_length=1,
+        max_length=20,
+        description="The ordered question list built by the frontend (intro, bank, GitHub, CV, outro). "
+        "The server stores it and serves one question per answer. null = use the fixed stub questions.",
+    )
 
 
 class SessionStartResponse(BaseModel):

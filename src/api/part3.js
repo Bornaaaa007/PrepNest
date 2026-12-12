@@ -5,11 +5,10 @@ import { updateUser } from './index';
 import { available, spend } from './quota';
 import { settleInvite } from './invites';
 import { basics, levelFor } from '../data/basics';
-import { buildQuestions, common } from '../data/interviewBank';
+import { INTERVIEW_PLAN, bankRequestCount, buildQuestions, common, plannedTotal, verifyPlan } from '../data/interviewBank';
 import { isCloudId } from '../lib/supabase';
 
-import { buildQuestions, common } from '../data/interviewBank';
-import { fetchBankQuestions } from './interviewQuestions';
+import { fetchBankQuestions, toAppQuestion } from './interviewQuestions';
 
 import * as cloud from './cloud';
 //import { withBankQuestions } from './interviewQuestions';
@@ -71,15 +70,18 @@ export async function parseCv(file, user, majorLabel) {
   // Sends the file to the backend. If that fails, the fields stay empty for the user to fill in.
   const out = { fileName: file.name, education: majorLabel || '', skills: '', projects: '', gapYears: 0, experience: '' };
   const api = import.meta.env.VITE_API_URL;
-  if (!api) return out;
+  if (!api) { console.log('[cv] SKIPPED: VITE_API_URL is not set'); return out; }
+  console.log('[cv] POST /profile/cv ->', file.name);
   try {
     const form = new FormData();
     form.append('file', file);
     const res = await fetch(`${api.replace(/\/$/, '')}/profile/cv`, { method: 'POST', body: form, signal: AbortSignal.timeout(20000) });
+    console.log('[cv] status', res.status);
     if (!res.ok) return out;
     const data = await res.json();
+    console.log('[cv] OK', data);
     return { ...out, skills: data.skills.map((s) => s.name).join(', '), projects: data.projects.map((p) => p.name).join(', ') };
-  } catch { return out; }
+  } catch (e) { console.log('[cv] FAILED', e); return out; }
 }
 
 
@@ -94,54 +96,32 @@ export async function createInterview(
   }
 
   const track = user.prep?.track || 'tech';
+  console.log('[interview] building list | minutes =', minutes, '| plan =', INTERVIEW_PLAN[minutes], '| planned total =', plannedTotal(minutes));
 
-  const total = {
-    10: 5,
-    15: 7,
-    20: 9,
-  }[minutes] || 5;
+  // One GitHub question and one CV question for every length (a missing one is replaced by a bank question).
+  // Bank questions: the planned number plus 2 spares. Both calls run at the same time.
+  const [github, bankQuestions] = await Promise.all([
+    fetchGithubQuestions(user.prep, 1, 40000),
+    fetchBankQuestions(user.prep, cv, bankRequestCount(minutes)),
+  ]);
 
-  // GitHub and CV are used only in the 20-minute interview.
-  let github = [];
-
-  if (minutes === 20) {
-    github = await fetchGithubQuestions(user.prep, 1, 40000);
-  }
-
-  // Reserve one question for each available GitHub/CV slot.
-  const cvAvailable = minutes === 20 && !!cv;
-  const githubAvailable = minutes === 20 && github.length > 0;
-
-  const reservedSlots =
-    minutes === 20
-      ? 2
-      : 0;
-
-  // Request enough backend questions to fill the remaining slots.
-  const bankCount =
-    minutes === 20
-      ? total - 2
-      : total;
-
-  const bankQuestions = await fetchBankQuestions(
-    user.prep,
-    cv,
-    bankCount
-  );
-
-  const builtIn = buildQuestions({
+  const questions = buildQuestions({
     track,
-    cv: cvAvailable ? cv : null,
+    cv,
     level: user.prep?.level,
     minutes,
-    github: githubAvailable ? github : [],
+    github,
     bankQuestions,
   });
+  console.log('[interview] questions:', questions.map((q) => `${q.id} (${q.kind})`));
+  verifyPlan(minutes, questions);
 
-  const questions = builtIn.slice(0, total);
+  // The backend stores this exact list and serves it back one question at a time (steps 6 and 7).
+  const backend = await startBackendSession(user, { lang, audioOnly, subtitles, minutes, questions });
 
   const session = {
     id: uid('i'),
+    backendId: backend?.session_id || null,
     userId: user.id,
     lang,
     subtitles,
@@ -173,6 +153,11 @@ export async function createInterview(
   return { session, user: updated };
 }
 
+
+export async function getInterview(id) { return read(`vm_interview_${id}`, null); }
+export async function saveInterview(s) {
+  if (read(`vm_interview_${s.id}`, null)?.status !== 'void') write(`vm_interview_${s.id}`, s);
+}
 
 // Interview depth by experience level: more experienced candidates get more follow-ups and are expected to say more.
 // Numbers are a starting assumption to confirm with expert contributors.
@@ -380,4 +365,4 @@ export async function demoSetStreak(user, n) {
   const c = getRewards(user);
   c.streak = n; c.best = Math.max(c.best, n); c.lastClaim = dayKey(-1);
   return save(user, c);
-}
+}

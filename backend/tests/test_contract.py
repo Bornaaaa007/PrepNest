@@ -139,3 +139,38 @@ def test_cors_allows_frontend_and_vercel_preview_but_not_others():
 @pytest.mark.parametrize("path", ["/health", "/openapi.json", "/docs"])
 def test_meta_routes(path):
     assert client.get(path).status_code == 200
+
+def _custom_questions(n):
+    return [
+        {"id": f"c{i}", "text": f"Custom question {i}?", "type": "technical", "difficulty": 2, "source": "local", "reason": "r"}
+        for i in range(n)
+    ]
+
+
+def test_session_serves_the_frontend_question_list_and_ends_with_done():
+    body = {"user_id": "u", "role": "Developer", "level": "junior", "minutes": 15, "questions": _custom_questions(6)}
+    s = SessionStartResponse(**client.post("/session/start", json=body).json())
+    assert s.total_questions == 6 and s.question.id == "c0"
+    seen = []
+    for i in range(6):
+        skip = i == 2  # a skipped answer needs no audio and still advances
+        r = client.post(f"/session/{s.session_id}/answer", data={"skipped": "true"} if skip else {}, files=None if skip else {"audio": AUDIO})
+        assert r.status_code == 200, r.text
+        a = AnswerResponse(**r.json())
+        assert a.question_id == f"c{i}"
+        assert a.done == (i == 5)
+        assert (a.next_question.id if a.next_question else None) == (f"c{i + 1}" if i < 5 else None)
+        if skip:
+            assert a.transcript == "" and a.score.overall == 0
+        seen.append(a.question_id)
+    assert seen == [f"c{i}" for i in range(6)]
+    assert client.post(f"/session/{s.session_id}/answer", files={"audio": AUDIO}).status_code == 409  # already done
+    rep = Report(**client.post(f"/session/{s.session_id}/finish").json())
+    assert [a.question.id for a in rep.answers] == seen
+
+
+def test_session_start_rejects_empty_question_list_and_missing_audio():
+    base = {"user_id": "u", "role": "Developer", "level": "junior"}
+    assert client.post("/session/start", json={**base, "questions": []}).status_code == 422
+    s = client.post("/session/start", json={**base, "questions": _custom_questions(2)}).json()
+    assert client.post(f"/session/{s['session_id']}/answer").status_code == 422  # no audio and not skipped

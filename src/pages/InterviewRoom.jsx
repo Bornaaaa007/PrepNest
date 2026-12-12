@@ -7,7 +7,7 @@ import { Badge, Button, Loading, Modal } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
-import { COIN_RULES, FILLERS_BN, FILLERS_EN, earnCoins, finishInterview, followUpQuestion, getInterview, needsFollowUp, recordings, saveInterview } from '../api/part3';
+import { COIN_RULES, FILLERS_BN, FILLERS_EN, earnCoins, finishInterview, getInterview, recordings, saveInterview } from '../api/part3';
 import { finishBackendSession, sendBackendAnswer } from '../api/backendSession';
 
 const SR = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
@@ -22,8 +22,10 @@ const words = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
  * room falls back to subtitles and typed answers. Posture detection runs MediaPipe in the browser (see usePostureDetector);
  * the demo buttons raise the same events and remain useful when there is no camera or the model cannot load.
  *
- * Backend (optional, see api/backendSession.js): when the session has a backendId, each answer's audio clip is uploaded to
- * POST /session/{id}/answer in the background and the server's reply is shown in the side panel. The interview never waits for it.
+ * Backend (optional, see api/backendSession.js): when the session has a backendId, the server owns the question order.
+ * Each answer's audio clip is uploaded to POST /session/{id}/answer and the room waits for the reply: reply.next_question is the
+ * question asked next (step 6) and reply.done = true ends the interview (step 7). If the backend fails, the room carries on with
+ * the local list. Every step prints a [verify step N] PASS/FAIL line in the browser console.
  */
 export default function InterviewRoom() {
   const { id } = useParams();
@@ -43,6 +45,7 @@ export default function InterviewRoom() {
   const [leave, setLeave] = useState(false);
   const [fakeSlow, setFakeSlow] = useState(false); // demo switch
   const [reply, setReply] = useState(null); // last reply from the backend answer endpoint
+  const trace = useRef([]); // one row per answer, printed as a table when the interview ends
   const network = useNetwork();
   const [, tick] = useState(0);
 
@@ -202,7 +205,14 @@ export default function InterviewRoom() {
     const cam = cameraRef.current?.getSummary?.(); // posture / eye contact summary measured on this device
     await finishInterview(cam ? { ...sess, camera: { ...cam, alerts: sess.alerts.filter((a) => a.type === 'sustained') } } : sess);
     // Tell the backend the interview is over. Its report is fixed stub data for now, so it is only logged; the local report is what the user sees.
-    if (sess.backendId) finishBackendSession(sess.backendId).then((r) => console.log('[session] report', r));
+    const total = sess.questions.length;
+    const answered = sess.answers.length;
+    if (trace.current.length) console.table(trace.current);
+    if (sess.backendId) {
+      const byBackend = trace.current.length > 0 && trace.current[trace.current.length - 1].backendDone === true;
+      console.log(`[verify step 7] ${byBackend && answered === total ? 'PASS' : 'INFO'} | ${byBackend ? `backend said done=true after answer ${answered}/${total}, then /finish was called` : `interview ended before the backend said done (answered ${answered}/${total}: time ran out or End was pressed)`}`);
+      finishBackendSession(sess.backendId).then((r) => console.log(`[verify finish] ${r ? 'PASS' : 'FAIL'} | /finish ${r ? `returned a report with ${r.answers?.length} answers (overall ${r.overall})` : 'did not answer'}`, r));
+    } else console.log('[verify] no backend session for this interview: the whole interview ran on the local list (check the [session] start line above for the reason)');
     setUser(await earnCoins(userRef.current, 'interview', COIN_RULES.interviewSession, 'Mock interview completed'));
     nav(`/interview/report/${id}`, { replace: true });
   };
@@ -220,7 +230,7 @@ export default function InterviewRoom() {
   // ---------- answer / controls ----------
   const submit = async (skipped = false) => {
     const sess = sRef.current;
-    if (phaseRef.current === 'finishing') return;
+    if (['finishing', 'checking'].includes(phaseRef.current)) return;
     stopAll();
     const clipDone = endClip(); // stops this answer's clip; resolves to its audio Blob
     const full = skipped ? '' : textRef.current;
@@ -228,24 +238,44 @@ export default function InterviewRoom() {
     const started = answerStart.current ?? now;
     const q = sess.questions[sess.index];
     const answer = { qid: q.id, question: q, text: full, skipped: skipped || !full, speakSec: full ? Math.max(1, (now - started) / 1000) : 0, delaySec: full ? Math.round((started - askedEnd.current) / 1000) : 0 };
-    let questions = sess.questions; let followupsUsed = sess.followupsUsed;
-    const next = sess.index + 1;
-    if (full && needsFollowUp(sess, full)) { // FR-6.7: the interviewer adapts to a short answer
-      questions = [...questions.slice(0, next), followUpQuestion(), ...questions.slice(next)];
-      followupsUsed += 1;
-    }
-    const updated = { ...sess, answers: [...sess.answers, answer], questions, followupsUsed, index: next };
-    setS(updated);
+    // No local follow-up questions: the list is fixed by the interview plan (4 / 6 / 9 questions).
+    const questions = sess.questions;
+    let next = sess.index + 1;
+    let backendId = sess.backendId;
+    let backendDone = null;
+    const row = { n: sess.index + 1, asked: q.id, backendNext: '-', matchesLocal: '-', backendDone: '-' };
 
-    if (sess.backendId && !skipped) { // upload in the background: a slow or failed upload never blocks the interview
+    if (backendId) { // the server decides what comes next
+      setPhase('checking');
+      const blob = await clipDone;
       const cam = cameraRef.current?.getSummary?.();
       const pct = (n) => (typeof n === 'number' ? Math.max(0, Math.min(100, Math.round(n))) : undefined);
       const posture = cam ? { upright_pct: pct(cam.postureGoodPct), eye_contact_pct: pct(cam.eyeContactPct), seconds: cam.seconds } : null;
-      clipDone
-        .then((blob) => sendBackendAnswer(sess.backendId, blob, { language: sess.lang, questionIndex: sess.index, posture }))
-        .then((r) => r && setReply(r));
+      const r = await sendBackendAnswer(backendId, skipped ? null : blob, { language: sess.lang, questionIndex: sess.index, posture, skipped });
+      if (!r) { // upload failed: keep going on the local list
+        console.log(`[verify step 6] FAIL | answer ${sess.index + 1}: no reply from the backend -> continuing on the local list`);
+        backendId = null; row.backendNext = 'NO REPLY';
+      } else {
+        if (!skipped) setReply(r);
+        backendDone = r.done === true;
+        row.backendDone = backendDone; row.backendNext = r.done ? '(done)' : r.next_question?.id ?? '(none)';
+        if (r.done) {
+          next = questions.length; // step 7: the backend says that was the last question
+          row.matchesLocal = sess.index + 1 >= questions.length;
+          console.log(`[verify step 7] ${row.matchesLocal ? 'PASS' : 'FAIL'} | backend done=true after answer ${sess.index + 1}/${questions.length}${row.matchesLocal ? '' : ' (the local list still had more questions)'}`);
+        } else if (r.next_question) {
+          const at = questions.findIndex((x) => x.id === r.next_question.id); // step 6: follow the backend's next_question
+          row.matchesLocal = at === sess.index + 1;
+          if (at >= 0) next = at;
+          console.log(`[verify step 6] ${row.matchesLocal ? 'PASS' : 'FAIL'} | answer ${sess.index + 1}: backend next_question = ${r.next_question.id}${at < 0 ? ' (not in the local list, kept local order)' : ` -> asking list item ${at + 1}/${questions.length}`}`);
+        } else console.log('[verify step 6] FAIL | backend sent neither next_question nor done=true');
+      }
     }
+    if (phaseRef.current === 'finishing') return; // End was pressed while the server was still checking
+    trace.current.push({ ...row, backendDone: backendDone ?? row.backendDone });
 
+    const updated = { ...sess, backendId, answers: [...sess.answers, answer], questions, index: next };
+    setS(updated);
     if (next >= questions.length || updated.elapsed >= updated.minutes * 60) { finish(updated); return; }
     ask(updated, next);
   };
@@ -382,12 +412,13 @@ export default function InterviewRoom() {
           </>
         )}
         <div className="row">
-          <Button variant="secondary" onClick={repeat} disabled={phase === 'paused'}>{t('p3.room.repeat')}</Button>
-          <Button variant="secondary" onClick={() => submit(true)} disabled={phase === 'paused'}>{t('p3.room.skip')}</Button>
-          {phase === 'paused' ? <Button onClick={resume}>{t('mcq.resume')}</Button> : <Button variant="secondary" onClick={pause}>{t('mcq.pause')}</Button>}
+          <Button variant="secondary" onClick={repeat} disabled={['paused', 'checking'].includes(phase)}>{t('p3.room.repeat')}</Button>
+          <Button variant="secondary" onClick={() => submit(true)} disabled={['paused', 'checking'].includes(phase)}>{t('p3.room.skip')}</Button>
+          {phase === 'paused' ? <Button onClick={resume}>{t('mcq.resume')}</Button> : <Button variant="secondary" onClick={pause} disabled={phase === 'checking'}>{t('mcq.pause')}</Button>}
           <Button onClick={() => submit(false)} disabled={phase !== 'answering'} style={{ marginLeft: 'auto' }}>{s.index + 1 >= mainCount ? t('mcq.finish') : t('p3.room.done')}</Button>
         </div>
         {phase === 'paused' && <p role="status">{t('mcq.paused.p')}</p>}
+        {phase === 'checking' && <p role="status">Checking your answer…</p>}
         {remaining <= 0 && <p role="status" style={{ color: '#ffb3ac' }}>{t('p3.room.timeup')}</p>}
       </section>
 
@@ -399,4 +430,4 @@ export default function InterviewRoom() {
       )}
     </div>
   );
-}
+}

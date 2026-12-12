@@ -97,6 +97,51 @@ export const technical = {
 // Every interview has 7 main questions; the chosen length (10, 15, 20 min) only sets the time limit.
 export const QUESTIONS_PER_INTERVIEW = 7;
 
+/**
+ * Question mix per interview length. One intro question always comes first.
+ *   10 min: intro + 1 bank + 1 GitHub + 1 CV                      = 4 questions
+ *   15 min: intro + 3 bank + 1 GitHub + 1 CV                      = 6 questions
+ *   20 min: intro + 5 bank + 1 GitHub + 1 CV + outro (salary/Qs)  = 9 questions
+ * `outro` adds the closing question; change it here if 10 or 15 minutes should end with one too.
+ */
+export const INTERVIEW_PLAN = {
+  10: { bank: 1, outro: false },
+  15: { bank: 3, outro: false },
+  20: { bank: 5, outro: true },
+};
+const SPARES = 2; // the GitHub and CV slots: if one is missing, another bank question fills it
+export const plannedTotal = (minutes) => { const p = INTERVIEW_PLAN[minutes]; return p ? 1 + p.bank + SPARES + (p.outro ? 1 : 0) : QUESTIONS_PER_INTERVIEW; };
+/** How many bank questions to ask the backend for: the planned ones plus the spare slots. */
+export const bankRequestCount = (minutes) => (INTERVIEW_PLAN[minutes]?.bank ?? QUESTIONS_PER_INTERVIEW) + SPARES;
+
+/**
+ * Console check that the built list matches the plan. Logs one [verify plan] block and returns { ok, problems }.
+ * It checks total, intro first, outro last (20 min), and reports which slots were GitHub / CV / bank / local.
+ */
+export function verifyPlan(minutes, questions) {
+  const plan = INTERVIEW_PLAN[minutes];
+  const kinds = questions.map((q) => (q.id.startsWith('bank_') ? 'bank' : q.id.startsWith('gh_') || q.kind === 'github' ? 'github' : q.kind === 'cv' ? 'cv' : q.id === 'intro' ? 'intro' : q.id === 'outro' ? 'outro' : 'local'));
+  const count = (k) => kinds.filter((x) => x === k).length;
+  const problems = [];
+  if (!plan) problems.push(`no plan for ${minutes} min, used the default list`);
+  else {
+    if (questions.length !== plannedTotal(minutes)) problems.push(`expected ${plannedTotal(minutes)} questions, got ${questions.length}`);
+    if (kinds[0] !== 'intro') problems.push('first question is not the intro');
+    if (plan.outro && kinds[kinds.length - 1] !== 'outro') problems.push('last question is not the outro');
+    if (!plan.outro && count('outro')) problems.push('outro present but not planned');
+    if (count('github') > 1) problems.push('more than one GitHub question');
+    if (count('cv') > 1) problems.push('more than one CV question');
+  }
+  const summary = `${minutes} min -> ${questions.length} questions: intro ${count('intro')}, bank ${count('bank')}, local-fallback ${count('local')}, GitHub ${count('github')}, CV ${count('cv')}, outro ${count('outro')}`;
+  console.log('[verify plan]', problems.length ? 'FAIL' : 'PASS', '|', summary);
+  console.log('[verify plan] order:', kinds.join(' > '));
+  if (!count('github')) console.log('[verify plan] note: no GitHub question (no link, server down or timeout) -> another bank question took its slot');
+  if (!count('cv')) console.log('[verify plan] note: no CV question (no CV confirmed) -> another bank question took its slot');
+  if (count('local')) console.log('[verify plan] note: local-fallback questions are in the list -> the [bank] log shows why the backend gave too few');
+  problems.forEach((x) => console.log('[verify plan] PROBLEM:', x));
+  return { ok: !problems.length, problems, kinds };
+}
+
 /** Builds the question list for a session. `cv` = confirmed CV fields (skills, projects, gapYears, education). */
 export function pickTechnical(all, level, count = 3) {
   const shuffle = (l) => [...l].sort(() => Math.random() - 0.5);
@@ -108,8 +153,21 @@ export function pickTechnical(all, level, count = 3) {
 }
 const rank = (l) => ({ fresher: 0, junior: 1, mid: 2 }[l] ?? 1);
 
-export function buildQuestions({ track, cv, level, github = [] }) {
+const outro = Q('outro', 'open', 'What salary do you expect, and do you have any questions for us?', 'আপনি কত বেতন প্রত্যাশা করেন, এবং আমাদের কাছে আপনার কোনো প্রশ্ন আছে?',
+  'Give a researched salary range, then ask one or two questions about the role or team.', 'খোঁজ নিয়ে একটি বেতনের সীমা বলুন, তারপর পদ বা দল নিয়ে এক-দুটি প্রশ্ন করুন।',
+  ['salary', 'range', 'expect', 'team', 'role', 'question'], ['বেতন', 'দল', 'পদ', 'প্রশ্ন']);
+
+export function buildQuestions({ track, cv, level, minutes, github = [], bankQuestions = [] }) {
   const all = technical[track] || technical.bcs;
+  // Planned lengths (see INTERVIEW_PLAN): intro + bank + GitHub + CV (+ outro for 20 min).
+  // A missing GitHub or CV question is replaced by another bank question, so the total never changes.
+  const plan = INTERVIEW_PLAN[minutes];
+  if (plan) {
+    const own = [...github.slice(0, 1), ...cvQuestions(cv, 1)];
+    const local = pickTechnical(all, level || 'fresher', plan.bank + SPARES); // only used if the backend returns too few
+    const bank = [...bankQuestions, ...local].slice(0, plan.bank + SPARES - own.length);
+    return [common.intro, ...bank, ...own, ...(plan.outro ? [outro] : [])];
+  }
   const tech = pickTechnical(all, level || 'fresher');
   const n = QUESTIONS_PER_INTERVIEW;
   const cvQs = cvQuestions(cv, n > 5 ? 2 : 1); // short interviews keep room for technical questions
@@ -137,4 +195,4 @@ function cvQuestions(cv, max) {
     'Name a real project or task, the problem, how you used the skill, and what came of it.', 'একটি বাস্তব প্রজেক্ট বা কাজ, সমস্যা, দক্ষতাটি কীভাবে ব্যবহার করলেন এবং ফল বলুন।',
     ['project', 'used', 'problem', 'built', 'solve', 'result'], ['প্রজেক্ট', 'ব্যবহার', 'সমস্যা', 'ফল']));
   return list.slice(0, max);
-}
+}

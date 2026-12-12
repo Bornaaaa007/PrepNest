@@ -1,4 +1,3 @@
-
 import { findSkill } from '../data/profile';
 
 const API = import.meta.env.VITE_API_URL;
@@ -43,7 +42,7 @@ function candidateSkills(prep, cv) {
   ];
 }
 
-const toAppQuestion = (q) => ({
+export const toAppQuestion = (q) => ({
   id: `bank_${q.id}`,
   kind: KINDS[q.type] || 'tech',
   en: q.text,
@@ -62,10 +61,15 @@ const toAppQuestion = (q) => ({
 export async function fetchBankQuestions(prep, cv, count) {
   const role = ROLES[prep?.designation];
 
-  if (!API || !role || count <= 0) return [];
+  if (!API || !role || count <= 0) {
+    console.log('[bank] SKIPPED:', !API ? 'VITE_API_URL is not set' : !role ? `no backend role for ${prep?.designation}` : 'count is 0');
+    return [];
+  }
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 10000);
+
+  console.log('[bank] POST /questions/plan ->', { role, count });
 
   try {
     const res = await fetch(
@@ -83,11 +87,13 @@ export async function fetchBankQuestions(prep, cv, count) {
       }
     );
 
-    if (!res.ok) return [];
+    console.log('[bank] status', res.status);
+    if (!res.ok) { console.log('[bank] FAILED', await res.text()); return []; }
 
     const data = await res.json();
 
     const questions = data.questions || [];
+    console.log(`[bank] OK, got ${questions.length} questions`, questions);
 
     const matched = questions.filter((q) =>
       (q.reason || '').startsWith('Chosen because')
@@ -109,3 +115,6 @@ export async function fetchBankQuestions(prep, cv, count) {
     clearTimeout(timer);
   }
 }
+
+export const backendRole = (prep) => ROLES[prep?.designation];
+export const backendLevel = (level) => LEVELS[level] || 'junior';

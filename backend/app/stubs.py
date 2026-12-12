@@ -74,6 +74,10 @@ STUB_QUESTIONS: list[Question] = [
     ),
 ]
 
+# Open sessions, in memory only (lost on restart). Day 2 replaces this with the database.
+# session_id -> {"questions": [Question], "index": int, "answered": int, "user_id", "role", "level", "language", "minutes"}
+SESSIONS: dict[str, dict] = {}
+
 _NOW = datetime(2026, 12, 12, 10, 0, tzinfo=timezone.utc)
 
 
@@ -169,22 +173,44 @@ def stub_score() -> AnswerScore:
     )
 
 
-def stub_answer(session_id: str, index: int, language: Language, posture: PostureSummary | None) -> AnswerResponse:
-    q = question_at(index) or STUB_QUESTIONS[-1]
-    nxt = question_at(index + 1)
+def stub_skipped_metrics() -> SpeechMetrics:
+    return SpeechMetrics(duration_sec=0, word_count=0, wpm=None, filler_count=0, pause_count=0, longest_pause_sec=0)
+
+
+def stub_skipped_score() -> AnswerScore:
+    return AnswerScore(
+        content_correctness=0, relevance=0, completeness=0, structure=None, overall=0,
+        feedback="No answer was recorded for this question.", better_answer=None,
+    )
+
+
+def stub_answer(
+    session_id: str,
+    index: int,
+    language: Language,
+    posture: PostureSummary | None,
+    questions: list[Question] | None = None,
+    skipped: bool = False,
+) -> AnswerResponse:
+    """`questions` is the session's own list; without it the fixed 5 stub questions are used."""
+    qs = questions or STUB_QUESTIONS
+    q = qs[index] if 0 <= index < len(qs) else qs[-1]
+    nxt = qs[index + 1] if 0 <= index + 1 < len(qs) else None
     return AnswerResponse(
         session_id=session_id,
         question_id=q.id,
         transcript=(
-            "This is a stub transcript. I would use a list when the items change and a tuple "
+            ""
+            if skipped
+            else "This is a stub transcript. I would use a list when the items change and a tuple "
             "when the data is fixed, for example a pair of coordinates."
         ),
         language=language,
-        speech_metrics=stub_speech_metrics(),
+        speech_metrics=stub_skipped_metrics() if skipped else stub_speech_metrics(),
         posture=stub_posture(posture),
-        score=stub_score(),
-        delivery_score=82,
-        delivery_feedback="Good pace. Cut the filler words 'um' and 'like' and you will sound more confident.",
+        score=stub_skipped_score() if skipped else stub_score(),
+        delivery_score=None if skipped else 82,
+        delivery_feedback=None if skipped else "Good pace. Cut the filler words 'um' and 'like' and you will sound more confident.",
         done=nxt is None,
         next_question=nxt,
         next_audio_url=None,
@@ -192,6 +218,9 @@ def stub_answer(session_id: str, index: int, language: Language, posture: Postur
 
 
 def stub_report(report_id: str) -> Report:
+    """Report for a session id. A real session (in SESSIONS) gets its own question list; any other id gets the fixed demo."""
+    sess = SESSIONS.get(report_id)
+    questions = sess["questions"] if sess else STUB_QUESTIONS
     answers = [
         ReportAnswer(
             question=q,
@@ -201,15 +230,15 @@ def stub_report(report_id: str) -> Report:
             posture=stub_posture(None),
             delivery_score=82,
         )
-        for q in STUB_QUESTIONS
+        for q in questions
     ]
     return Report(
         report_id=report_id,
         session_id=report_id,
-        user_id="demo-user",
-        role=Role.developer,
-        level=Level.junior,
-        language=Language.en,
+        user_id=sess["user_id"] if sess else "demo-user",
+        role=sess["role"] if sess else Role.developer,
+        level=sess["level"] if sess else Level.junior,
+        language=sess["language"] if sess else Language.en,
         created_at=(_NOW - timedelta(minutes=9)).isoformat(),
         finished_at=_NOW.isoformat(),
         overall=76,

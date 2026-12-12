@@ -16,7 +16,14 @@ function why() {
   return null;
 }
 
-export async function startBackendSession(user, { lang, audioOnly, subtitles }) {
+const SOURCE = (q) => (q.id.startsWith('bank_') ? 'bank' : q.kind === 'github' ? 'github' : q.kind === 'cv' ? 'cv' : 'local');
+const TYPE = (q) => (q.kind === 'tech' || q.kind === 'cv' || q.kind === 'github' ? 'technical' : q.kind === 'situational' ? 'situational' : 'HR');
+/** App question -> the backend's Question shape (POST /session/start `questions`). The id is what ties the two lists together. */
+export const toBackendQuestion = (q, lang) => ({
+  id: q.id, text: (lang === 'bn' ? q.bn : q.en) || q.en || '', type: TYPE(q), skill: null, difficulty: 2, source: SOURCE(q), reason: q.reason || '',
+});
+
+export async function startBackendSession(user, { lang, audioOnly, subtitles, minutes, questions = [] }) {
   const off = why();
   if (off) { log('start SKIPPED:', off); return null; }
   const role = backendRole(user.prep);
@@ -25,8 +32,9 @@ export async function startBackendSession(user, { lang, audioOnly, subtitles }) 
     user_id: String(user.id), role, level: backendLevel(user.prep?.level),
     language: lang === 'bn' ? 'bn' : 'en', mode: audioOnly ? 'audio' : 'video',
     subtitles: !!subtitles, use_github_questions: !!user.prep?.github,
+    minutes, questions: questions.map((q) => toBackendQuestion(q, lang)),
   };
-  log('start ->', url('/session/start'), payload);
+  log('start ->', url('/session/start'), `| minutes=${minutes} | sending ${payload.questions.length} questions:`, payload.questions.map((q) => `${q.id} (${q.source})`));
   try {
     const res = await fetch(url('/session/start'), {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000),
@@ -35,28 +43,33 @@ export async function startBackendSession(user, { lang, audioOnly, subtitles }) 
     if (!res.ok) { log('start FAILED', res.status, await res.text()); return null; }
     const data = await res.json();
     log('start OK, session_id =', data.session_id, data);
+    const sent = payload.questions;
+    const okTotal = data.total_questions === sent.length;
+    const okFirst = data.question?.id === sent[0]?.id;
+    console.log(`[verify step 2] ${okTotal && okFirst ? 'PASS' : 'FAIL'} | /session/start answered 200 with session_id | backend stored ${data.total_questions}/${sent.length} questions | first question id from backend = ${data.question?.id} (expected ${sent[0]?.id})`);
     return data;
   } catch (e) { log('start ERROR (is the backend running on this URL? CORS?)', e); return null; }
 }
 
-export async function sendBackendAnswer(sessionId, blob, { language, questionIndex, posture }) {
+/** Uploads one answer. blob = null (skipped, or nothing recorded) is sent as skipped=true so the server still moves to the next question. */
+export async function sendBackendAnswer(sessionId, blob, { language, questionIndex, posture, skipped }) {
   const off = why();
   if (off) { log('answer SKIPPED:', off); return null; }
   if (!sessionId) { log('answer SKIPPED: no session id'); return null; }
-  if (!blob) { log('answer SKIPPED: no audio recorded (microphone blocked or MediaRecorder unsupported)'); return null; }
-  const ext = blob.type.includes('ogg') ? 'ogg' : blob.type.includes('mp4') ? 'm4a' : 'webm';
-  const idx = Math.min(questionIndex, 4); // the stub backend has 5 fixed questions
-  log('answer ->', `/session/${sessionId}/answer`, { bytes: blob.size, type: blob.type, language, question_index: idx, posture });
+  const noAudio = !!skipped || !blob;
+  if (!skipped && !blob) log('answer: no audio was recorded (microphone blocked or MediaRecorder unsupported) -> sending skipped=true so the server still advances');
+  log('answer ->', `/session/${sessionId}/answer`, { skipped: noAudio, bytes: blob?.size ?? 0, type: blob?.type, language, question_index: questionIndex, posture });
   try {
     const fd = new FormData(); // no Content-Type header: the browser adds the multipart boundary
-    fd.append('audio', blob, `answer.${ext}`);
+    if (!noAudio) fd.append('audio', blob, `answer.${blob.type.includes('ogg') ? 'ogg' : blob.type.includes('mp4') ? 'm4a' : 'webm'}`);
+    fd.append('skipped', noAudio ? 'true' : 'false');
     fd.append('language', language === 'bn' ? 'bn' : 'en');
-    fd.append('question_index', String(idx));
+    fd.append('question_index', String(questionIndex)); // informational only: the server tracks the position itself
     if (posture) fd.append('posture', JSON.stringify(posture));
     const res = await fetch(url(`/session/${encodeURIComponent(sessionId)}/answer`), { method: 'POST', body: fd, signal: AbortSignal.timeout(60000) });
     if (!res.ok) { log('answer FAILED', res.status, await res.text()); return null; }
     const data = await res.json();
-    log('answer OK, score =', data.score?.overall, '| transcript =', data.transcript, data);
+    log('answer OK, score =', data.score?.overall, '| done =', data.done, '| next_question =', data.next_question?.id ?? null, '| transcript =', data.transcript, data);
     return data;
   } catch (e) { log('answer ERROR', e); return null; }
 }
@@ -73,4 +86,4 @@ export async function finishBackendSession(sessionId) {
     log('finish OK, overall =', data.overall, data);
     return data;
   } catch (e) { log('finish ERROR', e); return null; }
-}
+}
