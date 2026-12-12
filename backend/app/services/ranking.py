@@ -96,6 +96,7 @@ def plan_questions(role: Role, level: Level, skills: list[str], num_questions: i
             difficulty=int(row["difficulty"]),
             source="bank",
             reason=reason_for(row, skills),
+            model_answer=row["model_answer"],
         )
         for row in chosen
     ]

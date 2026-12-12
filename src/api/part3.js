@@ -8,6 +8,7 @@ import { basics, levelFor } from '../data/basics';
 import { buildQuestions, common } from '../data/interviewBank';
 import { isCloudId } from '../lib/supabase';
 import * as cloud from './cloud';
+import { withBankQuestions } from './interviewQuestions';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
@@ -69,7 +70,8 @@ export async function createInterview(user, { lang, subtitles, minutes, audioOnl
   if (available(user, 'interview') <= 0) throw fail('quota', 'No mock interviews left.');
   const track = user.prep?.track || 'tech';
   const github = await fetchGithubQuestions(user.prep, minutes >= 15 ? 2 : 1, 40000);
-  const questions = buildQuestions({ track, minutes, cv, level: user.prep?.level, github });
+    const builtIn = buildQuestions({ track, minutes, cv, level: user.prep?.level, github });
+  const questions = await withBankQuestions(builtIn, { prep: user.prep, cv, lang });
   const session = {
     id: uid('i'), userId: user.id, lang, subtitles, minutes, audioOnly: !!audioOnly, allowRecording: !!allowRecording,
     cv: cv || null, track, designation: user.prep?.designation, employer: user.prep?.employer,
