@@ -39,7 +39,7 @@ create index if not exists interview_sessions_user_time on public.interview_sess
 -- score          = { content_correctness, relevance, completeness, structure, overall, feedback, better_answer }  (criteria each 0 to 5)
 create table if not exists public.session_answers (
   id              uuid        primary key default gen_random_uuid(),
-  session_id      bigint      not null references public.interview_sessions (id) on delete cascade,
+  session_id      uuid        not null references public.interview_sessions (id) on delete cascade,
   user_id         uuid        not null references public.profiles (id) on delete cascade,  -- copy of the session's owner, keeps RLS cheap
   question_index  integer     not null check (question_index >= 0),
   question        jsonb       not null,                       -- the question as asked (text, type, skill, reason ...)
@@ -60,7 +60,7 @@ create index if not exists session_answers_user on public.session_answers (user_
 -- ---------------------------------------------------------------------------
 create table if not exists public.session_reports (
   id          uuid        primary key default gen_random_uuid(),
-  session_id  bigint      not null unique references public.interview_sessions (id) on delete cascade,
+  session_id  uuid        not null unique references public.interview_sessions (id) on delete cascade,
   user_id     uuid        not null references public.profiles (id) on delete cascade,
   overall     integer     not null check (overall between 0 and 100),
   report      jsonb       not null,                           -- the full Report JSON returned by /session/{id}/finish
