@@ -281,6 +281,9 @@ The live mockup is hosted on Vercel. `vercel.json` (Vercel) and `public/_redirec
 ├── vite.config.js          Vite config (dev server on port 5173)
 ├── vercel.json             Route fallback for Vercel
 ├── public/                 Favicon and Netlify redirect file
+├── backend/                FastAPI service (API contract, stubs, tests); see backend/README.md
+├── render.yaml             Render blueprint that deploys backend/
+├── supabase/migrations/    SQL for accounts, reports, and interview sessions
 ├── scripts/                check-i18n.mjs (English/Bangla key parity and hard-coded text check)
 └── src/
     ├── main.jsx, App.jsx   Entry point and route table (guards for personal, organization, and admin areas)

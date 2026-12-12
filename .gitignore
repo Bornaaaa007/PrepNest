@@ -32,3 +32,9 @@ desktop.ini
 
 # Coverage
 coverage/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
