@@ -29,6 +29,7 @@ from ..schemas import (
     SessionStartRequest,
     SessionStartResponse,
 )
+from . import tts
 from .analysis import analyze_answer
 from .reporting import build_report
 from .store import Session, now_iso, store
@@ -67,7 +68,11 @@ async def start(body: SessionStartRequest, default_questions: list[Question]) ->
     )
     for n, q in enumerate(questions, 1):
         log.info("  Q%-2d %-14s source=%-7s %s", n, q.id, q.source.value, q.text[:70])
-    return SessionStartResponse(session_id=sess.id, total_questions=sess.total, question=questions[0], audio_url=None)
+    tts.prefetch(questions, sess.language)  # interviewer voice for every question, cached by the speech service
+    return SessionStartResponse(
+        session_id=sess.id, total_questions=sess.total, question=questions[0],
+        audio_url=tts.audio_url(questions[0], sess.language),
+    )
 
 
 async def answer(
@@ -86,7 +91,7 @@ async def answer(
             session_id=sess.id, question_id=question.id, transcript=result.transcript, language=language,
             speech_metrics=result.speech_metrics, posture=posture, score=result.score,
             delivery_score=result.delivery_score, delivery_feedback=result.delivery_feedback,
-            done=nxt is None, next_question=nxt, next_audio_url=None,
+            done=nxt is None, next_question=nxt, next_audio_url=tts.audio_url(nxt, sess.language),
         )
         sess.answers.append(resp)
         sess.index = index + 1
