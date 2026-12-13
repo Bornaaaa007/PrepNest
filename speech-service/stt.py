@@ -50,6 +50,20 @@ MIN_SILENCE = 0.3        # report quiet stretches at least this long
 # higher temperature. faster-whisper's default tries up to 6 temperatures, each a full beam search, which can make
 # one clip several times slower (seen on Modal: 85 s for an 11.5 s Bangla clip). Two tries bound that cost.
 TEMPERATURES = (0.0, 0.4)
+# Bangla: BanglaASR writes Bangla almost letter by letter, about 12 tokens per word and 25-30 tokens per second
+# of speech, while Whisper decodes at most 448 tokens per 30 s window. On a 53 s answer the default 30 s windows
+# kept only 42 of about 110 words and looped on junk tokens up to that limit (slow: the likely cause of an 85 s
+# run on an 11.5 s clip). So Bangla audio over 15 s is cut at natural pauses into pieces of about 12 s (never over
+# 15 s, about 420 tokens): the same answer then came back complete. We tried 8 s pieces with a token cap too:
+# words got cut mid-letter, so no cap. Greedy decoding (beam 1) caught as many tech terms as beam 5 on our
+# clips and runs about twice as fast.
+BN_CHUNK_TARGET = float(os.getenv("BN_CHUNK_TARGET", "12"))
+BN_CHUNK_MAX = float(os.getenv("BN_CHUNK_MAX", "15"))
+BN_BEAM = 1
+# A piece may produce at most this many tokens per second of audio. Normal Bangla speech measured 25-30, so only a
+# decoder stuck in a loop reaches it; it is then stopped early instead of running to 448 tokens (bn4: 41 s for
+# 11.5 s, end of the answer lost), and that piece is decoded again as two halves.
+BN_TOKENS_PER_SEC = float(os.getenv("BN_TOKENS_PER_SEC", "34"))
 
 _en_model = None
 _bn_model = None
@@ -122,9 +136,12 @@ def _collapse_repeats(words: list[dict], max_run: int = 4) -> list[dict]:
     return out
 
 
+_LOOPED = re.compile(r"(.{2,10})\1{3,}")  # "ক্সম্যোক্সম্যোক্সম্যো...": the decoder stuck in a loop
+
+
 def clean_words(words: list[dict]) -> list[dict]:
     # zero-length words are decoder repeats, not speech (seen on Bangla clips around long pauses)
-    words = [w for w in words if w["word"] and w["end"] > w["start"]]
+    words = [w for w in words if w["word"] and w["end"] > w["start"] and not _LOOPED.search(w["word"])]
     words = _collapse_repeats(words)
     if _norm(" ".join(w["word"] for w in words)) in HALLUCINATIONS:
         return []
@@ -140,30 +157,80 @@ def transcribe(path: str, language: str = "en") -> dict:
               "quality": {**activity, "dropped_segments": 0}}
     if activity["speech_ratio"] < MIN_SPEECH_RATIO:
         return result
-    model = get_bn_model() if language == "bn" else get_en_model()
+    silences = find_silences(audio)
+    if language == "bn":
+        model, beam = get_bn_model(), BN_BEAM
+        pieces = split_at_pauses(len(audio) / SR, silences, BN_CHUNK_TARGET, BN_CHUNK_MAX)
+    else:
+        model, beam = get_en_model(), 5
+        pieces = [(0.0, len(audio) / SR)]
+    stats = {"dropped_segments": 0, "retried_segments": 0, "loops": 0, "resplit": 0}
+    words = []
+    for start, end in pieces:
+        got, looped = _decode(model, audio, start, end, language, beam, stats)
+        if looped and language == "bn" and end - start > 4:
+            # The decoder got stuck (and was stopped by the token cap): decode the two halves on their own,
+            # cut at the pause nearest the middle. A fresh start usually gets past the spot it looped on.
+            stats["resplit"] += 1
+            mid = _cut_near(silences, start, end)
+            got = []
+            for a, b in ((start, mid), (mid, end)):
+                part, _ = _decode(model, audio, a, b, language, beam, stats)
+                got += part
+        words += got
+    words = clean_words(words)
+    result.update(text=" ".join(w["word"] for w in words), words=words, silences=silences if words else [])
+    result["quality"].update(stats, pieces=len(pieces))
+    return result
+
+
+def _decode(model, audio, start: float, end: float, language: str, beam: int, stats: dict) -> tuple[list[dict], bool]:
+    """Decode audio[start:end]. Returns its words (times in the full clip) and whether the decoder looped."""
+    cap = min(440, int(BN_TOKENS_PER_SEC * (end - start)) + 24) if language == "bn" else None
     segments, _info = model.transcribe(
-        audio,
+        audio[int(start * SR): int(end * SR)],
         language=language,
         word_timestamps=True,
         vad_filter=False,  # keep silences so pauses can be measured
         initial_prompt=EN_PROMPT if language == "en" else None,
         condition_on_previous_text=False,  # one bad segment cannot repeat through the rest
-        beam_size=5,
+        beam_size=beam,
         temperature=TEMPERATURES,
+        max_new_tokens=cap,
     )
-    words, dropped, retried = [], 0, 0
+    words, tokens, looped = [], 0, False
     for s in segments:
-        retried += s.temperature > 0  # this window needed the second try
+        stats["retried_segments"] += s.temperature > 0  # this window needed the second try
+        tokens = max(tokens, len(s.tokens))
         if s.no_speech_prob > NO_SPEECH_PROB and s.avg_logprob < LOW_LOGPROB:
-            dropped += 1
+            stats["dropped_segments"] += 1
             continue
-        words += [{"word": w.word.strip(), "start": round(float(w.start), 2), "end": round(float(w.end), 2)}
-                  for w in (s.words or [])]
-    words = clean_words(words)
-    result.update(text=" ".join(w["word"] for w in words), words=words,
-                  silences=find_silences(audio) if words else [])
-    result["quality"].update(dropped_segments=dropped, retried_segments=retried)
-    return result
+        for w in s.words or []:
+            looped |= bool(_LOOPED.search(w.word))
+            words.append({"word": w.word.strip(), "start": round(float(w.start) + start, 2),
+                          "end": round(float(w.end) + start, 2)})
+    looped |= cap is not None and tokens >= cap - 2  # ran into the cap: real speech never needs that many
+    stats["loops"] += looped
+    return words, looped
+
+
+def _cut_near(silences: list[list[float]], start: float, end: float) -> float:
+    middle = (start + end) / 2
+    mids = [(a + b) / 2 for a, b in silences if start + 2 <= (a + b) / 2 <= end - 2]
+    return round(min(mids, key=lambda m: abs(m - middle)) if mids else middle, 2)
+
+
+def split_at_pauses(duration: float, silences: list[list[float]], target: float, longest: float) -> list[tuple[float, float]]:
+    """Cut [0, duration] into pieces of about `target` seconds, never over `longest`, cutting in the middle of a
+    silence when there is one in range (so no word is cut in half)."""
+    mids = [(a + b) / 2 for a, b in silences]
+    cuts = [0.0]
+    while duration - cuts[-1] > longest:
+        lo, hi = cuts[-1] + target / 2, cuts[-1] + longest
+        near = [m for m in mids if lo <= m <= hi]
+        cuts.append(min(near, key=lambda m: abs(m - cuts[-1] - target)) if near else cuts[-1] + target)
+    cuts.append(duration)
+    return [(round(a, 2), round(b, 2)) for a, b in zip(cuts, cuts[1:])]
 
 
 def get_en_model():

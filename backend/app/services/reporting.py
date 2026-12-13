@@ -73,29 +73,59 @@ def build_report(sess: Session, progress: list[int]) -> Report:
     )
 
 
+# Report tips in the interview's language (plan, Dec 19: "every tip specific and actionable, in English and Bangla").
+TIPS = {
+    "en": {
+        "unanswered": "You left {n} question(s) without an answer. A short, honest attempt scores better than silence.",
+        "fast": "You spoke at {wpm:.0f} words per minute. Slow down to {lo} to {hi} so the interviewer can follow.",
+        "slow": "You spoke at {wpm:.0f} words per minute. Aim for {lo} to {hi} and keep your sentences moving.",
+        "fillers": "You used {n} filler words. Pause silently instead of saying um or like.",
+        "pauses": "You paused for more than 2 seconds {n} times. Take a breath, then start with your main point.",
+        "posture": "Your posture score was {p} out of 100. Sit tall, look at the camera and keep your hands still.",
+        "grammar": "Re-read your answers for subject and verb agreement; short clear sentences help.",
+        "star": "Use the STAR steps (situation, task, action, result) for every behavioral answer.",
+        "example": "Add one concrete example from your own project to each technical answer.",
+        "summary": "Start each answer with a one-sentence summary, then give the detail.",
+        "practise": "Practise out loud: a full mock interview every few days builds the habit fast.",
+    },
+    "bn": {
+        "unanswered": "আপনি {n}টি প্রশ্নের উত্তর দেননি। চুপ থাকার চেয়ে ছোট একটা সৎ চেষ্টাও বেশি নম্বর পায়।",
+        "fast": "আপনি প্রতি মিনিটে {wpm:.0f}টি শব্দ বলেছেন। একটু ধীরে, {lo} থেকে {hi}টি শব্দের মধ্যে বলুন, যাতে interviewer বুঝতে পারেন।",
+        "slow": "আপনি প্রতি মিনিটে {wpm:.0f}টি শব্দ বলেছেন। {lo} থেকে {hi}টি শব্দের লক্ষ্য রাখুন আর বাক্যগুলো থামিয়ে না রেখে এগিয়ে নিন।",
+        "fillers": "আপনি {n}টি filler শব্দ (মানে, আসলে, um) ব্যবহার করেছেন। এর বদলে চুপ করে একটু থামুন।",
+        "pauses": "আপনি {n} বার ২ সেকেন্ডের বেশি থেমেছেন। একটু শ্বাস নিন, তারপর মূল কথাটা দিয়ে শুরু করুন।",
+        "posture": "আপনার বসার ভঙ্গির স্কোর ১০০ এর মধ্যে {p}। সোজা হয়ে বসুন, ক্যামেরার দিকে তাকান আর হাত স্থির রাখুন।",
+        "grammar": "উত্তরগুলোতে subject আর verb মিলছে কিনা খেয়াল করুন; ছোট, পরিষ্কার বাক্য সাহায্য করে।",
+        "star": "আচরণগত (behavioral) প্রশ্নে STAR ধাপ মেনে বলুন: situation, task, action, result।",
+        "example": "প্রতিটা technical উত্তরে নিজের প্রজেক্ট থেকে একটা বাস্তব উদাহরণ দিন।",
+        "summary": "প্রতিটা উত্তর এক বাক্যের সারাংশ দিয়ে শুরু করুন, তারপর বিস্তারিত বলুন।",
+        "practise": "জোরে জোরে অনুশীলন করুন: কয়েক দিন পরপর একটা পুরো mock interview দিলে অভ্যাস দ্রুত তৈরি হয়।",
+    },
+}
+
+
 def _tips(sess: Session, d: ReportDelivery, filler_rate: float) -> list[str]:
+    t = TIPS.get(sess.language.value, TIPS["en"])
     skipped = sum(1 for a in sess.answers if a.speech_metrics.word_count == 0)
     unanswered = sess.total - len(sess.answers)
     candidates: list[tuple[float, str]] = []  # (urgency, tip): the most urgent three are shown
     if skipped + unanswered:
-        candidates.append((100, f"You left {skipped + unanswered} question(s) without an answer. A short, honest attempt scores better than silence."))
+        candidates.append((100, t["unanswered"].format(n=skipped + unanswered)))
     lo, hi = pace_range(sess.language.value)
-    if d.pace == "fast":
-        candidates.append((70, f"You spoke at {d.wpm:.0f} words per minute. Slow down to {lo} to {hi} so the interviewer can follow."))
-    elif d.pace == "slow":
-        candidates.append((70, f"You spoke at {d.wpm:.0f} words per minute. Aim for {lo} to {hi} and keep your sentences moving."))
+    if d.pace in ("fast", "slow"):
+        candidates.append((70, t[d.pace].format(wpm=d.wpm, lo=lo, hi=hi)))
     if filler_rate >= 3:
-        candidates.append((60 + filler_rate, f"You used {d.fillers} filler words. Pause silently instead of saying um or like."))
+        candidates.append((60 + filler_rate, t["fillers"].format(n=d.fillers)))
     if d.pauses >= 2:
-        candidates.append((55, f"You paused for more than 2 seconds {d.pauses} times. Take a breath, then start with your main point."))
+        candidates.append((55, t["pauses"].format(n=d.pauses)))
     if d.posture is not None and d.posture < 70:
-        candidates.append((50, f"Your posture score was {d.posture} out of 100. Sit tall, look at the camera and keep your hands still."))
+        candidates.append((50, t["posture"].format(p=d.posture)))
     if d.grammar is not None and d.grammar < 80:
-        candidates.append((45, "Re-read your answers for subject and verb agreement; short clear sentences help."))
+        candidates.append((45, t["grammar"]))
     weak = [a for a in sess.answers if a.score.structure is not None and a.score.structure <= 3]
     if weak:
-        candidates.append((40, "Use the STAR steps (situation, task, action, result) for every behavioral answer."))
-    candidates.append((10, "Add one concrete example from your own project to each technical answer."))
-    candidates.append((9, "Start each answer with a one-sentence summary, then give the detail."))
-    candidates.append((8, "Practise out loud: a full mock interview every few days builds the habit fast."))
-    return [t for _, t in sorted(candidates, key=lambda c: -c[0])[:3]]
+        candidates.append((40, t["star"]))
+    candidates.append((10, t["example"]))
+    candidates.append((9, t["summary"]))
+    candidates.append((8, t["practise"]))
+    return [tip for _, tip in sorted(candidates, key=lambda c: -c[0])[:3]]
