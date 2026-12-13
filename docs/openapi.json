@@ -12,7 +12,7 @@
           "profile"
         ],
         "summary": "Parse Cv",
-        "description": "Skills, years of experience and projects from a CV. STUB: returns a fixed profile.",
+        "description": "Skills and project names from a CV. Years of experience is not calculated yet.",
         "operationId": "parse_cv_profile_cv_post",
         "requestBody": {
           "content": {
@@ -96,7 +96,7 @@
           "questions"
         ],
         "summary": "Plan Questions",
-        "description": "Ranked question list with a reason for each. STUB: fixed Developer questions for any input.",
+        "description": "Ranked questions from the question bank, with a reason for each.",
         "operationId": "plan_questions_questions_plan_post",
         "requestBody": {
           "content": {
@@ -138,7 +138,7 @@
           "session"
         ],
         "summary": "Start Session",
-        "description": "Create a session and return the first question. STUB: fixed questions, nothing is stored yet.\n\naudio_url is null until the interviewer voice is built (Day 3). The frontend then falls back to\nthe browser's speechSynthesis, which is also the permanent fallback.",
+        "description": "Create a session, save it (database rows when configured) and return the first question.\n\nThe question list comes from the frontend (`questions`); without it the fixed stub questions are used.\naudio_url is null until the interviewer voice is built (Day 3): the frontend then uses the browser's\nspeechSynthesis, which is also the permanent fallback.",
         "operationId": "start_session_session_start_post",
         "requestBody": {
           "content": {
@@ -180,7 +180,7 @@
           "session"
         ],
         "summary": "Submit Answer",
-        "description": "Transcript, speech metrics and answer score for one spoken answer. STUB: fixed result.",
+        "description": "Save one answer and return its analysis plus the next question. The analysis is still stub data (Days 2-3).",
         "operationId": "submit_answer_session__session_id__answer_post",
         "parameters": [
           {
@@ -194,7 +194,6 @@
           }
         ],
         "requestBody": {
-          "required": true,
           "content": {
             "multipart/form-data": {
               "schema": {
@@ -233,7 +232,7 @@
           "session"
         ],
         "summary": "Finish Session",
-        "description": "Close the session and return the full report. STUB: fixed report with report_id = session_id.",
+        "description": "Close the session and return the full report (built from the stored answers; calling it twice returns the same report).",
         "operationId": "finish_session_session__session_id__finish_post",
         "parameters": [
           {
@@ -276,7 +275,7 @@
           "reports"
         ],
         "summary": "Get Report",
-        "description": "Report for the dashboard. STUB: the same fixed report for any id.",
+        "description": "Report for the dashboard: from memory or the database. In stub mode an unknown id gets the fixed demo report.",
         "operationId": "get_report_reports__report_id__get",
         "parameters": [
           {
@@ -297,6 +296,46 @@
                 "schema": {
                   "$ref": "#/components/schemas/Report"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/score": {
+      "post": {
+        "tags": [
+          "score"
+        ],
+        "summary": "Score Answers",
+        "description": "Score 0-100 for each answer. Questions without keywords are left out.",
+        "operationId": "score_answers_score_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -338,6 +377,25 @@
   },
   "components": {
     "schemas": {
+      "Answer": {
+        "properties": {
+          "question_id": {
+            "type": "integer",
+            "title": "Question Id"
+          },
+          "transcript": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Transcript"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id",
+          "transcript"
+        ],
+        "title": "Answer"
+      },
       "AnswerResponse": {
         "properties": {
           "session_id": {
@@ -508,7 +566,6 @@
         "properties": {
           "file": {
             "type": "string",
-            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "CV as PDF or DOCX, up to 5 MB."
@@ -523,11 +580,23 @@
       "Body_submit_answer_session__session_id__answer_post": {
         "properties": {
           "audio": {
-            "type": "string",
-            "format": "binary",
-            "contentMediaType": "application/octet-stream",
+            "anyOf": [
+              {
+                "type": "string",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Audio",
-            "description": "Recorded answer (webm, ogg, wav or mp3), up to 10 MB."
+            "description": "Recorded answer (webm, ogg, wav or mp3), up to 10 MB. Required unless skipped=true."
+          },
+          "skipped": {
+            "type": "boolean",
+            "title": "Skipped",
+            "description": "true = no audio for this question (skipped, or the microphone was off). The server still moves on.",
+            "default": false
           },
           "posture": {
             "anyOf": [
@@ -548,14 +617,11 @@
           "question_index": {
             "type": "integer",
             "title": "Question Index",
-            "description": "STUB ONLY: which fixed question this answer is for (0 to 4). Removed on Day 2 when the server tracks the session state itself.",
+            "description": "Ignored for sessions started with /session/start (the server tracks the position itself). Only used for an unknown session id in stub mode, where the fixed 5 stub questions are served.",
             "default": 0
           }
         },
         "type": "object",
-        "required": [
-          "audio"
-        ],
         "title": "Body_submit_answer_session__session_id__answer_post"
       },
       "CvProfile": {
@@ -904,6 +970,17 @@
             "type": "string",
             "title": "Reason",
             "description": "The \"explain why this question\" line shown to the candidate."
+          },
+          "model_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Answer"
           }
         },
         "type": "object",
@@ -962,6 +1039,14 @@
             "minimum": 1.0,
             "title": "Num Questions",
             "default": 5
+          },
+          "exclude_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Exclude Ids"
           }
         },
         "type": "object",
@@ -977,7 +1062,8 @@
           "bank",
           "cv",
           "github",
-          "ai"
+          "ai",
+          "local"
         ],
         "title": "QuestionSource"
       },
@@ -1112,6 +1198,17 @@
               }
             ],
             "title": "Delivery Score"
+          },
+          "delivery_feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Feedback"
           }
         },
         "type": "object",
@@ -1232,6 +1329,23 @@
         ],
         "title": "Role"
       },
+      "ScoreRequest": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/Answer"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Answers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answers"
+        ],
+        "title": "ScoreRequest"
+      },
       "SessionStartRequest": {
         "properties": {
           "user_id": {
@@ -1269,6 +1383,37 @@
             "type": "boolean",
             "title": "Use Github Questions",
             "default": false
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes",
+            "description": "Chosen interview length (10, 15 or 20). Logged and stored."
+          },
+          "questions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Question"
+                },
+                "type": "array",
+                "maxItems": 20,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Questions",
+            "description": "The ordered question list built by the frontend (intro, bank, GitHub, CV, outro). The server stores it and serves one question per answer. null = use the fixed stub questions."
           }
         },
         "type": "object",
