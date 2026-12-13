@@ -104,15 +104,17 @@ export default function InterviewReport() {
         <div className="panel" key={`${a.qid}${i}`}>
           <div className="row between">
             <strong>{i + 1}. {a.question[r.lang]}</strong>
-            <Badge tone={tone[a.scores.verdict]}>{t(`p3.verdict.${a.scores.verdict}`)}{a.scores.verdict !== 'skipped' ? ` · ${a.scores.overall}` : ''}</Badge>
+            <Badge tone={tone[a.scores.verdict]}>{t(`p3.verdict.${a.scores.verdict}`)}{a.scores.overall != null && a.scores.verdict !== 'skipped' ? ` · ${a.scores.overall}` : ''}</Badge>
           </div>
           {a.scores.verdict !== 'skipped' && (
             <>
               <p className="muted" style={{ margin: '.6rem 0' }}>{a.text}</p>
-              <div className="grid two">
-                {['content', 'relevance', 'completeness', 'structure'].map((k) => <Bar key={k} label={t(`p3.crit.${k}`)} value={a.scores[k]} />)}
-              </div>
-              <ul>{a.scores.hints.map((h) => <li key={h}>{t(`p3.hint.${h}`)}</li>)}</ul>
+              {a.scores.content != null && (
+                <div className="grid two">
+                  {['content', 'relevance', 'completeness', 'structure'].map((k) => <Bar key={k} label={t(`p3.crit.${k}`)} value={a.scores[k]} />)}
+                </div>
+              )}
+                           <ul>{a.scores.hints.map((h) => <li key={h}>{t(`p3.hint.${h}`)}</li>)}</ul>
             </>
           )}
           <div className="explain"><strong>{t('p3.rep.better')}</strong><p style={{ margin: '.3rem 0 0' }}>{a.question.model[r.lang]}</p></div>

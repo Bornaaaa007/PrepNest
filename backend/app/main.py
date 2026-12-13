@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import config
-from .routers import profile, questions, reports, session
+from .routers import profile, questions, reports, score, session
 from .schemas import Health
 
 app = FastAPI(
@@ -29,6 +29,7 @@ app.include_router(profile.router)
 app.include_router(questions.router)
 app.include_router(session.router)
 app.include_router(reports.router)
+app.include_router(score.router)
 
 
 @app.get("/health", response_model=Health, tags=["meta"])

@@ -117,6 +117,7 @@ class Question(BaseModel):
     difficulty: int = Field(ge=1, le=5)
     source: QuestionSource
     reason: str = Field(description='The "explain why this question" line shown to the candidate.')
+    model_answer: Optional[str] = None
 
 
 class QuestionPlan(BaseModel):
