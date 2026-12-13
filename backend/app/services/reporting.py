@@ -4,8 +4,10 @@ How the numbers are made (keep this in sync with the pitch):
   overall        = 80% answer quality (mean rubric score x 20, skipped answers count as 0)
                    + 20% delivery score (mean over answers that were spoken)
   wpm / pace     = total words / total speaking minutes; slow < 120, good 120-160, fast > 160
+                   (Bangla interviews: 95-135, see delivery.py)
   fluency        = 100 minus 6 points per filler per 100 words and 5 points per long pause, floored at 0
-  posture        = mean upright_pct over the answers that sent posture data (null when none did)
+  posture        = mean per-answer posture score over the answers that sent posture data (null when none did):
+                   upright % and eye contact %, minus a fidget penalty (delivery.posture_score)
   tips           = up to 3 rule-based tips from the weakest areas (Member 2 can upgrade them with the LLM)
 """
 from __future__ import annotations
@@ -14,16 +16,14 @@ from statistics import mean
 from typing import Optional
 
 from ..schemas import Report, ReportAnswer, ReportDelivery
+from .delivery import pace_label, pace_range, posture_score
 from .store import Session, now_iso
 
 QUALITY_WEIGHT = 0.8
-PACE_GOOD = (120, 160)
 
 
-def _pace(wpm: Optional[float]) -> Optional[str]:
-    if wpm is None:
-        return None
-    return "slow" if wpm < PACE_GOOD[0] else "fast" if wpm > PACE_GOOD[1] else "good"
+def _pace(wpm: Optional[float], language: str = "en") -> Optional[str]:
+    return pace_label(wpm, language)
 
 
 def build_report(sess: Session, progress: list[int]) -> Report:
@@ -49,7 +49,7 @@ def build_report(sess: Session, progress: list[int]) -> Report:
     pauses = sum(a.speech_metrics.pause_count for a in answered)
     longest = max((a.speech_metrics.longest_pause_sec for a in answered), default=0.0)
     grammar_vals = [a.speech_metrics.grammar_score for a in spoken if a.speech_metrics.grammar_score is not None]
-    posture_vals = [a.posture.upright_pct for a in answered if a.posture and a.posture.upright_pct is not None]
+    posture_vals = [v for v in (posture_score(a.posture) for a in answered) if v is not None]
     delivery_vals = [a.delivery_score for a in spoken if a.delivery_score is not None]
 
     filler_rate = fillers / words * 100 if words else 0.0
@@ -61,7 +61,7 @@ def build_report(sess: Session, progress: list[int]) -> Report:
     overall = max(0, min(100, overall))
 
     delivery = ReportDelivery(
-        words=words, wpm=wpm, pace=_pace(wpm), fillers=fillers, pauses=pauses, longest_pause_sec=round(longest, 1),
+        words=words, wpm=wpm, pace=_pace(wpm, sess.language.value), fillers=fillers, pauses=pauses, longest_pause_sec=round(longest, 1),
         grammar=round(mean(grammar_vals)) if grammar_vals else None, fluency=fluency,
         posture=round(mean(posture_vals)) if posture_vals else None, delivery_score=delivery_score,
     )
@@ -79,10 +79,11 @@ def _tips(sess: Session, d: ReportDelivery, filler_rate: float) -> list[str]:
     candidates: list[tuple[float, str]] = []  # (urgency, tip): the most urgent three are shown
     if skipped + unanswered:
         candidates.append((100, f"You left {skipped + unanswered} question(s) without an answer. A short, honest attempt scores better than silence."))
+    lo, hi = pace_range(sess.language.value)
     if d.pace == "fast":
-        candidates.append((70, f"You spoke at {d.wpm:.0f} words per minute. Slow down to 120 to 160 so the interviewer can follow."))
+        candidates.append((70, f"You spoke at {d.wpm:.0f} words per minute. Slow down to {lo} to {hi} so the interviewer can follow."))
     elif d.pace == "slow":
-        candidates.append((70, f"You spoke at {d.wpm:.0f} words per minute. Aim for 120 to 160 and keep your sentences moving."))
+        candidates.append((70, f"You spoke at {d.wpm:.0f} words per minute. Aim for {lo} to {hi} and keep your sentences moving."))
     if filler_rate >= 3:
         candidates.append((60 + filler_rate, f"You used {d.fillers} filler words. Pause silently instead of saying um or like."))
     if d.pauses >= 2:
