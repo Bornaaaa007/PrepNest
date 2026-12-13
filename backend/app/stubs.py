@@ -11,8 +11,6 @@ from .schemas import (
     AnswerResponse,
     AnswerScore,
     CvProfile,
-    GithubProfile,
-    GithubRepo,
     Language,
     Level,
     Pause,
@@ -105,34 +103,6 @@ def stub_cv_profile() -> CvProfile:
         ],
         education="BSc in Computer Science and Engineering",
         detected_role=Role.developer,
-    )
-
-
-def stub_github_profile(username: str) -> GithubProfile:
-    return GithubProfile(
-        username=username,
-        languages={"JavaScript": 0.55, "Python": 0.35, "CSS": 0.10},
-        repos=[
-            GithubRepo(
-                name="PrepNest",
-                url=f"https://github.com/{username}/PrepNest",
-                language="JavaScript",
-                stars=3,
-                description="AI mock interviews for tech graduates.",
-            ),
-            GithubRepo(
-                name="library-manager",
-                url=f"https://github.com/{username}/library-manager",
-                language="Java",
-                stars=0,
-                description="Library desktop app.",
-            ),
-        ],
-        skills=[
-            Skill(name="JavaScript", confidence=0.85, sources=["github"]),
-            Skill(name="Python", confidence=0.7, sources=["github"]),
-            Skill(name="React", confidence=0.7, sources=["github"]),
-        ],
     )
 
 

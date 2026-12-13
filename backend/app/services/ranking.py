@@ -1,7 +1,13 @@
-"""Picks interview questions from the question bank CSV (owner: Member 2)."""
+"""Picks interview questions from the question bank CSV (owner: Member 2).
+
+Ranking v1: keep the questions for the candidate's role and level, then score each one by how well it matches the
+candidate's skills using TF-IDF and cosine similarity (written by hand, so no extra package is needed).
+"""
 import csv
+import math
 import random
 import re
+from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
@@ -21,32 +27,109 @@ def row_skills(row: dict) -> list[str]:
     return [s.strip() for s in row["skills"].split(";") if s.strip()]
 
 
-def matched_skills(row: dict, skills: list[str]) -> list[str]:
-    """Candidate skills found as whole words in the row's skills or question text."""
-    haystack = f"{row['skills']} ; {row['text']}".lower()
+# ---------- TF-IDF
+
+STOP = {
+    "the", "a", "an", "of", "and", "or", "to", "in", "on", "for", "is", "are", "do", "does", "how", "what", "why",
+    "you", "your", "with", "can", "it", "that", "this", "when", "would", "about", "between", "use", "used", "using",
+    "from", "as", "at", "by", "be", "have", "has", "which", "if", "them", "their",
+}
+TOKEN = re.compile(r"[a-z][a-z0-9+#]*")  # keeps c++ and c# whole
+
+# The bank is tagged by concept ("Databases", "REST APIs", "Frontend"), not by tool. So a tool on the candidate's
+# profile also searches for the concepts it belongs to. These extra words count half as much as the skill itself.
+RELATED = {
+    "postgresql": "sql databases", "mysql": "sql databases", "mongodb": "databases nosql", "supabase": "sql databases",
+    "firebase": "databases", "redis": "caching databases", "sql": "databases",
+    "react": "frontend javascript web", "react native": "frontend javascript mobile", "next.js": "frontend javascript react",
+    "angular": "frontend javascript", "vue": "frontend javascript", "html": "frontend web", "css": "frontend web",
+    "node.js": "javascript backend rest apis", "express": "javascript backend rest apis",
+    "django": "python backend rest apis", "flask": "python backend rest apis", "fastapi": "python backend rest apis",
+    "spring boot": "java backend rest apis", "laravel": "php backend rest apis", "rest api": "rest apis http",
+    "flutter": "mobile", "android": "mobile java kotlin",
+    "docker": "devops deployment", "kubernetes": "devops deployment docker", "aws": "cloud devops", "azure": "cloud devops",
+    "git": "version control", "linux": "operating systems", "networking": "network",
+    "machine learning": "model training", "deep learning": "neural networks machine learning",
+    "tensorflow": "deep learning machine learning", "pytorch": "deep learning machine learning",
+    "pandas": "python data", "numpy": "python data", "statistics": "probability",
+    "tableau": "dashboards data visualisation", "power bi": "dashboards data visualisation", "excel": "data",
+    "oop": "design patterns", "web development": "frontend web backend",
+}
+MIN_MATCH = 0.08  # a skill "matches" a question when their similarity is at least this
+
+
+def stem(word: str) -> str:
+    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
+
+
+def tokens(text: str) -> list[str]:
+    """Lower-case words (plural removed, filler words dropped) plus every pair of neighbouring words."""
+    words = [stem(w) for w in TOKEN.findall(text.lower()) if w not in STOP]
+    return words + [f"{a} {b}" for a, b in zip(words, words[1:])]
+
+
+@lru_cache(maxsize=1)
+def index() -> tuple[dict[str, float], dict[str, dict[str, float]]]:
+    """(idf, vectors). One unit-length TF-IDF vector per bank question, built once from skills, text and rubric."""
+    rows = load_bank()
+    docs = [Counter(tokens(f"{row['skills']} ; " * 3 + f"{row['text']} {row['rubric']}")) for row in rows]  # tags count 3x
+    df = Counter(t for doc in docs for t in doc)
+    idf = {t: math.log((1 + len(docs)) / (1 + n)) + 1 for t, n in df.items()}
+    vectors = {}
+    for row, doc in zip(rows, docs):
+        vec = {t: (1 + math.log(n)) * idf[t] for t, n in doc.items()}
+        norm = math.sqrt(sum(x * x for x in vec.values())) or 1
+        vectors[row["bank_question_id"]] = {t: x / norm for t, x in vec.items()}
+    return idf, vectors
+
+
+def query_vector(skills: list[str], related: bool = True) -> dict[str, float]:
+    """Unit-length TF-IDF vector for a list of skill names. Words the bank never uses are ignored."""
+    idf, _ = index()
+    weight: Counter = Counter()
+    for skill in skills:
+        for t in tokens(skill):
+            weight[t] += 1.0
+        if related:
+            for t in tokens(RELATED.get(skill.strip().lower(), "")):
+                weight[t] += 0.5
+    vec = {t: w * idf[t] for t, w in weight.items() if t in idf}
+    norm = math.sqrt(sum(x * x for x in vec.values())) or 1
+    return {t: x / norm for t, x in vec.items()}
+
+
+def cosine(query: dict[str, float], row: dict) -> float:
+    vec = index()[1][row["bank_question_id"]]
+    return sum(w * vec.get(t, 0.0) for t, w in query.items())
+
+
+def matches(row: dict, skills: list[str]) -> list[tuple[str, bool]]:
+    """Candidate skills that match this question, each with True if the skill itself appears (not only a related one)."""
     found = []
     for skill in skills:
-        word = skill.strip().lower()
-        if word and re.search(rf"(?<![a-z0-9]){re.escape(word)}(?![a-z0-9+#])", haystack):
-            found.append(skill.strip())
+        if cosine(query_vector([skill]), row) >= MIN_MATCH:
+            found.append((skill.strip(), cosine(query_vector([skill], related=False), row) >= MIN_MATCH))
     return found
 
 
-def score(row: dict, skills: list[str]) -> float:
-    """Higher is better. A skill match matters most, then how well sourced the question is."""
-    points = 10.0 * len(matched_skills(row, skills))
-    points += min(int(row["bd_company_count"] or 0), 3)  # asked by Bangladeshi companies
+def score(row: dict, query: dict[str, float]) -> float:
+    """Higher is better. Skill similarity matters most; where the question was asked and how well sourced is a tie-breaker."""
+    points = 20.0 * cosine(query, row)
+    points += 0.3 * min(int(row["bd_company_count"] or 0), 3)  # asked by Bangladeshi companies
     if row["origin"] == "source_paraphrased":
-        points += 2
+        points += 0.4
     elif row["origin"] == "source_topic_expanded":
-        points += 1
+        points += 0.2
     return points
 
 
 def reason_for(row: dict, skills: list[str]) -> str:
-    found = matched_skills(row, skills)
+    found = matches(row, skills)
     if found:
-        return f"Chosen because your profile lists {', '.join(found)}."
+        names = ", ".join(s for s, _ in found)
+        if any(direct for _, direct in found):
+            return f"Chosen because your profile lists {names}."
+        return f"Chosen because your profile lists {names}, and this question covers {row_skills(row)[0]}."
     level, role = row["level"], row["role"]
     if int(row["bd_company_count"] or 0) > 0:
         return f"Reported in Bangladeshi company interviews, and suited to a {level} {role} role."
@@ -85,6 +168,10 @@ def plan_questions(
         seen = sorted((r for r in pool if r["bank_question_id"] in age), key=lambda r: age[r["bank_question_id"]])
         fresh += seen[: num_questions - len(fresh)]
     pool = fresh
+
+    # Best match first. A little random jitter keeps near-equal questions from always coming out in the same order.
+    query = query_vector(skills)
+    pool.sort(key=lambda r: -(score(r, query) + random.random() * 0.5))
 
     by_type = {t: [r for r in pool if r["category"] == t] for t in ("HR", "technical", "situational")}
     used: set[str] = set()

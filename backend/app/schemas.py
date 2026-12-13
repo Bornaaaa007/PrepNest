@@ -98,7 +98,19 @@ class GithubProfile(BaseModel):
     repos: list[GithubRepo]
     skills: list[Skill]
 
+class MergeRequest(BaseModel):
+    """POST /profile/merge. Send the CV profile, the GitHub profile, or both."""
 
+    cv: Optional[CvProfile] = None
+    github: Optional[GithubProfile] = None
+
+
+class MergedProfile(BaseModel):
+    skills: list[Skill] = Field(description='One entry per skill. "sources" lists where it was found.')
+    years_of_experience: float
+    projects: list[Project]
+    education: Optional[str] = None
+    detected_role: Optional[Role] = None
 # ---------- questions: POST /questions/plan  (Member 2)
 
 

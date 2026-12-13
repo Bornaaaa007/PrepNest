@@ -1,7 +1,7 @@
 """Contract tests: every endpoint answers with the documented shape. Run: pytest (from backend/)."""
 import io
 import json
-
+import httpx
 import pytest
 from docx import Document
 from fastapi.testclient import TestClient
@@ -45,7 +45,10 @@ def test_cv_rejects_wrong_type_empty_and_big():
     assert client.post("/profile/cv").status_code == 422
 
 
-def test_github():
+def test_github(monkeypatch):
+    from app.services import github
+
+    monkeypatch.setattr(github, "TRANSPORT", httpx.MockTransport(lambda request: httpx.Response(200, json=[])))
     r = client.post("/profile/github", json={"username": "octocat"})
     assert r.status_code == 200
     assert GithubProfile(**r.json()).username == "octocat"
