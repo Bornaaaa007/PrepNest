@@ -1,6 +1,6 @@
 """Manual TTS check: speak one 7-question interview in English and Bangla.
 
-Not a pytest test (needs internet). Run from backend/:
+Not a pytest test (needs internet). Run from speech-service/:
     pip install edge-tts
     python tests/tts_check.py out_dir            # one voice per language
     python tests/tts_check.py out_dir --stitch   # also the split-and-stitch Bangla
@@ -12,8 +12,8 @@ import asyncio
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from app.services.tts import speak  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from tts import speak  # noqa: E402
 
 INTERVIEW = [
     (2, "Tell me about yourself and why you are interested in this role.",

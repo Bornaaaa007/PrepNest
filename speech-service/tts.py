@@ -1,8 +1,8 @@
 """Text to speech for the interviewer voice (Microsoft Edge neural voices via edge-tts).
 
 edge-tts needs no API key or model download, only internet access to
-speech.platform.bing.com. It lives in requirements-ml.txt, not requirements.txt,
-so the Render deploy is unaffected; the import happens on first use.
+speech.platform.bing.com. It runs in the speech service (GET /tts), which caches
+every clip on disk, so the Render backend never installs it.
 
     audio = await speak("How do you manage state in React?", "en")
     audio = await speak("আপনি React এ state কিভাবে manage করেন?", "bn")

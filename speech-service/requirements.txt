@@ -1,0 +1,9 @@
+# Speech service only (Hugging Face Space). Never add these to backend/requirements.txt.
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+faster-whisper>=1.0
+numpy
+edge-tts>=7.0
+# Audio is decoded with the ffmpeg binary (installed in the Dockerfile).
+# torch + transformers are only used at build time to convert BanglaASR (convert_bn.py).
