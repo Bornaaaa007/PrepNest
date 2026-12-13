@@ -8,7 +8,7 @@ import { basics, levelFor } from '../data/basics';
 import { INTERVIEW_PLAN, bankRequestCount, buildQuestions, common, plannedTotal, verifyPlan } from '../data/interviewBank';
 import { isCloudId } from '../lib/supabase';
 
-import { fetchBankQuestions, toAppQuestion } from './interviewQuestions';
+import { fetchBankQuestions, rememberAsked, toAppQuestion } from './interviewQuestions';
 
 import * as cloud from './cloud';
 //import { withBankQuestions } from './interviewQuestions';
@@ -116,6 +116,7 @@ export async function createInterview(
   });
   console.log('[interview] questions:', questions.map((q) => `${q.id} (${q.kind})`));
   verifyPlan(minutes, questions);
+  rememberAsked(questions);
 
   // The backend stores this exact list and serves it back one question at a time (steps 6 and 7).
   const backend = await startBackendSession(user, { lang, audioOnly, subtitles, minutes, questions });

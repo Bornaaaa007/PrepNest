@@ -107,6 +107,7 @@ class QuestionPlanRequest(BaseModel):
     level: Level
     skills: list[str] = Field(default_factory=list)
     num_questions: int = Field(5, ge=1, le=10)  # an interview has 7 questions
+    exclude_ids: list[str] = Field(default_factory=list, max_length=500)  # recently asked, oldest first
 
 
 class Question(BaseModel):

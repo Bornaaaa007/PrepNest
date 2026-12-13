@@ -58,6 +58,15 @@ export const toAppQuestion = (q) => ({
   reason: q.reason || '',
 });
 
+// Bank question ids this browser has been asked, oldest first, so new interviews get different ones.
+const ASKED = 'vm_asked_bank_questions';
+const askedIds = () => { try { return JSON.parse(localStorage.getItem(ASKED)) || []; } catch { return []; } };
+export function rememberAsked(questions) {
+  const ids = questions.filter((q) => q.id.startsWith('bank_')).map((q) => q.id.slice(5));
+  const all = [...askedIds().filter((id) => !ids.includes(id)), ...ids].slice(-200);
+  try { localStorage.setItem(ASKED, JSON.stringify(all)); } catch { /* storage unavailable */ }
+}
+
 export async function fetchBankQuestions(prep, cv, count) {
   const role = ROLES[prep?.designation];
 
@@ -83,6 +92,7 @@ export async function fetchBankQuestions(prep, cv, count) {
           level: LEVELS[prep?.level] || 'junior',
           skills: candidateSkills(prep, cv),
           num_questions: count,
+          exclude_ids: askedIds(),
         }),
       }
     );
