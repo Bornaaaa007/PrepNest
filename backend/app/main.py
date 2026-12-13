@@ -4,17 +4,29 @@ PrepNest API. One FastAPI app: CV parsing, question ranking, sessions, speech an
 Run locally:   uvicorn app.main:app --reload --port 8000     (from the backend/ folder)
 Docs:          http://localhost:8000/docs
 """
+import threading
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import config
 from .routers import profile, questions, reports, session
+from .services import speech
 from .schemas import Health
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Load Whisper in the background so the server starts at once and the first answer is not slow."""
+    threading.Thread(target=speech.warmup, daemon=True).start()
+    yield
+
 
 app = FastAPI(
     title="PrepNest API",
     description="AI mock interview backend. Endpoints return fixed stub JSON until each piece goes live.",
     version=config.VERSION,
+    lifespan=lifespan,
 )
 
 app.add_middleware(

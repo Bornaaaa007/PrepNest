@@ -23,6 +23,9 @@ ALLOWED_ORIGINS = [
 # Vercel preview deployments get a new URL per branch, so allow them by pattern.
 ALLOWED_ORIGIN_REGEX = os.getenv("ALLOWED_ORIGIN_REGEX", r"https://prep-nest-edu[a-z0-9-]*\.vercel\.app")
 
+# Speech-to-text on answers (Whisper, see app/services/speech.py). false = answers get the stub transcript.
+STT_ENABLED = os.getenv("STT_ENABLED", "true").strip().lower() in ("1", "true", "yes", "on")
+
 MAX_CV_BYTES = 5 * 1024 * 1024
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 

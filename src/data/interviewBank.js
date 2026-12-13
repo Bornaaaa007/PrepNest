@@ -118,7 +118,7 @@ export const bankRequestCount = (minutes) => (INTERVIEW_PLAN[minutes]?.bank ?? Q
  * Console check that the built list matches the plan. Logs one [verify plan] block and returns { ok, problems }.
  * It checks total, intro first, outro last (20 min), and reports which slots were GitHub / CV / bank / local.
  */
-export function verifyPlan(minutes, questions) {
+export function verifyPlan(minutes, questions, ctx = {}) {
   const plan = INTERVIEW_PLAN[minutes];
   const kinds = questions.map((q) => (q.id.startsWith('bank_') ? 'bank' : q.id.startsWith('gh_') || q.kind === 'github' ? 'github' : q.kind === 'cv' ? 'cv' : q.id === 'intro' ? 'intro' : q.id === 'outro' ? 'outro' : 'local'));
   const count = (k) => kinds.filter((x) => x === k).length;
@@ -135,8 +135,8 @@ export function verifyPlan(minutes, questions) {
   const summary = `${minutes} min -> ${questions.length} questions: intro ${count('intro')}, bank ${count('bank')}, local-fallback ${count('local')}, GitHub ${count('github')}, CV ${count('cv')}, outro ${count('outro')}`;
   console.log('[verify plan]', problems.length ? 'FAIL' : 'PASS', '|', summary);
   console.log('[verify plan] order:', kinds.join(' > '));
-  if (!count('github')) console.log('[verify plan] note: no GitHub question (no link, server down or timeout) -> another bank question took its slot');
-  if (!count('cv')) console.log('[verify plan] note: no CV question (no CV confirmed) -> another bank question took its slot');
+  if (!count('github')) console.log('[verify plan] note: no GitHub question ->', ctx.githubLink ? 'a GitHub link is saved but the GitHub server gave no question (see the [github] status / body lines)' : 'no GitHub link in your profile', '-> another bank question took its slot');
+  if (!count('cv')) console.log('[verify plan] note: no CV question ->', !ctx.cv ? 'no CV reached the interview (none uploaded, still parsing when Start was pressed, or the upload failed: see the [cv] lines)' : 'the CV has no project, skill or gap year to ask about (see the [cv] OK line for what was read)', '-> another bank question took its slot');
   if (count('local')) console.log('[verify plan] note: local-fallback questions are in the list -> the [bank] log shows why the backend gave too few');
   problems.forEach((x) => console.log('[verify plan] PROBLEM:', x));
   return { ok: !problems.length, problems, kinds };

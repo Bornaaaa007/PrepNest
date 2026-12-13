@@ -1,12 +1,14 @@
 """POST /session/start, POST /session/{id}/answer, POST /session/{id}/finish  (owners: Members 1, 3, 2)."""
 import json
 import uuid
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import ValidationError
 
 from .. import config, stubs
+from ..services import speech
 from ..schemas import (
     AnswerResponse,
     Language,
@@ -37,6 +39,8 @@ async def start_session(body: SessionStartRequest):
         "questions": questions,
         "index": 0,
         "answered": 0,
+        "results": {},  # question index -> the AnswerResponse that was returned, used to build the report
+        "created_at": datetime.now(timezone.utc).isoformat(),
         "user_id": body.user_id,
         "role": body.role,
         "level": body.level,
@@ -89,18 +93,20 @@ async def submit_answer(
         except (json.JSONDecodeError, ValidationError):
             raise HTTPException(422, "posture must be a JSON object like {\"upright_pct\": 80}.")
 
+    heard = None if skipped else await speech.analyse(data, audio.filename, language.value)  # real transcript, or None = stub
     sess = stubs.SESSIONS.get(session_id)
     if sess is None:  # unknown id (never started, or the server restarted): old behaviour, fixed stub questions
         log(f"answer id={session_id[:8]} UNKNOWN SESSION -> fixed stub questions, index={question_index}")
-        return stubs.stub_answer(session_id, question_index, language, summary, skipped=skipped)
+        return stubs.stub_answer(session_id, question_index, language, summary, skipped=skipped, speech=heard)
 
     index = sess["index"]
     total = len(sess["questions"])
     if index >= total:
         raise HTTPException(409, "This interview already has all its answers: call /finish.")
-    resp = stubs.stub_answer(session_id, index, language, summary, sess["questions"], skipped)
+    resp = stubs.stub_answer(session_id, index, language, summary, sess["questions"], skipped, heard)
     sess["index"] = index + 1
     sess["answered"] += 1
+    sess["results"][index] = resp
     log(
         f"answer id={session_id[:8]} {index + 1}/{total} q={resp.question_id} "
         f"{'SKIPPED' if skipped else f'audio={len(data)}B'} -> "
