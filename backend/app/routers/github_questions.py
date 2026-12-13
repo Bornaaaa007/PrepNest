@@ -80,7 +80,15 @@ SKIP = re.compile(
 )
 
 memory: dict = {}
-locks: dict = {}
+# One background task per (username, role, token). It is not tied to the HTTP request,
+# so a browser abort, reload or timeout does not cancel the generation.
+tasks: dict = {}
+
+# Short-lived cache for the fallback question, so one slow failure is not retried on every click.
+FALLBACK_TTL = 300
+fallbacks: dict = {}
+
+GEMINI_TIMEOUT = 60
 
 
 class InterviewBody(BaseModel):
@@ -665,7 +673,7 @@ DATA:
                         "responseMimeType": "application/json"
                     },
                 },
-                timeout=30,
+                timeout=GEMINI_TIMEOUT,
             )
 
             response.raise_for_status()
@@ -786,6 +794,11 @@ async def questions_from_db(client, user_id, username, role):
         except HTTPException:
             return saved["questions"]
 
+    cached = cached_fallback(username, role)
+
+    if cached:
+        return cached
+
     if not GEMINI_KEY:
         raise HTTPException(
             500,
@@ -822,7 +835,11 @@ async def questions_from_db(client, user_id, username, role):
 
         if isinstance(error, RuntimeError):
             first_repo = (await list_repos(client, username))[0]["name"]
-            return [fallback_question(first_repo)]
+            return remember_fallback(
+                username,
+                role,
+                [fallback_question(first_repo)],
+            )
 
         raise
 
@@ -838,8 +855,31 @@ async def questions_from_db(client, user_id, username, role):
     return questions
 
 
+def cached_fallback(username, role):
+    entry = fallbacks.get((username, role))
+
+    if entry and entry[0] > time.monotonic():
+        return entry[1]
+
+    return None
+
+
+def remember_fallback(username, role, questions):
+    fallbacks[(username, role)] = (
+        time.monotonic() + FALLBACK_TTL,
+        questions,
+    )
+
+    return questions
+
+
 async def questions_from_memory(client, username, role):
     if (username, role) not in memory:
+        cached = cached_fallback(username, role)
+
+        if cached:
+            return cached
+
         if not GEMINI_KEY:
             raise HTTPException(
                 500,
@@ -853,7 +893,11 @@ async def questions_from_memory(client, username, role):
 
         except RuntimeError:
             first_repo = (await list_repos(client, username))[0]["name"]
-            return [fallback_question(first_repo)]
+            return remember_fallback(
+                username,
+                role,
+                [fallback_question(first_repo)],
+            )
 
     return memory[(username, role)]
 
@@ -871,6 +915,43 @@ async def github_health():
     }
 
 
+async def compute_questions(username, role, token):
+    # Runs as a background task, so it owns its HTTP client.
+    async with httpx.AsyncClient(timeout=20) as client:
+        if token and has_db():
+            user_id = await db_user_id(client, token)
+            return await questions_from_db(
+                client,
+                user_id,
+                username,
+                role,
+            )
+
+        return await questions_from_memory(client, username, role)
+
+
+def get_task(username, role, token):
+    key = (username, role, token)
+    task = tasks.get(key)
+
+    if task and not task.done():
+        return task
+
+    task = asyncio.create_task(compute_questions(username, role, token))
+
+    def finished(done):
+        if tasks.get(key) is done:
+            del tasks[key]
+
+        if not done.cancelled():
+            done.exception()  # mark it as retrieved so an aborted client does not log a warning
+
+    task.add_done_callback(finished)
+    tasks[key] = task
+
+    return task
+
+
 @router.post("/interview-questions")
 async def interview_questions(
     body: InterviewBody,
@@ -880,32 +961,18 @@ async def interview_questions(
     role = body.role.strip()[:80]
     token = authorization.removeprefix("Bearer ").strip()
 
-    async with httpx.AsyncClient(timeout=20) as client:
-        async with locks.setdefault(
-            (username, role), asyncio.Lock()
-        ):
-            try:
-                if token and has_db():
-                    user_id = await db_user_id(client, token)
-                    questions = await questions_from_db(
-                        client,
-                        user_id,
-                        username,
-                        role,
-                    )
-                else:
-                    questions = await questions_from_memory(
-                        client,
-                        username,
-                        role,
-                    )
+    task = get_task(username, role, token)
 
-            except httpx.HTTPError as error:
-                print("Request failed:", error)
-                raise HTTPException(
-                    502,
-                    "Could not reach the database or GitHub.",
-                )
+    try:
+        # shield: if this request is aborted, the task keeps running and fills the cache.
+        questions = await asyncio.shield(task)
+
+    except httpx.HTTPError as error:
+        print("Request failed:", error)
+        raise HTTPException(
+            502,
+            "Could not reach the database or GitHub.",
+        )
 
     picked = random.sample(
         questions,
