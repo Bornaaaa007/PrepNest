@@ -91,3 +91,13 @@ def test_sleeping_service_never_breaks_the_interview(monkeypatch, error):
     service(monkeypatch, handler)
     a = answer()
     assert "stub transcript" in a.transcript and a.next_question is not None
+
+
+@pytest.mark.parametrize("handler", [
+    lambda request: httpx.Response(200, text="<html>not json</html>"),  # proxy error page
+    lambda request: httpx.Response(200, json={"words": [{"word": "hi"}]}),  # words without timestamps
+])
+def test_broken_service_reply_never_breaks_the_interview(monkeypatch, handler):
+    service(monkeypatch, handler)
+    a = answer()
+    assert "stub transcript" in a.transcript and a.next_question is not None
