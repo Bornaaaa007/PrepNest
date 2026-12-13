@@ -131,6 +131,8 @@ export async function createInterview(
   const session = {
     id: uid('i'),
     backendId: backend?.session_id || null,
+    // Interviewer voice from the speech service: question id -> MP3 URL (filled as the backend sends them).
+    voice: backend?.audio_url && backend?.question?.id ? { [backend.question.id]: backend.audio_url } : {},
     userId: user.id,
     lang,
     subtitles,

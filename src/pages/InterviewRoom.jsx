@@ -46,6 +46,7 @@ export default function InterviewRoom() {
   const [fakeSlow, setFakeSlow] = useState(false); // demo switch
   const [reply, setReply] = useState(null); // last reply from the backend answer endpoint
   const trace = useRef([]); // one row per answer, printed as a table when the interview ends
+  const voiceRef = useRef(null); // the interviewer-voice <audio> that is playing, so it can be stopped
   const network = useNetwork();
   const [, tick] = useState(0);
 
@@ -112,7 +113,7 @@ export default function InterviewRoom() {
     try { r.start(); } catch { setSpeechOff(true); }
   }, [stopListening]);
 
-  const speak = useCallback((str, lang) => new Promise((resolve) => {
+  const browserSpeak = useCallback((str, lang) => new Promise((resolve) => {
     const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
     const timer = setTimeout(resolve, Math.max(2500, str.length * 90)); // safety net: some browsers never fire "end", and Bangla voices may be missing
     if (!synth) return;
@@ -122,6 +123,29 @@ export default function InterviewRoom() {
     u.onend = u.onerror = () => { clearTimeout(timer); resolve(); };
     synth.speak(u);
   }), []);
+
+  /** Interviewer voice: the neural-voice MP3 from the speech service when the backend sent one (audioUrl),
+   *  otherwise, or if it fails to load or play, the browser's speechSynthesis. */
+  const speak = useCallback((str, lang, audioUrl) => {
+    if (!audioUrl || typeof Audio === 'undefined') return browserSpeak(str, lang);
+    return new Promise((resolve) => {
+      let settled = false;
+      const a = new Audio(audioUrl);
+      voiceRef.current = a;
+      const done = (fallback) => {
+        if (settled) return;
+        settled = true; clearTimeout(timer);
+        if (voiceRef.current === a) voiceRef.current = null;
+        if (fallback) { console.log('[voice] audio failed, using the browser voice:', audioUrl); browserSpeak(str, lang).then(resolve); } else resolve();
+      };
+      const timer = setTimeout(() => done(true), 15000); // never loaded (speech service asleep or offline)
+      a.onplaying = () => clearTimeout(timer);
+      a.onended = () => done(false);
+      a.onpause = () => { if (!a.ended) done(false); }; // stopAll() paused it: skipped, paused or left the room
+      a.onerror = () => done(true);
+      a.play().catch(() => done(true));
+    });
+  }, [browserSpeak]);
 
   // ---------- one audio clip per answer (uploaded to the backend when the session has a backendId) ----------
   const startClip = useCallback(() => {
@@ -151,7 +175,7 @@ export default function InterviewRoom() {
     if (!keepText) { setText(''); setInterim(''); answerStart.current = null; camMark.current = cameraRef.current?.mark?.() ?? 0; }
     stopListening();
     setPhase('asking');
-    await speak(q[sess.lang], sess.lang);
+    await speak(q[sess.lang], sess.lang, sess.voice?.[q.id]);
     if (token !== askToken.current) return; // skipped, paused or repeated meanwhile
     askedEnd.current = Date.now();
     setPhase('answering');
@@ -162,12 +186,14 @@ export default function InterviewRoom() {
   const stopAll = useCallback(() => {
     askToken.current++;
     window.speechSynthesis?.cancel();
+    voiceRef.current?.pause();
     stopListening();
   }, [stopListening]);
 
   useEffect(() => () => {
     askToken.current++;
     window.speechSynthesis?.cancel();
+    voiceRef.current?.pause();
     listening.current = false;
     try { rec.current?.stop(); } catch { /* ignore */ }
     try { clip.current?.r.stop(); } catch { /* ignore */ }
@@ -244,6 +270,7 @@ export default function InterviewRoom() {
     let next = sess.index + 1;
     let backendId = sess.backendId;
     let backendDone = null;
+    let voice = sess.voice || {};
     const row = { n: sess.index + 1, asked: q.id, backendNext: '-', matchesLocal: '-', backendDone: '-' };
 
     if (backendId) { // the server decides what comes next
@@ -263,6 +290,7 @@ export default function InterviewRoom() {
           const tag = stub ? 'STUB' : r.transcript ? 'PASS' : 'EMPTY';
           console.log(`[verify step 5] ${tag} | ${stub ? 'backend sent the fixed demo transcript: speech-to-text is not running (check the [stt] lines in the backend terminal)' : r.transcript ? 'real transcript from the backend' : 'no speech detected in this answer'} | "${(r.transcript || '').slice(0, 80)}" | score ${r.score?.overall}/5 | ${r.speech_metrics?.word_count} words, ${r.speech_metrics?.wpm ?? '-'} wpm, ${r.speech_metrics?.filler_count} fillers, ${r.speech_metrics?.pause_count} pauses`);
         }
+        if (r.next_question?.id && r.next_audio_url) voice = { ...voice, [r.next_question.id]: r.next_audio_url };
         backendDone = r.done === true;
         row.backendDone = backendDone; row.backendNext = r.done ? '(done)' : r.next_question?.id ?? '(none)';
         if (r.done) {
@@ -280,7 +308,7 @@ export default function InterviewRoom() {
     if (phaseRef.current === 'finishing') return; // End was pressed while the server was still checking
     trace.current.push({ ...row, backendDone: backendDone ?? row.backendDone });
 
-    const updated = { ...sess, backendId, answers: [...sess.answers, answer], questions, index: next };
+    const updated = { ...sess, backendId, voice, answers: [...sess.answers, answer], questions, index: next };
     setS(updated);
     if (next >= questions.length || updated.elapsed >= updated.minutes * 60) { finish(updated); return; }
     ask(updated, next);
