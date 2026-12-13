@@ -19,6 +19,7 @@ from typing import Optional
 
 from fastapi import HTTPException
 
+from .. import config
 from ..logging_setup import get_logger
 from ..schemas import (
     AnswerResponse,
@@ -29,7 +30,7 @@ from ..schemas import (
     SessionStartRequest,
     SessionStartResponse,
 )
-from . import tts
+from . import ranking, tts
 from .analysis import analyze_answer
 from .reporting import build_report
 from .store import Session, now_iso, store
@@ -52,8 +53,23 @@ async def find(session_id: str) -> Optional[Session]:
     return sess
 
 
+_COUNT = {10: 5, 15: 7, 20: 10}
+
+
+def _plan(body: SessionStartRequest) -> list[Question]:
+    """No question list from the frontend: in live mode rank them here from the bank. [] = use the default list."""
+    if config.MODE != "live":
+        return []
+    try:
+        n = _COUNT.get(body.minutes or 15, 7)
+        return ranking.plan_questions(body.role, body.level, body.skills, n).questions
+    except Exception as e:  # noqa: BLE001
+        log.warning("server-side question ranking failed, using the default list: %s", e)
+        return []
+
+
 async def start(body: SessionStartRequest, default_questions: list[Question]) -> SessionStartResponse:
-    questions = body.questions or default_questions
+    questions = body.questions or _plan(body) or default_questions
     sess = Session(
         id=str(uuid.uuid4()), user_id=body.user_id, role=body.role, level=body.level, language=body.language,
         questions=questions, minutes=body.minutes, mode=body.mode, subtitles=body.subtitles,
@@ -64,7 +80,7 @@ async def start(body: SessionStartRequest, default_questions: list[Question]) ->
     log.info(
         "start id=%s user=%s role=%s level=%s lang=%s minutes=%s questions=%d (%s) saved_to_db=%s",
         sess.id[:8], sess.user_id[:8], sess.role.value, sess.level.value, sess.language.value, body.minutes,
-        sess.total, "from frontend" if body.questions else "fixed stub list", sess.persisted,
+        sess.total, "from frontend" if body.questions else ("ranked here" if questions is not default_questions else "fixed stub list"), sess.persisted,
     )
     for n, q in enumerate(questions, 1):
         log.info("  Q%-2d %-14s source=%-7s %s", n, q.id, q.source.value, q.text[:70])
