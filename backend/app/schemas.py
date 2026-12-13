@@ -237,6 +237,7 @@ class ReportAnswer(BaseModel):
     speech_metrics: SpeechMetrics
     posture: Optional[PostureSummary] = None
     delivery_score: Optional[int] = None
+    delivery_feedback: Optional[str] = None  # plain-language delivery tip for this answer
 
 
 class ReportDelivery(BaseModel):

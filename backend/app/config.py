@@ -29,4 +29,3 @@ MAX_AUDIO_BYTES = 10 * 1024 * 1024
 # Used from Day 2 (session state machine writes rows). Server side only, never in the frontend.
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
 SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
-GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()

@@ -4,25 +4,46 @@ PrepNest API. One FastAPI app: CV parsing, question ranking, sessions, speech an
 Run locally:   uvicorn app.main:app --reload --port 8000     (from the backend/ folder)
 Docs:          http://localhost:8000/docs
 """
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import config
+from . import config, logging_setup
 from .routers import profile, questions, reports, score, session
 from .schemas import Health
+from .services.store import store
+
+logging_setup.setup_logging(config.LOG_LEVEL)
+log = logging_setup.get_logger("main")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    log.info(
+        "PrepNest API %s starting: mode=%s database=%s", config.VERSION, config.MODE,
+        "supabase" if store.db_enabled else "off (sessions live in memory only)",
+    )
+    yield
+    if store.db:
+        await store.db.aclose()
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title="PrepNest API",
     description="AI mock interview backend. Endpoints return fixed stub JSON until each piece goes live.",
     version=config.VERSION,
 )
 
+logging_setup.install(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=config.ALLOWED_ORIGINS,
     allow_origin_regex=config.ALLOWED_ORIGIN_REGEX,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
 
 app.include_router(profile.router)

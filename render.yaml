@@ -13,5 +13,11 @@ services:
         value: 3.12.8
       - key: API_MODE
         value: stub
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: STT_URL
+        sync: false
       - key: ALLOWED_ORIGINS
         value: http://localhost:5173,https://prep-nest-edu.vercel.app
