@@ -25,7 +25,7 @@ const KINDS = {
   HR: 'hr',
 };
 
-function candidateSkills(prep, cv) {
+export function candidateSkills(prep, cv) {
   const fromProfile = [
     ...(prep?.skills || []).map((id) => findSkill(id)?.en || id),
     ...(prep?.extraSkills || []),

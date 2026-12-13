@@ -8,7 +8,7 @@ import { basics, levelFor } from '../data/basics';
 import { INTERVIEW_PLAN, bankRequestCount, buildQuestions, common, plannedTotal, verifyPlan } from '../data/interviewBank';
 import { isCloudId } from '../lib/supabase';
 
-import { fetchBankQuestions, rememberAsked, toAppQuestion } from './interviewQuestions';
+import { candidateSkills,fetchBankQuestions, rememberAsked, toAppQuestion } from './interviewQuestions';
 
 import * as cloud from './cloud';
 //import { withBankQuestions } from './interviewQuestions';
@@ -126,7 +126,7 @@ export async function createInterview(
   subtitles,
   minutes,
   questions,
-  skills: cv?.skills || '',
+  skills: candidateSkills(user.prep, cv),
 });
   const session = {
     id: uid('i'),
