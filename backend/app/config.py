@@ -23,7 +23,7 @@ ALLOWED_ORIGINS = [
 # Vercel preview deployments get a new URL per branch, so allow them by pattern.
 ALLOWED_ORIGIN_REGEX = os.getenv("ALLOWED_ORIGIN_REGEX", r"https://prep-nest-edu[a-z0-9-]*\.vercel\.app")
 
-# Speech-to-text on answers (Whisper, see app/services/speech.py). false = answers get the stub transcript.
+# Speech-to-text on answers through the speech service (see STT_URL). false = answers get the stub transcript.
 STT_ENABLED = os.getenv("STT_ENABLED", "true").strip().lower() in ("1", "true", "yes", "on")
 
 MAX_CV_BYTES = 5 * 1024 * 1024
@@ -36,8 +36,18 @@ SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()
 # Database writes must never stall an interview: give up on a write after this many seconds (it is logged, not raised).
 DB_TIMEOUT_SEC = float(os.getenv("DB_TIMEOUT_SEC", "4"))
-# Speech service (Day 3). Empty = answers keep the stub transcript.
+# Speech service (Member 3, speech-service/ on a Hugging Face Space), e.g. https://borna007-prepnest-stt.hf.space
+# Empty = answers keep the stub transcript and questions use the browser voice.
 STT_URL = os.getenv("STT_URL", "").strip().rstrip("/")
+# Optional shared secret, the same value as the Space secret STT_TOKEN.
+STT_TOKEN = os.getenv("STT_TOKEN", "").strip()
+# A sleeping free Space needs about a minute to wake, and Bangla runs at about 1 second per second of audio.
+STT_TIMEOUT_SEC = float(os.getenv("STT_TIMEOUT_SEC", "120"))
+# Interviewer voice: audio_url points at the speech service's cached /tts. false = browser speechSynthesis.
+TTS_ENABLED = os.getenv("TTS_ENABLED", "true").strip().lower() in ("1", "true", "yes", "on")
+# Grammar check on English answers (LanguageTool public API, free, no key). Empty = no grammar score.
+LANGUAGETOOL_URL = os.getenv("LANGUAGETOOL_URL", "https://api.languagetool.org/v2/check").strip()
+GRAMMAR_TIMEOUT_SEC = float(os.getenv("GRAMMAR_TIMEOUT_SEC", "5"))
 
 
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").strip().upper()

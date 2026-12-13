@@ -4,7 +4,6 @@ PrepNest API. One FastAPI app: CV parsing, question ranking, sessions, speech an
 Run locally:   uvicorn app.main:app --reload --port 8000     (from the backend/ folder)
 Docs:          http://localhost:8000/docs
 """
-import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -13,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import config, logging_setup
 from .routers import profile, questions, reports, score, session
 from .schemas import Health
-from .services import speech
+from .services import speech, stt
 from .services.store import store
 
 logging_setup.setup_logging(config.LOG_LEVEL)
@@ -26,7 +25,8 @@ async def lifespan(_app: FastAPI):
         "PrepNest API %s starting: mode=%s database=%s", config.VERSION, config.MODE,
         "supabase" if store.db_enabled else "off (sessions live in memory only)",
     )
-    threading.Thread(target=speech.warmup, daemon=True).start()  # load Whisper early
+    speech.warmup()
+    stt.wake_in_background()  # a sleeping Hugging Face Space starts loading now
     yield
     if store.db:
         await store.db.aclose()
