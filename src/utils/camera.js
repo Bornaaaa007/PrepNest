@@ -188,10 +188,14 @@ export class CameraAnalyzer {
     return { state: 'on', posture, issue, score, eyeContact: contactS, eyesClosed: closed, smiling, head, alert: active, newAlert, devs: avgDevs };
   }
 
+  /** Start row of the next answer: pass it to summary(from) to measure only that answer. */
+  mark() { return this.rows.length; }
+
   /** The camera summary saved on the interview report. Null if too little was recorded. */
-  summary() {
-    const rows = this.rows;
+  summary(from = 0) {
+    const rows = this.rows.slice(from);
     if (rows.length < 5) return null;
+    const fidgetCount = rows.filter((r, i) => i > 0 && r.posture === 'bad' && rows[i - 1].posture !== 'bad').length;
     const pr = rows.filter((r) => r.posture);
     const pct = (arr, f) => (arr.length ? Math.round((100 * arr.filter(f).length) / arr.length) : 0);
     const issues = {};
@@ -199,6 +203,7 @@ export class CameraAnalyzer {
     return {
       version: 1,
       seconds: rows.length,
+      fidgetCount,
       postureGoodPct: pct(pr, (r) => r.posture === 'good'),
       postureNormalPct: pct(pr, (r) => r.posture === 'normal'),
       postureBadPct: pct(pr, (r) => r.posture === 'bad'),

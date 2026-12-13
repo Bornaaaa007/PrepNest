@@ -54,6 +54,7 @@ export default function InterviewRoom() {
   const userRef = useRef(user); userRef.current = user;
   const textRef = useRef(''); textRef.current = `${text} ${interim}`.trim();
   const askToken = useRef(0);
+  const camMark = useRef(0);
   const prevPhase = useRef('asking');
   const askedEnd = useRef(0);
   const answerStart = useRef(null);
@@ -147,7 +148,7 @@ export default function InterviewRoom() {
   const ask = useCallback(async (sess, index, keepText = false) => {
     const token = ++askToken.current;
     const q = sess.questions[index];
-    if (!keepText) { setText(''); setInterim(''); answerStart.current = null; }
+    if (!keepText) { setText(''); setInterim(''); answerStart.current = null; camMark.current = cameraRef.current?.mark?.() ?? 0; }
     stopListening();
     setPhase('asking');
     await speak(q[sess.lang], sess.lang);
@@ -248,9 +249,9 @@ export default function InterviewRoom() {
     if (backendId) { // the server decides what comes next
       setPhase('checking');
       const blob = await clipDone;
-      const cam = cameraRef.current?.getSummary?.();
+      const cam = cameraRef.current?.getSummary?.(camMark.current);
       const pct = (n) => (typeof n === 'number' ? Math.max(0, Math.min(100, Math.round(n))) : undefined);
-      const posture = cam ? { upright_pct: pct(cam.postureGoodPct), eye_contact_pct: pct(cam.eyeContactPct), seconds: cam.seconds } : null;
+      const posture = cam ? { upright_pct: pct(cam.postureGoodPct), eye_contact_pct: pct(cam.eyeContactPct), fidget_count: cam.fidgetCount, seconds: cam.seconds } : null;
       const r = await sendBackendAnswer(backendId, skipped ? null : blob, { language: sess.lang, questionIndex: sess.index, posture, skipped });
       if (!r) { // upload failed: keep going on the local list
         console.log(`[verify step 6] FAIL | answer ${sess.index + 1}: no reply from the backend -> continuing on the local list`);
@@ -437,4 +438,4 @@ export default function InterviewRoom() {
       )}
     </div>
   );
-}
+}

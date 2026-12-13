@@ -72,6 +72,7 @@ export default function useCameraMonitor(videoRef, { enabled, active }, onAlert)
   }, [enabled, videoRef]);
 
   const recalibrate = () => { analyzer.current.recalibrate(); setLive(null); setStatus((s) => (s === 'on' ? 'calibrating' : s)); };
-  const getSummary = () => analyzer.current.summary();
-  return { status, live, recalibrate, getSummary };
+  const getSummary = (from = 0) => analyzer.current.summary(from);
+  const mark = () => analyzer.current.mark();
+  return { status, live, recalibrate, getSummary, mark };
 }
