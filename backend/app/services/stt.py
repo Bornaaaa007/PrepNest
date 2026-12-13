@@ -1,12 +1,13 @@
 """Speech-to-text client: sends one answer clip to the speech service (STT_URL) and returns its JSON.
 
-The models (faster-whisper for English, BanglaASR for Bangla) run in speech-service/ on a Hugging Face
-Space, so this file only needs httpx. Nothing heavy is installed on Render or on a teammate's laptop.
+The models (faster-whisper for English, BanglaASR for Bangla) run in speech-service/ on Modal, so this
+file only needs httpx. Nothing heavy is installed on Render or on a teammate's laptop.
 
     result = await transcribe(audio_bytes, "answer.webm", "bn")
     # {"text", "words": [{"word","start","end"}], "duration", "language", "silences", "quality"} or None
 
-None means "use the stub transcript": STT_URL is empty, the service is asleep or down, or it timed out.
+None means "use the stub transcript": STT_URL is empty, the service is down, or it timed out.
+Modal answers a request that runs past 150 s with a 303 redirect to a result URL, so redirects are followed.
 """
 from __future__ import annotations
 
@@ -35,7 +36,8 @@ def _http() -> httpx.AsyncClient:
     global _client
     if _client is None:
         headers = {"Authorization": f"Bearer {config.STT_TOKEN}"} if config.STT_TOKEN else {}
-        _client = httpx.AsyncClient(headers=headers, timeout=httpx.Timeout(config.STT_TIMEOUT_SEC, connect=10))
+        _client = httpx.AsyncClient(headers=headers, follow_redirects=True,
+                                    timeout=httpx.Timeout(config.STT_TIMEOUT_SEC, connect=10))
     return _client
 
 
@@ -67,7 +69,7 @@ async def transcribe(data: bytes, filename: str, language: str) -> Optional[dict
 
 
 async def wake() -> None:
-    """Ping /health so a sleeping free Space starts loading before the first answer arrives."""
+    """Ping /health so a scaled-to-zero service starts loading its models before the first answer arrives."""
     if not enabled():
         return
     try:

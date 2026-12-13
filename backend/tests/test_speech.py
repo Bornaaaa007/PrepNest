@@ -11,7 +11,7 @@ from app.services import speech, stt
 
 client = TestClient(app)
 AUDIO = ("answer.webm", b"\x1aE\xdf\xa3fake-audio", "audio/webm")
-URL = "https://borna007-prepnest-stt.hf.space"
+URL = "https://prepnest--prepnest-stt.modal.run"
 
 
 def _w(word, start, end):
@@ -141,3 +141,19 @@ def test_grammar_score_is_added_to_english_answers(monkeypatch):
     monkeypatch.setattr(grammar, "_client", httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=lt))))
     m = AnswerResponse(**client.post("/session/x/answer", files={"audio": AUDIO}).json()).speech_metrics
     assert m.grammar_errors_per_100_words == 11.1 and m.grammar_score == 33 and m.grammar_tip.startswith('Say "We"')
+
+
+def test_long_requests_follow_modals_303_redirect(monkeypatch):
+    # Modal answers a web request that runs past 150 s with a 303 to a result URL that blocks until done.
+    def handler(request):
+        if "result=" not in str(request.url):
+            return httpx.Response(303, headers={"location": f"{URL}/transcribe?result=fc-1"})
+        return httpx.Response(200, json=FAKE_RESULT)
+
+    monkeypatch.setattr(config, "STT_ENABLED", True)
+    monkeypatch.setattr(config, "STT_URL", URL)
+    monkeypatch.setattr(stt, "_client", None)
+    real = httpx.AsyncClient
+    monkeypatch.setattr(stt.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    a = AnswerResponse(**client.post("/session/x/answer", files={"audio": AUDIO}).json())
+    assert a.transcript == FAKE_RESULT["text"]

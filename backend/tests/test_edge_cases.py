@@ -16,7 +16,7 @@ START = {"user_id": "u1", "role": "Developer", "level": "junior"}
 
 def service(monkeypatch, handler):
     monkeypatch.setattr(config, "STT_ENABLED", True)
-    monkeypatch.setattr(config, "STT_URL", "https://borna007-prepnest-stt.hf.space")
+    monkeypatch.setattr(config, "STT_URL", "https://prepnest--prepnest-stt.modal.run")
     monkeypatch.setattr(stt, "_client", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
 
 

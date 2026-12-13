@@ -1,11 +1,11 @@
 """Interviewer voice: an audio URL per question, served and cached by the speech service.
 
-The speech service (speech-service/, Hugging Face Space) speaks a question with Microsoft Edge neural voices
+The speech service (speech-service/, on Modal) speaks a question with Microsoft Edge neural voices
 (en-US-GuyNeural, bn-BD-NabanitaNeural) on first request and keeps the MP3 on disk, so a repeated question
 costs nothing. The browser plays the URL directly; Render only builds the link.
 
     audio_url(question, Language.bn)
-    -> "https://borna007-prepnest-stt.hf.space/tts?lang=bn&text=REST%20API%20..."
+    -> "https://<workspace>--prepnest-stt.modal.run/tts?lang=bn&text=REST%20API%20..."
 
 None (STT_URL empty, TTS_ENABLED=false, or a very long question) means: use the browser's speechSynthesis.
 The frontend should also fall back to speechSynthesis if the audio fails to load or play.
@@ -38,7 +38,7 @@ def audio_url(question: Optional[Question], language: Language) -> Optional[str]
 async def _fetch_all(urls: list[str]) -> None:
     ok = 0
     async with httpx.AsyncClient(timeout=httpx.Timeout(90, connect=10)) as client:
-        for url in urls:  # one at a time: the free Space has 2 vCPUs and is also transcribing
+        for url in urls:  # one at a time: the speech service is also transcribing
             try:
                 r = await client.get(url)
                 ok += r.status_code == 200
@@ -49,7 +49,7 @@ async def _fetch_all(urls: list[str]) -> None:
 
 def prefetch(questions: list[Question], language: Language) -> None:
     """Generate every question's audio in the background at session start, so each plays instantly.
-    It also wakes a sleeping Space before the first answer is uploaded."""
+    It also starts a scaled-to-zero speech service before the first answer is uploaded."""
     urls = [u for u in (audio_url(q, language) for q in questions) if u]
     if not urls:
         return

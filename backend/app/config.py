@@ -36,12 +36,12 @@ SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()
 # Database writes must never stall an interview: give up on a write after this many seconds (it is logged, not raised).
 DB_TIMEOUT_SEC = float(os.getenv("DB_TIMEOUT_SEC", "4"))
-# Speech service (Member 3, speech-service/ on a Hugging Face Space), e.g. https://borna007-prepnest-stt.hf.space
+# Speech service (Member 3, speech-service/ on Modal), e.g. https://<workspace>--prepnest-stt.modal.run
 # Empty = answers keep the stub transcript and questions use the browser voice.
 STT_URL = os.getenv("STT_URL", "").strip().rstrip("/")
-# Optional shared secret, the same value as the Space secret STT_TOKEN.
+# Optional shared secret, the same value as STT_TOKEN in the Modal secret "prepnest-stt".
 STT_TOKEN = os.getenv("STT_TOKEN", "").strip()
-# A sleeping free Space needs about a minute to wake, and Bangla runs at about 1 second per second of audio.
+# A scaled-to-zero service first loads its models (cold start), and Bangla takes roughly 1 second per second of audio.
 STT_TIMEOUT_SEC = float(os.getenv("STT_TIMEOUT_SEC", "120"))
 # Interviewer voice: audio_url points at the speech service's cached /tts. false = browser speechSynthesis.
 TTS_ENABLED = os.getenv("TTS_ENABLED", "true").strip().lower() in ("1", "true", "yes", "on")

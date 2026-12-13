@@ -8,7 +8,7 @@ from app.main import app
 from app.services import tts
 
 client = TestClient(app)
-URL = "https://borna007-prepnest-stt.hf.space"
+URL = "https://prepnest--prepnest-stt.modal.run"
 START = {"user_id": "u1", "role": "Developer", "level": "junior", "language": "bn"}
 
 

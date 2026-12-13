@@ -26,7 +26,7 @@ async def lifespan(_app: FastAPI):
         "supabase" if store.db_enabled else "off (sessions live in memory only)",
     )
     speech.warmup()
-    stt.wake_in_background()  # a sleeping Hugging Face Space starts loading now
+    stt.wake_in_background()  # a scaled-to-zero speech service starts loading its models now
     yield
     if store.db:
         await store.db.aclose()

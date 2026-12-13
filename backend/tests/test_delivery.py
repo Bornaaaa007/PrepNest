@@ -127,7 +127,7 @@ def test_real_short_bangla_answer():
 def test_answer_endpoint_fills_delivery_fields(monkeypatch):
     result, _ = fixture("bn_process_thread_pause.json")
     monkeypatch.setattr(config, "STT_ENABLED", True)
-    monkeypatch.setattr(config, "STT_URL", "https://borna007-prepnest-stt.hf.space")
+    monkeypatch.setattr(config, "STT_URL", "https://prepnest--prepnest-stt.modal.run")
     monkeypatch.setattr(stt, "_client", httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=result))))
     posture = json.dumps({"upright_pct": 85, "eye_contact_pct": 80, "fidget_count": 1, "seconds": 15})
     r = client.post("/session/x/answer", files={"audio": AUDIO}, data={"language": "bn", "posture": posture})
