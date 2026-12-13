@@ -38,8 +38,9 @@ async def start_session(body: SessionStartRequest):
     """Create a session, save it (database rows when configured) and return the first question.
 
     The question list comes from the frontend (`questions`); without it the fixed stub questions are used.
-    audio_url is null until the interviewer voice is built (Day 3): the frontend then uses the browser's
-    speechSynthesis, which is also the permanent fallback.
+    audio_url / next_audio_url: the interviewer voice (MP3 from the speech service, cached per question). null when
+    the speech service is not configured: then use the browser's speechSynthesis, which is also the fallback if the
+    audio fails to load.
     """
     return await sessions.start(body, stubs.STUB_QUESTIONS)
 
