@@ -74,10 +74,6 @@ STUB_QUESTIONS: list[Question] = [
     ),
 ]
 
-# Open sessions, in memory only (lost on restart). Day 2 replaces this with the database.
-# session_id -> {"questions": [Question], "index": int, "answered": int, "user_id", "role", "level", "language", "minutes"}
-SESSIONS: dict[str, dict] = {}
-
 _NOW = datetime(2026, 12, 12, 10, 0, tzinfo=timezone.utc)
 
 
@@ -218,9 +214,8 @@ def stub_answer(
 
 
 def stub_report(report_id: str) -> Report:
-    """Report for a session id. A real session (in SESSIONS) gets its own question list; any other id gets the fixed demo."""
-    sess = SESSIONS.get(report_id)
-    questions = sess["questions"] if sess else STUB_QUESTIONS
+    """Fixed demo report. Real sessions build theirs in services/reporting.py; this serves unknown ids in stub mode."""
+    questions = STUB_QUESTIONS
     answers = [
         ReportAnswer(
             question=q,
@@ -235,10 +230,10 @@ def stub_report(report_id: str) -> Report:
     return Report(
         report_id=report_id,
         session_id=report_id,
-        user_id=sess["user_id"] if sess else "demo-user",
-        role=sess["role"] if sess else Role.developer,
-        level=sess["level"] if sess else Level.junior,
-        language=sess["language"] if sess else Language.en,
+        user_id="demo-user",
+        role=Role.developer,
+        level=Level.junior,
+        language=Language.en,
         created_at=(_NOW - timedelta(minutes=9)).isoformat(),
         finished_at=_NOW.isoformat(),
         overall=76,
