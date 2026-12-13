@@ -55,6 +55,7 @@ TEXT = {
         "good_posture": "Good posture and eye contact.",
         "all_good": "Clear, steady delivery. Keep it up.",
         "silent": "We could not hear an answer. Check that your microphone is on and not muted, then speak a little closer to it.",
+        "noise_only": "We only heard background noise, no answer. Move somewhere quieter and check your microphone.",
         "unreadable": "We could not read this recording. Please answer again; if it keeps happening, try Chrome.",
         "upright": "{p:.0f}% upright", "eye": "{p:.0f}% eye contact",
     },
@@ -74,6 +75,7 @@ TEXT = {
         "good_posture": "বসার ভঙ্গি আর চোখের যোগাযোগ ভালো ছিল।",
         "all_good": "পরিষ্কার ও সাবলীল উপস্থাপনা। এভাবেই চালিয়ে যান।",
         "silent": "কোনো উত্তর শোনা যায়নি। মাইক্রোফোন চালু আর unmute আছে কিনা দেখুন, তারপর একটু কাছে থেকে কথা বলুন।",
+        "noise_only": "শুধু পেছনের শব্দ শোনা গেছে, কোনো উত্তর না। একটু শান্ত জায়গায় যান আর মাইক্রোফোন দেখে নিন।",
         "unreadable": "রেকর্ডিংটা পড়া যায়নি। আবার উত্তর দিন; বারবার হলে Chrome ব্যবহার করে দেখুন।",
         "upright": "সোজা {p:.0f}%", "eye": "চোখে চোখ {p:.0f}%",
     },
@@ -146,7 +148,8 @@ def rate(
     t = _t(language)
     quality = quality or {}
     if m.word_count == 0:
-        return None, t["unreadable"] if quality.get("unreadable") else t["silent"]
+        key = "unreadable" if quality.get("unreadable") else "noise_only" if quality.get("noisy") else "silent"
+        return None, t[key]
 
     parts = _parts(m, language, posture)
     used = {k: v for k, v in parts.items() if v is not None}

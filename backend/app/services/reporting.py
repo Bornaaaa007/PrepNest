@@ -89,7 +89,7 @@ def _tips(sess: Session, d: ReportDelivery, filler_rate: float) -> list[str]:
     if d.pauses >= 2:
         candidates.append((55, f"You paused for more than 2 seconds {d.pauses} times. Take a breath, then start with your main point."))
     if d.posture is not None and d.posture < 70:
-        candidates.append((50, f"You sat upright only {d.posture}% of the time. Sit tall and face the camera."))
+        candidates.append((50, f"Your posture score was {d.posture} out of 100. Sit tall, look at the camera and keep your hands still."))
     if d.grammar is not None and d.grammar < 80:
         candidates.append((45, "Re-read your answers for subject and verb agreement; short clear sentences help."))
     weak = [a for a in sess.answers if a.score.structure is not None and a.score.structure <= 3]
