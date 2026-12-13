@@ -63,9 +63,19 @@ def test_silences_are_found_between_speech():
     assert len(sil) == 1 and abs(sil[0][0] - 1.0) < 0.1 and abs(sil[0][1] - 3.5) < 0.1
 
 
+def test_split_at_pauses():
+    assert stt.split_at_pauses(15.0, [], 12, 20) == [(0.0, 15.0)]  # short answers stay whole
+    pieces = stt.split_at_pauses(53.0, [[11.0, 11.6], [14.0, 14.4], [25.2, 25.8], [40.0, 40.5]], 12, 20)
+    assert pieces == [(0.0, 11.3), (11.3, 25.5), (25.5, 40.25), (40.25, 53.0)]
+    no_pauses = stt.split_at_pauses(50.0, [], 12, 20)
+    assert all(b - a <= 20 for a, b in no_pauses) and no_pauses[-1][1] == 50.0
+
+
 def test_zero_length_words_are_dropped():
-    words = [{"word": "a", "start": 0.0, "end": 0.3}, {"word": "b", "start": 0.3, "end": 0.3}]
-    assert [w["word"] for w in stt.clean_words(words)] == ["a"]
+    words = [{"word": "a", "start": 0.0, "end": 0.3}, {"word": "b", "start": 0.3, "end": 0.3},
+             {"word": "জ্ঞোন্সম্য্যোক্টসম্যোক্সম্যোক্সম্যোক্সম্যোক্সম্যোক্স", "start": 0.4, "end": 9.0},
+             {"word": "প্রোগ্রামিং", "start": 9.0, "end": 9.5}]
+    assert [w["word"] for w in stt.clean_words(words)] == ["a", "প্রোগ্রামিং"]
 
 
 def test_silent_file_skips_the_model(monkeypatch, tmp_path):

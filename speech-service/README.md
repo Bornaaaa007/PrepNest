@@ -68,8 +68,13 @@ a running container costs about $0.126 an hour. It scales to zero 5 minutes afte
 per-answer latency.
 
 Measured on Modal on Dec 13 (Borna's recordings, round trip from Colab): English 0.24 s per second of audio;
-Bangla 1.15 to 1.9 s per second for three clips and 7.4 s per second for one (bn4: Whisper's temperature fallback
-re-decoding, now capped at two tries; to be re-measured). Cold start about 8 s.
+Bangla 1.15 to 1.9 s per second for three clips and 7.4 s per second for one (bn4). Cold start about 8 s.
+
+Why bn4 was slow, and why long Bangla answers lost words: BanglaASR writes about 12 tokens per Bangla word, so a
+30 s window overflows Whisper's 448-token limit; the decoder dropped sentences and looped on junk tokens up to the
+limit. Bangla audio over 15 s is now cut at pauses into pieces of about 12 s, decoded greedily (beam 1). On a 53 s
+synthetic Bangla answer this returned 122 of 124 words in about 1 s per second of audio (4 CPU threads, our test
+machine), instead of 42 words. Re-measure on Modal with the notebook.
 
 One clip is transcribed at a time per container, at most 2 containers. Requests over 150 s get a 303 redirect
 from Modal; the backend follows it and gives up after `STT_TIMEOUT_SEC` (240 s), then uses the stub transcript.
