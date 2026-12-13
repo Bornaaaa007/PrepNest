@@ -73,10 +73,14 @@ def metrics_from(result: dict, language: str) -> tuple[str, SpeechMetrics]:
 
 async def analyse(data: bytes, filename: str | None, language: str) -> dict | None:
     """Transcribe one uploaded clip. Returns {"transcript", "metrics", "quality"}, or None to use the stub transcript."""
-    result = await stt.transcribe(data, filename or "answer.webm", language)
-    if result is None:
+    try:
+        result = await stt.transcribe(data, filename or "answer.webm", language)
+        if result is None:
+            return None
+        text, metrics = metrics_from(result, language)
+    except Exception as e:  # broken reply from the speech service: never break the interview, use the stub
+        log.warning("speech service reply could not be used (%s: %s): stub transcript", type(e).__name__, e)
         return None
-    text, metrics = metrics_from(result, language)
     if metrics.word_count:
         g = await grammar.check(text, language)
         if g is not None:
