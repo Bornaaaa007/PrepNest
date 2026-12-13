@@ -1,0 +1,102 @@
+import { useCallback, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import DeviceCheck from '../components/DeviceCheck';
+import { Badge, Button, Field } from '../components/ui';
+import { createInterview, parseCv } from '../api/part3';
+import { findMajor } from '../data/catalog';
+import { available, orgAllowance } from '../api/quota';
+import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../i18n';
+
+const MAX_CV = 5 * 1024 * 1024;
+const CV_TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+
+export default function InterviewSetup() {
+  const { t, tr, lang, msg } = useI18n();
+  const { user, setUser } = useAuth();
+  const nav = useNavigate();
+  const [s, setS] = useState({ lang, subtitles: true, minutes: 15, recording: false });
+  const [cv, setCv] = useState(null);       // parsed fields the user can edit and confirm (FR-6.1)
+  const [parsing, setParsing] = useState(false);
+  const [cvErr, setCvErr] = useState('');
+  const [dev, setDev] = useState({ ready: false, audioOnly: false });
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const onDev = useCallback((d) => setDev(d), []);
+
+  const pickCv = async (e) => {
+    const f = e.target.files[0];
+    setCvErr(''); setCv(null);
+    if (!f) return;
+    if (!CV_TYPES.includes(f.type)) { setCvErr(t('p2.cv.type')); return; }
+    if (f.size > MAX_CV) { setCvErr(t('p2.cv.size')); return; }
+    setParsing(true);
+    setCv(await parseCv(f, user, tr(findMajor(user.prep.major))));
+    setParsing(false);
+  };
+
+  const start = async () => {
+    setBusy(true); setErr('');
+    try {
+      const { session, user: u } = await createInterview(user, { lang: s.lang, subtitles: s.subtitles, minutes: s.minutes, audioOnly: dev.audioOnly, cv, allowRecording: s.recording && !dev.audioOnly });
+      setUser(u);
+      nav(`/interview/room/${session.id}`);
+    } catch (e) { setErr(e.message); setBusy(false); }
+  };
+
+  if (available(user, 'interview') <= 0) return (
+    <div className="page narrow"><div className="empty"><h2>{t('p2.int.out')}</h2><Button to="/pricing">{t('nav.pricing')}</Button></div></div>
+  );
+
+  const canStart = dev.ready && consent;
+  return (
+    <div className="page narrow stack">
+      <h1 style={{ fontSize: 'var(--step-3)' }}>{t('p2.int.h')}</h1>
+      <p className="muted">{t('p2.int.left', { n: available(user, 'interview') })}</p>
+      {orgAllowance(user)?.interview > 0 && <p style={{ margin: 0 }}><Badge>{t('p6.pool.used', { org: user.org.name, n: orgAllowance(user).interview })}</Badge></p>}
+
+      <div className="panel">
+        <h3>1. {t('p2.int.settings')}</h3>
+        <Field label={t('p2.int.lang')} as="select" value={s.lang} onChange={(e) => setS({ ...s, lang: e.target.value })}><option value="en">English</option><option value="bn">বাংলা</option></Field>
+        <Field label={t('p2.int.len')} as="select" value={s.minutes} onChange={(e) => setS({ ...s, minutes: Number(e.target.value) })}>{[10, 15, 20].map((m) => <option key={m} value={m}>{t('p7.minutes', { n: m })}</option>)}</Field>
+        <label className="check"><input type="checkbox" checked={s.subtitles} onChange={(e) => setS({ ...s, subtitles: e.target.checked })} /><span>{t('p2.int.subs')}</span></label>
+      </div>
+
+      <div className="panel">
+        <h3>2. {t('p2.cv')}</h3>
+        <Field label={t('p2.cv.label')} type="file" accept=".pdf,.docx" onChange={pickCv} error={cvErr} hint={t('p2.cv.hint')} />
+        {parsing && <p className="muted" role="status">{t('p3.cv.parsing')}</p>}
+        {cv && (
+          <div className="stack">
+            <Badge>{cv.fileName}</Badge>
+            <p className="muted">{t('p3.cv.confirm')}</p>
+            <Field label={t('p3.cv.edu')} value={cv.education} onChange={(e) => setCv({ ...cv, education: e.target.value })} />
+            <Field label={t('p3.cv.skills')} value={cv.skills} onChange={(e) => setCv({ ...cv, skills: e.target.value })} />
+            <Field label={t('p3.cv.projects')} value={cv.projects} onChange={(e) => setCv({ ...cv, projects: e.target.value })} hint={t('p3.cv.projects.hint')} />
+            <Field label={t('p3.cv.gap')} type="number" min="0" max="10" value={cv.gapYears} onChange={(e) => setCv({ ...cv, gapYears: Number(e.target.value) })} hint={t('p3.cv.gap.hint')} />
+          </div>
+        )}
+      </div>
+
+      <div>
+        <h3>3. {t('p2.dev')}</h3>
+        <DeviceCheck onChange={onDev} />
+      </div>
+
+      <div className="panel">
+        <h3>4. {t('p2.consent')}</h3>
+        <p>{t('p3.consent.what')}</p>
+        <ul className="muted" style={{ paddingLeft: '1.2rem' }}>
+          <li>{t('p3.consent.l1')}</li><li>{t('p3.consent.l2')}</li><li>{t('p3.consent.l3')}</li>
+        </ul>
+        <label className="check" style={{ marginBottom: '.7rem' }}><input type="checkbox" checked={s.recording} disabled={dev.audioOnly} onChange={(e) => setS({ ...s, recording: e.target.checked })} /><span>{t('p3.consent.rec')}</span></label>
+        <label className="check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>{t('p2.consent.p')}</span></label>
+      </div>
+
+      {err && <p className="err" role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{msg(err)}</p>}
+      <Button disabled={!canStart || parsing} loading={busy} onClick={start}>{t('p2.int.start')}</Button>
+      {!canStart && <p className="muted" style={{ marginTop: '-.5rem' }}>{t('p2.int.needs')}</p>}
+    </div>
+  );
+}

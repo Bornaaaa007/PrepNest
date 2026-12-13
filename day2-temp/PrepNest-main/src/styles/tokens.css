@@ -1,0 +1,33 @@
+:root {
+  --green-950: #082a20;
+  --green-900: #0c3b2e;
+  --green-700: #14604a;
+  --green-500: #2f8f6f;
+  --green-200: #bfe0d1;
+  --green-100: #dcefe6;
+  --paper: #f3f6f4;
+  --white: #ffffff;
+  --ink: #14211c;
+  --ink-soft: #4a5a53;
+  --line: #cfdad4;
+  --red: #d93a2f;
+  --red-100: #fbe3e0;
+  --amber: #b87800;
+  --amber-100: #fbefd0;
+
+  --font-head: 'Bricolage Grotesque', 'Hind Siliguri', system-ui, sans-serif;
+  --font-body: 'Hind Siliguri', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --step--1: 0.875rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.6rem;
+  --step-3: 2.1rem;
+  --step-4: clamp(2.4rem, 5.5vw, 3.9rem);
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --hard: 4px 4px 0 var(--green-200);
+  --maxw: 1120px;
+}

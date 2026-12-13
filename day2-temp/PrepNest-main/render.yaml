@@ -1,0 +1,17 @@
+# Render Blueprint: Dashboard -> New -> Blueprint -> pick this repo. Deploys the FastAPI service from backend/.
+services:
+  - type: web
+    name: prepnest-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: API_MODE
+        value: stub
+      - key: ALLOWED_ORIGINS
+        value: http://localhost:5173,https://prep-nest-edu.vercel.app
