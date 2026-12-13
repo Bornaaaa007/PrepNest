@@ -23,6 +23,7 @@ from ..schemas import (
     Question,
     SpeechMetrics,
 )
+from . import speech
 
 
 @dataclass
@@ -42,9 +43,17 @@ async def analyze_answer(
     language: Language,
     posture: Optional[PostureSummary],
 ) -> Analysis:
-    """STUB: fixed result. `audio` is empty when skipped."""
+    """Real transcript and speech metrics when speech-to-text runs; scores are still fixed. `audio` is empty when skipped."""
     if skipped:
         return Analysis("", stubs.stub_skipped_metrics(), stubs.stub_skipped_score(), None, None)
+    heard = await speech.analyse(audio, None, language.value)  # None = use the stub transcript
+    if heard:
+        if heard["metrics"].word_count == 0:  # silent clip scores zero
+            return Analysis(heard["transcript"], heard["metrics"], stubs.stub_skipped_score(), None, None)
+        return Analysis(
+            heard["transcript"], heard["metrics"], stubs.stub_score(), 82,
+            "Good pace. Cut the filler words 'um' and 'like' and you will sound more confident.",
+        )
     return Analysis(
         transcript=(
             "This is a stub transcript. I would use a list when the items change and a tuple "

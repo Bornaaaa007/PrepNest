@@ -256,7 +256,12 @@ export default function InterviewRoom() {
         console.log(`[verify step 6] FAIL | answer ${sess.index + 1}: no reply from the backend -> continuing on the local list`);
         backendId = null; row.backendNext = 'NO REPLY';
       } else {
-        if (!skipped) setReply(r);
+        if (!skipped) {
+          setReply(r);
+          const stub = /^This is a stub transcript/.test(r.transcript || '');
+          const tag = stub ? 'STUB' : r.transcript ? 'PASS' : 'EMPTY';
+          console.log(`[verify step 5] ${tag} | ${stub ? 'backend sent the fixed demo transcript: speech-to-text is not running (check the [stt] lines in the backend terminal)' : r.transcript ? 'real transcript from the backend' : 'no speech detected in this answer'} | "${(r.transcript || '').slice(0, 80)}" | score ${r.score?.overall}/5 | ${r.speech_metrics?.word_count} words, ${r.speech_metrics?.wpm ?? '-'} wpm, ${r.speech_metrics?.filler_count} fillers, ${r.speech_metrics?.pause_count} pauses`);
+        }
         backendDone = r.done === true;
         row.backendDone = backendDone; row.backendNext = r.done ? '(done)' : r.next_question?.id ?? '(none)';
         if (r.done) {
@@ -375,6 +380,8 @@ export default function InterviewRoom() {
               <strong>Server reply</strong>
               <p className="muted" style={{ margin: '.4rem 0' }}>{reply.transcript}</p>
               <div className="row between"><span>Score</span><b>{reply.score?.overall}/5</b></div>
+              <div className="row between"><span>Server pace</span><b>{reply.speech_metrics?.wpm ?? '-'} wpm</b></div>
+              <div className="row between"><span>Server fillers</span><b>{reply.speech_metrics?.filler_count ?? '-'}</b></div>
               <p className="muted" style={{ margin: 0 }}>{reply.score?.feedback}</p>
             </div>
           )}

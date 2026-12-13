@@ -20,6 +20,7 @@ from ..schemas import (
     SessionStartResponse,
 )
 from ..services import sessions
+from ..services.analysis import analyze_answer
 
 router = APIRouter(prefix="/session", tags=["session"])
 log = get_logger("session")
@@ -80,7 +81,12 @@ async def submit_answer(
         if not _stub_fallback_allowed():
             raise HTTPException(404, UNKNOWN)
         log.info("answer id=%s UNKNOWN SESSION -> fixed stub questions, index=%s", session_id[:8], question_index)
-        return stubs.stub_answer(session_id, question_index, language, summary, skipped=skipped)
+        resp = stubs.stub_answer(session_id, question_index, language, summary, skipped=skipped)
+        result = await analyze_answer(data, skipped, None, language, summary)
+        return resp.model_copy(update={
+            "transcript": result.transcript, "speech_metrics": result.speech_metrics, "score": result.score,
+            "delivery_score": result.delivery_score, "delivery_feedback": result.delivery_feedback,
+        })
     return await sessions.answer(sess, data, skipped, language, summary)
 
 

@@ -86,4 +86,19 @@ export async function finishBackendSession(sessionId) {
     log('finish OK, overall =', data.overall, data);
     return data;
   } catch (e) { log('finish ERROR', e); return null; }
-}
+}
+
+/** GET /reports/{id}: the backend's report for a finished session (step 8). null = use the local report only. */
+export async function getBackendReport(sessionId) {
+  const off = why();
+  if (off) { log('report SKIPPED:', off); return null; }
+  if (!sessionId) { log('report SKIPPED: no session id'); return null; }
+  log('report ->', `/reports/${sessionId}`);
+  try {
+    const res = await fetch(url(`/reports/${encodeURIComponent(sessionId)}`), { signal: AbortSignal.timeout(20000) });
+    if (!res.ok) { log('report FAILED', res.status, await res.text()); return null; }
+    const data = await res.json();
+    log('report OK, overall =', data.overall, '| answers =', data.answers?.length, data);
+    return data;
+  } catch (e) { log('report ERROR', e); return null; }
+}

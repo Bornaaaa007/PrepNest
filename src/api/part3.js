@@ -115,7 +115,8 @@ export async function createInterview(
     bankQuestions,
   });
   console.log('[interview] questions:', questions.map((q) => `${q.id} (${q.kind})`));
-  verifyPlan(minutes, questions);
+  console.log('[cv] given to the interview:', cv ? { file: cv.fileName, projects: cv.projects, skills: cv.skills, gapYears: cv.gapYears } : 'NOTHING (no CV)');
+  verifyPlan(minutes, questions, { cv, githubLink: user.prep?.github });
   rememberAsked(questions);
 
   // The backend stores this exact list and serves it back one question at a time (steps 6 and 7).
