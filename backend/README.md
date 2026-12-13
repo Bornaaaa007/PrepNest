@@ -39,7 +39,7 @@ Values: role is `Developer`, `IT`, `Data Analyst`, `AI/ML` or `Product Manager`.
 - `app/services/sessions.py` is the state machine: `start` -> `answer` (x N) -> `finish`. The **server** owns the position, so `question_index` is ignored for real sessions. Answers are accepted one at a time per session; after the last answer, or after `finish`, another answer returns **409**. `finish` can be called early (the report covers the answers so far) and twice (same report back).
 - `app/services/store.py` keeps open sessions in memory and, when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set, writes rows to `interview_sessions`, `session_answers` and `session_reports` (headline numbers are copied onto the session row at finish). Database writes are best effort: if one fails it is logged and the interview carries on. If the server restarts mid-interview, the session is rebuilt from its rows on the next call.
 - A `user_id` that is not a uuid (for example `demo-user`) works but stays in memory only, because the tables reference `profiles.id`.
-- `app/services/analysis.py` is the plug-in point. **Member 3:** return real `transcript`, `speech_metrics`, `delivery_score` from `analyze_answer`. **Member 2:** return the real rubric `score`. Set `stub=False` when nothing is fixed data any more; `Report.stub` follows it.
+- `app/services/analysis.py` is the plug-in point. **Member 3 (done, see "Speech and voice" below):** real `transcript`, `speech_metrics`, `delivery_score` and `delivery_feedback` when `STT_URL` is set. **Member 2:** return the real rubric `score`. Set `stub=False` when nothing is fixed data any more; `Report.stub` follows it.
 - `app/services/reporting.py` builds the report from the stored answers (formulas are in its docstring).
 - With `API_MODE=live`, an unknown session or report id returns **404** instead of fixed demo data (stub mode keeps the old fallback so the frontend still works without a database).
 
@@ -52,8 +52,20 @@ Values: role is `Developer`, `IT`, `Data Analyst`, `AI/ML` or `Product Manager`.
 
 - `/session/start` uses the question list the frontend sends; without one it starts the same 5 Developer questions.
 - `/session/{id}/answer` has a **stub-only** form field `question_index` (0 to 4) saying which question was answered. Send it from the frontend for now; real sessions ignore it (the server tracks the position); it only matters for an unknown session id in stub mode. When `done` is `true`, call `/finish`.
-- `audio_url` is `null` until the interviewer voice exists (Day 3). Fall back to the browser's `speechSynthesis`, which stays as the permanent fallback.
+- `audio_url` / `next_audio_url` are `null` while `STT_URL` is empty. Fall back to the browser's `speechSynthesis`, which stays as the permanent fallback.
 - `/session/{id}/finish` and `/reports/{id}` return a report built from the stored answers. `"stub": true` stays until every part of the analysis is real. An unknown id gets the fixed demo report in stub mode.
+
+### Speech and voice (Member 3)
+
+The models run in a separate **speech service** (`speech-service/` at the repo root) on a free Hugging Face Space, so this backend stays light: no torch, Whisper or ffmpeg, on Render or on your laptop.
+
+- `STT_URL` (for example `https://borna007-prepnest-stt.hf.space`) switches on real transcripts. Empty = the stub transcript, so the app runs anywhere without it. `STT_ENABLED=false` is a kill switch.
+- `app/services/stt.py` posts the answer clip to `STT_URL/transcribe` (httpx). If the Space is asleep, down or slower than `STT_TIMEOUT_SEC` (120 s), the answer gets the stub transcript and the interview carries on. The server pings the Space at start, and `/session/start` asks it for every question's voice, which wakes it before the first answer.
+- `app/services/speech.py` turns the result into `speech_metrics`: words, wpm, fillers (English and Bangla, `fillers.py`), pauses over 2 s (measured from the audio, not only word gaps), longest pause.
+- `app/services/grammar.py`: English answers get `grammar_score`, `grammar_errors_per_100_words` and `grammar_tip` from the free LanguageTool public API (no key). Bangla answers get `null` (LanguageTool has no Bangla).
+- `app/services/delivery.py`: `delivery_score` (0 to 100) and `delivery_feedback` (one or two plain tips, in Bangla for Bangla answers) from pace (target 120-160 wpm English, 95-135 Bangla), fillers, pauses, grammar and the answer's posture. The formula is in its docstring.
+- `app/services/tts.py`: `audio_url` / `next_audio_url` point at `STT_URL/tts`, which speaks the question with an Edge neural voice and caches the MP3, so a repeated question costs nothing.
+- Silent clip or blocked mic: no words, rubric 0, `delivery_score` null and a microphone tip in `delivery_feedback`. Under 10 s of speech: delivery capped at 60 with a "say more" tip.
 
 ## For Member 4: calling it from the frontend
 
@@ -75,6 +87,19 @@ export async function sendAnswer(sessionId, blob, posture, questionIndex, langua
 ```
 
 Do not set a `Content-Type` header for `FormData`; the browser adds the boundary.
+
+Interviewer voice: play `audio_url` (from `/session/start`) and `next_audio_url` (from `/answer`) when they are not null, and fall back to `speechSynthesis` if they are null or fail:
+
+```js
+function speakQuestion(question, audioUrl, lang) {
+  if (!audioUrl) return speakWithBrowser(question.text, lang);
+  const a = new Audio(audioUrl);
+  a.onerror = () => speakWithBrowser(question.text, lang);
+  a.play().catch(() => speakWithBrowser(question.text, lang));
+}
+```
+
+Show `delivery_feedback` under each answer on the results page; it is already in the answer's language.
 The report's `overall`, `answers` and `delivery` follow the fields the results page already renders, so mapping is mostly renaming.
 
 ## Deploy the stub (Member 1, Day 1)
@@ -99,8 +124,9 @@ backend/
 │   ├── schemas.py       the API contract (Pydantic models)
 │   ├── stubs.py         fixed demo data; delete each stub as its endpoint goes live
 │   ├── logging_setup.py request ids, request log line, one error format
-│   ├── services/        sessions.py (state machine), store.py (memory + Supabase), analysis.py (plug-in point), reporting.py
+│   ├── services/        sessions.py (state machine), store.py (memory + Supabase), analysis.py (plug-in point), reporting.py,
+│   │                    stt.py + speech.py + grammar.py + delivery.py + tts.py + fillers.py (speech, Member 3)
 │   └── routers/         profile.py, questions.py, session.py, reports.py
-├── tests/test_contract.py, test_sessions_day2.py
+├── tests/test_contract.py, test_sessions_day2.py, test_speech.py, test_grammar.py, test_delivery.py, test_tts.py, test_edge_cases.py
 ├── requirements.txt, requirements-dev.txt, Procfile, .env.example
 ```

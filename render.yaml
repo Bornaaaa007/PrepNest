@@ -17,7 +17,9 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      - key: STT_URL
+      - key: STT_URL           # Member 3's speech service, https://borna007-prepnest-stt.hf.space
+        sync: false
+      - key: STT_TOKEN         # optional, same value as the Space secret
         sync: false
       - key: ALLOWED_ORIGINS
         value: http://localhost:5173,https://prep-nest-edu.vercel.app
