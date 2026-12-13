@@ -48,7 +48,7 @@ export async function getAnalytics(user) {
     confidence: avgOf((r) => (r.delivery.pace === 'good' ? 85 : r.delivery.pace ? 62 : null)),
     posture: avgOf((r) => r.delivery.posture),
     fluency: avgOf((r) => r.delivery.fluency),
-    answerQuality: avgOf((r) => { const a = r.answers.filter((x) => !x.skipped && x.scores); return a.length ? a.reduce((n, x) => n + x.scores.overall, 0) / a.length : null; }),
+    answerQuality: avgOf((r) => { const a = r.answers.filter((x) => !x.skipped && x.scores && x.scores.overall != null); return a.length ? a.reduce((n, x) => n + x.scores.overall, 0) / a.length : null; }),
     cvAnswers: avgOf((r) => { const a = r.answers.filter((x) => x.question?.kind === 'cv' && x.scores); return a.length ? a.reduce((n, x) => n + x.scores.overall, 0) / a.length : null; }),
   };
   const intAvg = avgOf((r) => r.overall);

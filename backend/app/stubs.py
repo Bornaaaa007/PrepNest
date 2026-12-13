@@ -74,10 +74,6 @@ STUB_QUESTIONS: list[Question] = [
     ),
 ]
 
-# Open sessions, in memory only (lost on restart). Day 2 replaces this with the database.
-# session_id -> {"questions", "index", "answered", "results": {index: AnswerResponse}, "created_at", "user_id", "role", "level", "language", "minutes"}
-SESSIONS: dict[str, dict] = {}
-
 _NOW = datetime(2026, 12, 12, 10, 0, tzinfo=timezone.utc)
 
 
@@ -191,14 +187,8 @@ def stub_answer(
     posture: PostureSummary | None,
     questions: list[Question] | None = None,
     skipped: bool = False,
-    speech: dict | None = None,
 ) -> AnswerResponse:
-    """`questions` is the session's own list; without it the fixed 5 stub questions are used.
-
-    `speech` = {"transcript", "metrics"} from app/services/speech.py. When given, the transcript and speech metrics are
-    real (Whisper); the score and delivery feedback are still fixed demo values until the answer scorer exists.
-    """
-    silent = bool(speech) and not skipped and speech["metrics"].word_count == 0
+    """`questions` is the session's own list; without it the fixed 5 stub questions are used."""
     qs = questions or STUB_QUESTIONS
     q = qs[index] if 0 <= index < len(qs) else qs[-1]
     nxt = qs[index + 1] if 0 <= index + 1 < len(qs) else None
@@ -208,85 +198,24 @@ def stub_answer(
         transcript=(
             ""
             if skipped
-            else speech["transcript"]
-            if speech
             else "This is a stub transcript. I would use a list when the items change and a tuple "
             "when the data is fixed, for example a pair of coordinates."
         ),
         language=language,
-        speech_metrics=stub_skipped_metrics() if skipped else speech["metrics"] if speech else stub_speech_metrics(),
+        speech_metrics=stub_skipped_metrics() if skipped else stub_speech_metrics(),
         posture=stub_posture(posture),
-        score=stub_skipped_score() if skipped or silent else stub_score(),
-        delivery_score=None if skipped or silent else 82,
-        delivery_feedback=None if skipped or silent else "Good pace. Cut the filler words 'um' and 'like' and you will sound more confident.",
+        score=stub_skipped_score() if skipped else stub_score(),
+        delivery_score=None if skipped else 82,
+        delivery_feedback=None if skipped else "Good pace. Cut the filler words 'um' and 'like' and you will sound more confident.",
         done=nxt is None,
         next_question=nxt,
         next_audio_url=None,
     )
 
 
-def session_report(report_id: str, sess: dict) -> Report:
-    """Report built from what really happened in a session: its question list and each answer's stored result.
-
-    Transcripts and speech numbers are whatever /answer returned (real when speech-to-text is on). The per-answer scores
-    are still the fixed demo values until the answer scorer exists, so `stub` stays true. A skipped or unanswered
-    question counts as 0 in the overall score.
-    """
-    answers = []
-    for i, q in enumerate(sess["questions"]):
-        res = sess["results"].get(i)
-        if res is None:
-            answers.append(ReportAnswer(question=q, transcript="", score=stub_skipped_score(), speech_metrics=stub_skipped_metrics()))
-        else:
-            answers.append(ReportAnswer(
-                question=q, transcript=res.transcript, score=res.score, speech_metrics=res.speech_metrics,
-                posture=res.posture, delivery_score=res.delivery_score,
-            ))
-    spoken = [a for a in answers if a.transcript.strip()]
-    metrics = [a.speech_metrics for a in spoken]
-    wpms = [m.wpm for m in metrics if m.wpm]
-    wpm = round(sum(wpms) / len(wpms), 1) if wpms else None
-    scores = [a.delivery_score for a in spoken if a.delivery_score is not None]
-    uprights = [a.posture.upright_pct for a in spoken if a.posture and a.posture.upright_pct is not None]
-    fillers = sum(m.filler_count for m in metrics)
-    overall = round(sum(a.score.overall for a in answers) / len(answers) * 20) if answers else 0
-    return Report(
-        report_id=report_id,
-        session_id=report_id,
-        user_id=sess["user_id"],
-        role=sess["role"],
-        level=sess["level"],
-        language=sess["language"],
-        created_at=sess["created_at"],
-        finished_at=datetime.now(timezone.utc).isoformat(),
-        overall=overall,
-        answers=answers,
-        delivery=ReportDelivery(
-            words=sum(m.word_count for m in metrics),
-            wpm=wpm,
-            pace=None if wpm is None else "slow" if wpm < 110 else "fast" if wpm > 170 else "good",
-            fillers=fillers,
-            pauses=sum(m.pause_count for m in metrics),
-            longest_pause_sec=max((m.longest_pause_sec for m in metrics), default=0.0),
-            posture=round(sum(uprights) / len(uprights)) if uprights else None,
-            delivery_score=round(sum(scores) / len(scores)) if scores else 0,
-        ),
-        tips=[
-            "Use the STAR steps (situation, task, action, result) for every behavioral answer.",
-            f"You used {fillers} filler words. Pause silently instead." if fillers else "No filler words detected: keep that steady pace.",
-            "Add one concrete example from your own project to each technical answer.",
-        ],
-        progress=[],
-        stub=True,
-    )
-
-
 def stub_report(report_id: str) -> Report:
-    """Report for a session id. A real session (in SESSIONS) is built from its own answers; any other id gets the fixed demo."""
-    sess = SESSIONS.get(report_id)
-    if sess:
-        return session_report(report_id, sess)
-    questions = sess["questions"] if sess else STUB_QUESTIONS
+    """Fixed demo report. Real sessions build theirs in services/reporting.py; this serves unknown ids in stub mode."""
+    questions = STUB_QUESTIONS
     answers = [
         ReportAnswer(
             question=q,
@@ -301,10 +230,10 @@ def stub_report(report_id: str) -> Report:
     return Report(
         report_id=report_id,
         session_id=report_id,
-        user_id=sess["user_id"] if sess else "demo-user",
-        role=sess["role"] if sess else Role.developer,
-        level=sess["level"] if sess else Level.junior,
-        language=sess["language"] if sess else Language.en,
+        user_id="demo-user",
+        role=Role.developer,
+        level=Level.junior,
+        language=Language.en,
         created_at=(_NOW - timedelta(minutes=9)).isoformat(),
         finished_at=_NOW.isoformat(),
         overall=76,

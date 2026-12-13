@@ -1,7 +1,7 @@
 # PrepNest API (FastAPI)
 
 One Python service for CV parsing, question ranking, interview sessions, speech analysis and reports.
-**Status: Day 1 stub.** Every endpoint returns fixed JSON in the final shape, so the frontend can build against it now.
+**Status: Day 2.** The session flow is real: `/session/start`, `/answer` and `/finish` run a state machine and save rows to Supabase. The analysis inside each answer (transcript, speech metrics, score) is still fixed stub data until Members 2 and 3 plug theirs into `app/services/analysis.py`.
 
 The older GitHub-question server is still at `src/backend/server.py`. Member 2 moves its logic behind `POST /profile/github` on Day 2.
 
@@ -34,12 +34,26 @@ The exact shapes live in `app/schemas.py` (also `docs/openapi.json` and `/docs`)
 
 Values: role is `Developer`, `IT`, `Data Analyst`, `AI/ML` or `Product Manager`. Question type is `technical`, `HR` or `situational`; question source is `bank`, `cv`, `github` or `ai`. Level is `junior`, `mid` or `senior`. Language is `en` or `bn`. Rubric scores per answer (`content_correctness`, `relevance`, `completeness`, `structure`) are 0 to 5, where 0 means skipped or silent; `structure` is `null` when not applicable. Report and delivery scores are 0 to 100.
 
+### Day 2: how the session flow works
+
+- `app/services/sessions.py` is the state machine: `start` -> `answer` (x N) -> `finish`. The **server** owns the position, so `question_index` is ignored for real sessions. Answers are accepted one at a time per session; after the last answer, or after `finish`, another answer returns **409**. `finish` can be called early (the report covers the answers so far) and twice (same report back).
+- `app/services/store.py` keeps open sessions in memory and, when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set, writes rows to `interview_sessions`, `session_answers` and `session_reports` (headline numbers are copied onto the session row at finish). Database writes are best effort: if one fails it is logged and the interview carries on. If the server restarts mid-interview, the session is rebuilt from its rows on the next call.
+- A `user_id` that is not a uuid (for example `demo-user`) works but stays in memory only, because the tables reference `profiles.id`.
+- `app/services/analysis.py` is the plug-in point. **Member 3:** return real `transcript`, `speech_metrics`, `delivery_score` from `analyze_answer`. **Member 2:** return the real rubric `score`. Set `stub=False` when nothing is fixed data any more; `Report.stub` follows it.
+- `app/services/reporting.py` builds the report from the stored answers (formulas are in its docstring).
+- With `API_MODE=live`, an unknown session or report id returns **404** instead of fixed demo data (stub mode keeps the old fallback so the frontend still works without a database).
+
+### Logs and errors
+
+- Every request is logged as one line (`POST /session/<id>/answer -> 200 143ms`) with a request id. The id is sent back in the `X-Request-ID` response header; send your own header to trace a call from the browser. Search the Render logs for the id to see everything that request did. `LOG_LEVEL` and `DB_TIMEOUT_SEC` are in `.env.example`.
+- Every error is `{"detail": "<readable text>", "request_id": "..."}`. `detail` is always a string; validation errors also carry an `errors` list. A crash returns a generic 500 and the details go to the log only.
+
 ### Stub behaviour to know about
 
-- `/session/start` always starts the same 5 Developer questions. Nothing is stored yet.
-- `/session/{id}/answer` has a **stub-only** form field `question_index` (0 to 4) saying which question was answered. Send it from the frontend for now; it is removed on Day 2 when the server tracks the session. When `done` is `true`, call `/finish`.
+- `/session/start` uses the question list the frontend sends; without one it starts the same 5 Developer questions.
+- `/session/{id}/answer` has a **stub-only** form field `question_index` (0 to 4) saying which question was answered. Send it from the frontend for now; real sessions ignore it (the server tracks the position); it only matters for an unknown session id in stub mode. When `done` is `true`, call `/finish`.
 - `audio_url` is `null` until the interviewer voice exists (Day 3). Fall back to the browser's `speechSynthesis`, which stays as the permanent fallback.
-- `/session/{id}/finish` and `/reports/{id}` return the same fixed report (`"stub": true`), using the id you pass.
+- `/session/{id}/finish` and `/reports/{id}` return a report built from the stored answers. `"stub": true` stays until every part of the analysis is real. An unknown id gets the fixed demo report in stub mode.
 
 ## For Member 4: calling it from the frontend
 
@@ -84,7 +98,9 @@ backend/
 │   ├── config.py        environment settings
 │   ├── schemas.py       the API contract (Pydantic models)
 │   ├── stubs.py         fixed demo data; delete each stub as its endpoint goes live
+│   ├── logging_setup.py request ids, request log line, one error format
+│   ├── services/        sessions.py (state machine), store.py (memory + Supabase), analysis.py (plug-in point), reporting.py
 │   └── routers/         profile.py, questions.py, session.py, reports.py
-├── tests/test_contract.py
+├── tests/test_contract.py, test_sessions_day2.py
 ├── requirements.txt, requirements-dev.txt, Procfile, .env.example
 ```

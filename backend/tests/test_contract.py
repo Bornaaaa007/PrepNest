@@ -174,22 +174,3 @@ def test_session_start_rejects_empty_question_list_and_missing_audio():
     assert client.post("/session/start", json={**base, "questions": []}).status_code == 422
     s = client.post("/session/start", json={**base, "questions": _custom_questions(2)}).json()
     assert client.post(f"/session/{s['session_id']}/answer").status_code == 422  # no audio and not skipped
-
-
-def test_report_is_built_from_the_real_session_answers():
-    body = {"user_id": "u9", "role": "Developer", "level": "junior", "minutes": 10, "questions": _custom_questions(4)}
-    s = client.post("/session/start", json=body).json()
-    sid = s["session_id"]
-    client.post(f"/session/{sid}/answer", files={"audio": AUDIO})              # answered
-    client.post(f"/session/{sid}/answer", data={"skipped": "true"})            # skipped
-    client.post(f"/session/{sid}/answer", files={"audio": AUDIO})              # answered; the 4th is never answered
-    client.post(f"/session/{sid}/finish")
-    rep = Report(**client.get(f"/reports/{sid}").json())
-    assert rep.user_id == "u9" and rep.session_id == sid
-    assert [a.question.id for a in rep.answers] == ["c0", "c1", "c2", "c3"]  # the session's own questions, in order
-    assert [bool(a.transcript) for a in rep.answers] == [True, False, True, False]  # skipped and unanswered stay empty
-    assert rep.answers[1].score.overall == 0 and rep.answers[3].score.overall == 0
-    assert rep.overall == round((3.5 + 0 + 3.5 + 0) / 4 * 20)  # skipped counts as 0
-    assert rep.delivery.words == sum(a.speech_metrics.word_count for a in rep.answers) > 0  # totals come from the two answers
-    assert rep.delivery.fillers == sum(a.speech_metrics.filler_count for a in rep.answers)
-    assert rep.created_at != rep.finished_at

@@ -1,5 +1,6 @@
 """Picks interview questions from the question bank CSV (owner: Member 2)."""
 import csv
+import random
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -71,9 +72,19 @@ def pick(rows: list[dict], count: int, used_skills: set[str]) -> list[dict]:
     return chosen + repeats[: count - len(chosen)]
 
 
-def plan_questions(role: Role, level: Level, skills: list[str], num_questions: int) -> QuestionPlan:
+def plan_questions(
+    role: Role, level: Level, skills: list[str], num_questions: int, exclude_ids: list[str] | None = None
+) -> QuestionPlan:
     pool = [r for r in load_bank() if r["role"] == role.value and r["level"] == level.value]
-    pool.sort(key=lambda r: (-score(r, skills), int(r["bank_question_id"])))
+    random.shuffle(pool)
+
+    # Leave out recently asked questions. If too few are left, reuse the ones asked longest ago.
+    age = {qid: i for i, qid in enumerate(exclude_ids or [])}  # oldest first
+    fresh = [r for r in pool if r["bank_question_id"] not in age]
+    if len(fresh) < num_questions:
+        seen = sorted((r for r in pool if r["bank_question_id"] in age), key=lambda r: age[r["bank_question_id"]])
+        fresh += seen[: num_questions - len(fresh)]
+    pool = fresh
 
     by_type = {t: [r for r in pool if r["category"] == t] for t in ("HR", "technical", "situational")}
     used: set[str] = set()

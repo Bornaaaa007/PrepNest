@@ -8,11 +8,12 @@ import { basics, levelFor } from '../data/basics';
 import { INTERVIEW_PLAN, bankRequestCount, buildQuestions, common, plannedTotal, verifyPlan } from '../data/interviewBank';
 import { isCloudId } from '../lib/supabase';
 
-import { fetchBankQuestions, toAppQuestion } from './interviewQuestions';
+import { fetchBankQuestions, rememberAsked, toAppQuestion } from './interviewQuestions';
 
 import * as cloud from './cloud';
 //import { withBankQuestions } from './interviewQuestions';
 import { startBackendSession } from './backendSession';
+import { fetchKeywordScores } from './scoring';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
@@ -116,6 +117,7 @@ export async function createInterview(
   console.log('[interview] questions:', questions.map((q) => `${q.id} (${q.kind})`));
   console.log('[cv] given to the interview:', cv ? { file: cv.fileName, projects: cv.projects, skills: cv.skills, gapYears: cv.gapYears } : 'NOTHING (no CV)');
   verifyPlan(minutes, questions, { cv, githubLink: user.prep?.github });
+  rememberAsked(questions);
 
   // The backend stores this exact list and serves it back one question at a time (steps 6 and 7).
   const backend = await startBackendSession(user, { lang, audioOnly, subtitles, minutes, questions });
@@ -180,10 +182,9 @@ const countWords = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 const norm = (s) => s.toLowerCase();
 
 export function scoreAnswer(q, text) {
-  // Round 1 prototype: fixed demo scores. No real answer analysis happens in this build.
-  const words = countWords(text);
-  if (!words) return { content: 0, relevance: 0, completeness: 0, structure: 0, overall: 0, verdict: 'skipped', hints: ['skipped'] };
-  return { content: 72, relevance: 75, completeness: 68, structure: 70, overall: 72, verdict: 'correct', hints: ['good'] };
+  // No made-up numbers: real scores come from the backend (see finishInterview).
+  if (!countWords(text)) return { overall: 0, verdict: 'skipped', hints: ['skipped'] };
+  return { overall: null, verdict: 'unscored', hints: [] };
 }
 
 function analyseDelivery(session, answers) {
@@ -218,18 +219,22 @@ function analyseDelivery(session, answers) {
 
 export async function finishInterview(session) {
   await delay(900);
+  const graded = await fetchKeywordScores(session.answers);
   const answers = session.answers.map((a) => {
     const q = session.questions.find((x) => x.id === a.qid) || a.question;
-    const s = scoreAnswer(q, a.text || '', session.lang);
+    let s = scoreAnswer(q, a.text || '', session.lang);
+    if (s.verdict !== 'skipped') s = graded?.[a.qid] || s;
     return { ...a, question: q, scores: s };
   });
-  const scored = answers.filter((a) => a.scores.verdict !== 'skipped');
+  const scored = answers.filter((a) => !['skipped', 'unscored'].includes(a.scores.verdict));
+  const skipped = answers.filter((a) => a.scores.verdict === 'skipped').length;
   const techs = answers.filter((a) => a.question.kind === 'tech');
-  const avg = scored.length ? scored.reduce((n, a) => n + a.scores.overall, 0) / scored.length : 0;
+  let avg = scored.length ? scored.reduce((n, a) => n + a.scores.overall, 0) / scored.length : 0;
   const delivery = analyseDelivery(session, answers);
   const paceScore = delivery.pace === 'good' ? 100 : delivery.pace ? 65 : 80;
   const extra = delivery.posture ?? delivery.fluency ?? 80;
-  const skippedPenalty = answers.length ? (answers.length - scored.length) / answers.length : 0;
+  if (!scored.length && skipped < answers.length) avg = extra; // nothing graded: don't count it as zero
+  const skippedPenalty = answers.length ? skipped / answers.length : 0;
   const overall = clamp(Math.round((avg * 0.7 + paceScore * 0.1 + extra * 0.2) * (1 - skippedPenalty * 0.5)));
   const report = {
     id: session.id, userId: session.userId, createdAt: session.createdAt, finishedAt: Date.now(), lang: session.lang, minutes: session.minutes,
@@ -366,4 +371,4 @@ export async function demoSetStreak(user, n) {
   const c = getRewards(user);
   c.streak = n; c.best = Math.max(c.best, n); c.lastClaim = dayKey(-1);
   return save(user, c);
-}
+}

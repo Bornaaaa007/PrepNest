@@ -107,6 +107,7 @@ class QuestionPlanRequest(BaseModel):
     level: Level
     skills: list[str] = Field(default_factory=list)
     num_questions: int = Field(5, ge=1, le=10)  # an interview has 7 questions
+    exclude_ids: list[str] = Field(default_factory=list, max_length=500)  # recently asked, oldest first
 
 
 class Question(BaseModel):
@@ -117,6 +118,7 @@ class Question(BaseModel):
     difficulty: int = Field(ge=1, le=5)
     source: QuestionSource
     reason: str = Field(description='The "explain why this question" line shown to the candidate.')
+    model_answer: Optional[str] = None
 
 
 class QuestionPlan(BaseModel):
@@ -223,6 +225,7 @@ class ReportAnswer(BaseModel):
     speech_metrics: SpeechMetrics
     posture: Optional[PostureSummary] = None
     delivery_score: Optional[int] = None
+    delivery_feedback: Optional[str] = None  # plain-language delivery tip for this answer
 
 
 class ReportDelivery(BaseModel):
