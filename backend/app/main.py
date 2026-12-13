@@ -1,8 +1,8 @@
 """
-PrepNest API. One FastAPI app: CV parsing, question ranking, sessions, speech analysis and reports.
+PrepNest API. One FastAPI app: CV parsing, question ranking, sessions,
+speech analysis, reports and GitHub interview questions.
 
-Run locally:   uvicorn app.main:app --reload --port 8000     (from the backend/ folder)
-Docs:          http://localhost:8000/docs
+Run locally: uvicorn app.main:app --reload --port 8000
 """
 import threading
 from contextlib import asynccontextmanager
@@ -11,7 +11,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import config, logging_setup
-from .routers import profile, questions, reports, score, session
+from .routers import (
+    github_questions,
+    profile,
+    questions,
+    reports,
+    score,
+    session,
+)
 from .schemas import Health
 from .services import speech
 from .services.store import store
@@ -23,10 +30,12 @@ log = logging_setup.get_logger("main")
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     log.info(
-        "PrepNest API %s starting: mode=%s database=%s", config.VERSION, config.MODE,
+        "PrepNest API %s starting: mode=%s database=%s",
+        config.VERSION,
+        config.MODE,
         "supabase" if store.db_enabled else "off (sessions live in memory only)",
     )
-    threading.Thread(target=speech.warmup, daemon=True).start()  # load Whisper early
+    threading.Thread(target=speech.warmup, daemon=True).start()
     yield
     if store.db:
         await store.db.aclose()
@@ -35,11 +44,12 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     lifespan=lifespan,
     title="PrepNest API",
-    description="AI mock interview backend. Endpoints return fixed stub JSON until each piece goes live.",
+    description="PrepNest AI mock interview backend.",
     version=config.VERSION,
 )
 
 logging_setup.install(app)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=config.ALLOWED_ORIGINS,
@@ -55,8 +65,16 @@ app.include_router(session.router)
 app.include_router(reports.router)
 app.include_router(score.router)
 
+# GitHub project interview questions (converted from src/backend/server.py)
+app.include_router(github_questions.router)
+
 
 @app.get("/health", response_model=Health, tags=["meta"])
 async def health():
-    """Cheap check used by Render and by the frontend's offline detection."""
-    return Health(ok=True, service=config.SERVICE_NAME, version=config.VERSION, mode=config.MODE)
+    """Health check used by Render and frontend offline detection."""
+    return Health(
+        ok=True,
+        service=config.SERVICE_NAME,
+        version=config.VERSION,
+        mode=config.MODE,
+    )
