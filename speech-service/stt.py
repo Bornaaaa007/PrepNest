@@ -46,6 +46,10 @@ NO_SPEECH_PROB = 0.6     # a segment Whisper itself thinks is not speech...
 LOW_LOGPROB = -1.0       # ...and is unsure about, is dropped
 MIN_SPEECH_RATIO = 0.03  # under 3% of frames above the noise floor = silence: the model is not run
 MIN_SILENCE = 0.3        # report quiet stretches at least this long
+# When a decode looks wrong (repeats itself, or the model is unsure), Whisper decodes the 30 s window again at a
+# higher temperature. faster-whisper's default tries up to 6 temperatures, each a full beam search, which can make
+# one clip several times slower (seen on Modal: 85 s for an 11.5 s Bangla clip). Two tries bound that cost.
+TEMPERATURES = (0.0, 0.4)
 
 _en_model = None
 _bn_model = None
@@ -145,9 +149,11 @@ def transcribe(path: str, language: str = "en") -> dict:
         initial_prompt=EN_PROMPT if language == "en" else None,
         condition_on_previous_text=False,  # one bad segment cannot repeat through the rest
         beam_size=5,
+        temperature=TEMPERATURES,
     )
-    words, dropped = [], 0
+    words, dropped, retried = [], 0, 0
     for s in segments:
+        retried += s.temperature > 0  # this window needed the second try
         if s.no_speech_prob > NO_SPEECH_PROB and s.avg_logprob < LOW_LOGPROB:
             dropped += 1
             continue
@@ -156,7 +162,7 @@ def transcribe(path: str, language: str = "en") -> dict:
     words = clean_words(words)
     result.update(text=" ".join(w["word"] for w in words), words=words,
                   silences=find_silences(audio) if words else [])
-    result["quality"]["dropped_segments"] = dropped
+    result["quality"].update(dropped_segments=dropped, retried_segments=retried)
     return result
 
 

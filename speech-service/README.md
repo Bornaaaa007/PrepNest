@@ -67,8 +67,12 @@ a running container costs about $0.126 an hour. It scales to zero 5 minutes afte
 20-minute interview keeps it up about 25 minutes (about $0.05). The notebook prints the measured cold start and
 per-answer latency.
 
+Measured on Modal on Dec 13 (Borna's recordings, round trip from Colab): English 0.24 s per second of audio;
+Bangla 1.15 to 1.9 s per second for three clips and 7.4 s per second for one (bn4: Whisper's temperature fallback
+re-decoding, now capped at two tries; to be re-measured). Cold start about 8 s.
+
 One clip is transcribed at a time per container, at most 2 containers. Requests over 150 s get a 303 redirect
-from Modal; the backend follows it and gives up after `STT_TIMEOUT_SEC` (120 s), then uses the stub transcript.
+from Modal; the backend follows it and gives up after `STT_TIMEOUT_SEC` (240 s), then uses the stub transcript.
 
 ## Test locally (cloud machine, not a laptop)
 

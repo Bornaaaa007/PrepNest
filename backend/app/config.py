@@ -42,7 +42,8 @@ STT_URL = os.getenv("STT_URL", "").strip().rstrip("/")
 # Optional shared secret, the same value as STT_TOKEN in the Modal secret "prepnest-stt".
 STT_TOKEN = os.getenv("STT_TOKEN", "").strip()
 # A scaled-to-zero service first loads its models (cold start), and Bangla takes roughly 1 second per second of audio.
-STT_TIMEOUT_SEC = float(os.getenv("STT_TIMEOUT_SEC", "120"))
+# Measured on Modal (2 cores): Bangla 1.2-1.9 s per second of audio, so a 90 s Bangla answer can take about 170 s.
+STT_TIMEOUT_SEC = float(os.getenv("STT_TIMEOUT_SEC", "240"))
 # Interviewer voice: audio_url points at the speech service's cached /tts. false = browser speechSynthesis.
 TTS_ENABLED = os.getenv("TTS_ENABLED", "true").strip().lower() in ("1", "true", "yes", "on")
 # Grammar check on English answers (LanguageTool public API, free, no key). Empty = no grammar score.
