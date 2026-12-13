@@ -11,7 +11,7 @@ English: Whisper small (int8). Bangla: BanglaASR, a Whisper small fine-tune on C
 BanglaASR caught 18/20), converted to CTranslate2 int8 by convert_bn.py so it runs about 4x faster
 than the transformers pipeline.
 
-Runs only inside the speech service (Hugging Face Space). The PrepNest backend on Render never imports
+Runs only inside the speech service (on Modal, see modal_app.py). The PrepNest backend on Render never imports
 this file: it calls the service over HTTP (backend/app/services/speech.py).
 """
 from __future__ import annotations
@@ -19,14 +19,16 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import threading
 
 import numpy as np
 
 SR = 16000
 FRAME = 0.03  # seconds per energy frame
 
+# A model size ("small", downloaded on first use) or a folder holding a converted model.
 EN_MODEL = os.getenv("EN_MODEL", "small")
-BN_MODEL_DIR = os.getenv("BN_MODEL_DIR", "/home/user/models/banglaasr-ct2")
+BN_MODEL_DIR = os.getenv("BN_MODEL_DIR", "/data/models/banglaasr-ct2")
 CPU_THREADS = int(os.getenv("CPU_THREADS", "0"))  # 0 = all cores
 
 # Filler-first prompt so "umm/uh" are kept, plus tech words
@@ -47,6 +49,7 @@ MIN_SILENCE = 0.3        # report quiet stretches at least this long
 
 _en_model = None
 _bn_model = None
+_load_lock = threading.Lock()  # the warm-up thread and a first request must not load a model twice
 
 
 def load_audio(path: str) -> np.ndarray:
@@ -159,17 +162,19 @@ def transcribe(path: str, language: str = "en") -> dict:
 
 def get_en_model():
     global _en_model
-    if _en_model is None:
-        from faster_whisper import WhisperModel
+    with _load_lock:
+        if _en_model is None:
+            from faster_whisper import WhisperModel
 
-        _en_model = WhisperModel(EN_MODEL, device="cpu", compute_type="int8", cpu_threads=CPU_THREADS)
+            _en_model = WhisperModel(EN_MODEL, device="cpu", compute_type="int8", cpu_threads=CPU_THREADS)
     return _en_model
 
 
 def get_bn_model():
     global _bn_model
-    if _bn_model is None:
-        from faster_whisper import WhisperModel
+    with _load_lock:
+        if _bn_model is None:
+            from faster_whisper import WhisperModel
 
-        _bn_model = WhisperModel(BN_MODEL_DIR, device="cpu", compute_type="int8", cpu_threads=CPU_THREADS)
+            _bn_model = WhisperModel(BN_MODEL_DIR, device="cpu", compute_type="int8", cpu_threads=CPU_THREADS)
     return _bn_model

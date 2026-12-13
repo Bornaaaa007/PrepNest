@@ -1,10 +1,10 @@
 """Convert BanglaASR (a Hugging Face Whisper small fine-tune) to CTranslate2 int8 for faster-whisper.
 
-Run once at Docker build time (needs torch + transformers, which the final image does not keep):
-    python convert_bn.py /models/banglaasr-ct2
+Run once by modal_app.py's prepare_models (needs torch + transformers, which the service image does not have):
+    python convert_bn.py /data/models/banglaasr-ct2
 
-Why: the transformers pipeline took about 4 seconds per second of audio on CPU; the converted model runs
-in faster-whisper at about 1 second per second on 2 vCPUs, with the same transcripts.
+Why: on our synthetic test clips the transformers pipeline took about 4 seconds per second of audio on 4 CPU
+threads; the converted model took about 1 second per second on 2 threads, with very similar transcripts.
 """
 import sys
 
@@ -31,4 +31,4 @@ def main(out_dir: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "/models/banglaasr-ct2")
+    main(sys.argv[1] if len(sys.argv) > 1 else "/data/models/banglaasr-ct2")

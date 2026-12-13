@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import app as service  # noqa: E402
+import server as service  # noqa: E402
 import stt  # noqa: E402
 
 SR = stt.SR

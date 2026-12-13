@@ -1,4 +1,4 @@
-"""PrepNest speech service: speech-to-text and the interviewer voice, on a free Hugging Face Space (CPU).
+"""PrepNest speech service: speech-to-text and the interviewer voice. Deployed on Modal (modal_app.py), CPU only.
 
     GET  /health                      -> {"ok": true, "models": {...}}
     POST /transcribe  (multipart: audio, language=en|bn)
@@ -8,7 +8,7 @@
 The PrepNest backend (Render) calls /transcribe with STT_URL. The browser plays /tts URLs directly
 (the backend puts them in audio_url / next_audio_url). Heavy packages live only here.
 
-Optional: set the Space secret STT_TOKEN and the same STT_TOKEN on Render; /transcribe then needs
+Optional: set STT_TOKEN in the Modal secret "prepnest-stt" and the same STT_TOKEN on Render; /transcribe then needs
 the header "Authorization: Bearer <STT_TOKEN>". /tts stays open so an <audio> tag can play it.
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ import tts
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_TTS_CHARS = 600
 TOKEN = os.getenv("STT_TOKEN", "").strip()
-CACHE_DIR = os.getenv("TTS_CACHE_DIR", "/tmp/tts-cache")
+CACHE_DIR = os.getenv("TTS_CACHE_DIR", "/tmp/tts-cache")  # a Modal Volume in production, so the cache survives restarts
 os.makedirs(CACHE_DIR, exist_ok=True)
 
 @asynccontextmanager
@@ -43,7 +43,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="PrepNest speech service", version="1.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
 
-# One transcription at a time: two Whisper runs in parallel on 2 vCPUs are slower than two in a row.
+# One transcription at a time per container: two runs in parallel on the same cores are slower than two in a row.
 _stt_lock = threading.Lock()
 _loaded = {"en": False, "bn": False}
 

@@ -1,26 +1,25 @@
----
-title: PrepNest STT
-emoji: 🎙️
-colorFrom: indigo
-colorTo: green
-sdk: docker
-app_port: 7860
-pinned: false
-license: mit
-short_description: Speech-to-text (EN + Bangla) and interviewer voice
----
-
 # PrepNest speech service (Member 3)
 
-Speech-to-text with word timestamps for interview answers, plus the interviewer voice. It runs on a free
-Hugging Face Space (CPU Basic) so the main backend on Render stays light: Render only sends the audio over
-HTTP (`backend/app/services/speech.py`) and never installs torch or Whisper.
+Speech-to-text with word timestamps for interview answers, plus the interviewer voice. It runs on
+[Modal](https://modal.com) (CPU only, paid from the Starter plan's monthly credit) so the main backend on Render
+stays light: Render only sends the audio over HTTP (`backend/app/services/stt.py`) and never installs torch or Whisper.
 
 | Language | Model | Notes |
 |---|---|---|
 | English | faster-whisper `small`, int8 | filler-friendly prompt so "um" and "uh" are kept |
-| Bangla | [BanglaASR](https://huggingface.co/bangla-speech-processing/BanglaASR) (Whisper small fine-tune), converted to CTranslate2 int8 at build time (`convert_bn.py`) | caught 18/20 tech terms on our test clips; about 1 second per second of audio on 2 vCPUs (the transformers pipeline took about 4); word timestamps use Whisper small's alignment heads |
-| Voice | Microsoft Edge neural TTS (`edge-tts`) | `en-US-GuyNeural`, `bn-BD-NabanitaNeural`; cached on disk per question |
+| Bangla | [BanglaASR](https://huggingface.co/bangla-speech-processing/BanglaASR) (Whisper small fine-tune), converted to CTranslate2 int8 by `convert_bn.py` | word timestamps use Whisper small's alignment heads |
+| Voice | Microsoft Edge neural TTS (`edge-tts`) | `en-US-GuyNeural`, `bn-BD-NabanitaNeural`; each question's MP3 is cached |
+
+## Files
+
+| File | What it is |
+|---|---|
+| `server.py` | the FastAPI app: `/health`, `/transcribe`, `/tts` |
+| `stt.py` | decoding (ffmpeg), silence and noise checks, both models |
+| `tts.py`, `tts_check.py` | Edge TTS and a manual listening check |
+| `convert_bn.py` | BanglaASR to CTranslate2 (needs torch, run once on Modal) |
+| `modal_app.py` | Modal deployment: images, the Volume `prepnest-speech` (models + TTS cache), CPU and scaling |
+| `deploy_modal.ipynb` | Colab notebook: asks for the Modal token, deploys, tests your recordings, prints `STT_URL` |
 
 ## Endpoints
 
@@ -43,24 +42,37 @@ them, because Whisper often stretches the word before a pause over the gap. Sile
 nothing said) come back with no words without running the model; constant background noise sets `quality.noisy`.
 Whisper's usual "Thank you." on silence and repeated-word loops on noise are removed.
 
+If the Modal secret `prepnest-stt` holds a non-empty `STT_TOKEN`, `/transcribe` needs
+`Authorization: Bearer <STT_TOKEN>`; set the same value as `STT_TOKEN` on Render. `/tts` stays open so an
+`<audio>` tag can play it.
+
 ## Deploy
 
-Space: `borna007/prepnest-stt`, URL `https://borna007-prepnest-stt.hf.space`. Push this folder with
-`speech-service/deploy_space.ipynb` (Colab, asks for a Hugging Face Write token in a password box), or with
-`huggingface-cli upload borna007/prepnest-stt speech-service . --repo-type space`.
-Then set `STT_URL=https://borna007-prepnest-stt.hf.space` on Render.
+Open `deploy_modal.ipynb` in Colab and run all. It asks for a Modal token id and secret (Modal → Settings →
+API Tokens) in password boxes, then runs:
 
-Speed on the free CPU: English about 0.2 s per second of audio, Bangla about 1 s per second. One clip is
-transcribed at a time; others wait in line (the backend waits up to 120 s, then uses the stub transcript).
+```
+modal secret create prepnest-stt STT_TOKEN=<random> --force
+modal run modal_app.py::prepare_models    # once: Whisper small + BanglaASR into the Volume
+modal deploy modal_app.py                 # URL: https://<workspace>--prepnest-stt.modal.run
+```
 
-Free Spaces sleep after 48 hours without traffic. The backend pings `/health` when an interview starts so the
-Space is awake by the first answer; until it is, answers fall back to the stub transcript.
+and tests the URL with your Bangla and English recordings. Put the printed `STT_URL` (and `STT_TOKEN`) on Render.
+
+## Cost and speed
+
+Modal bills per second while a container runs (pricing page, Dec 13 2026: $0.0000131 per physical core-second,
+$0.00000222 per GiB-second, Starter includes $30 of credit a month). The service asks for 2 cores and 4 GiB, so
+a running container costs about $0.126 an hour. It scales to zero 5 minutes after the last request, so a
+20-minute interview keeps it up about 25 minutes (about $0.05). The notebook prints the measured cold start and
+per-answer latency.
+
+One clip is transcribed at a time per container, at most 2 containers. Requests over 150 s get a 303 redirect
+from Modal; the backend follows it and gives up after `STT_TIMEOUT_SEC` (120 s), then uses the stub transcript.
 
 ## Test locally (cloud machine, not a laptop)
 
 ```
-pip install -r requirements.txt pytest httpx
+pip install fastapi python-multipart faster-whisper numpy edge-tts pytest httpx
 pytest -q                          # fast tests, no models
-pip install torch transformers && python convert_bn.py ./models/banglaasr-ct2
-BN_MODEL_DIR=./models/banglaasr-ct2 uvicorn app:app --port 7860
 ```
