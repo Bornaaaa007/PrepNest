@@ -152,3 +152,35 @@ def test_precache_reads_the_question_bank():
     dev = precache_tts.questions(precache_tts.BANK, "Developer")
     every = precache_tts.questions(precache_tts.BANK, None)
     assert 50 < len(dev) < len(every) and len(set(every)) == len(every)
+
+
+class _Seg:
+    def __init__(self, words, tokens):
+        from types import SimpleNamespace as NS
+        self.words = [NS(word=w, start=s, end=e) for w, s, e in words]
+        self.tokens = list(range(tokens))
+        self.temperature, self.no_speech_prob, self.avg_logprob = 0.0, 0.0, -0.2
+
+
+def test_a_looping_bangla_piece_is_decoded_again_in_halves(monkeypatch):
+    rng = np.random.default_rng(3)
+    quiet = rng.normal(0, 0.001, int(0.6 * SR)).astype(np.float32)
+    audio = np.concatenate([_tone(5.0), quiet, _tone(5.0)])  # 10.6 s with a pause in the middle
+    calls = []
+
+    class Model:
+        def transcribe(self, clip, **kw):
+            calls.append((round(len(clip) / SR, 1), kw["max_new_tokens"]))
+            if len(calls) == 1:  # the whole clip: stuck in a loop until the cap
+                return [_Seg([("আসলে", 0.0, 0.5), ("ডকার", 0.5, 1.0), ("ডিক্সম্যোক্সম্যোক্সম্যোক্সম্যো", 1.0, 9.0)],
+                             kw["max_new_tokens"])], None
+            return [_Seg([("ডকার", 0.1, 0.6), ("ডিপ্লয়", 0.6, 1.2)], 30)], None
+
+    monkeypatch.setattr(stt, "load_audio", lambda p: audio)
+    monkeypatch.setattr(stt, "speech_activity", lambda a: {"speech_ratio": 0.9, "noisy": False})
+    monkeypatch.setattr(stt, "get_bn_model", lambda: Model())
+    r = stt.transcribe("bn4.wav", "bn")
+    assert calls[0] == (10.6, int(stt.BN_TOKENS_PER_SEC * 10.6) + 24) and len(calls) == 3
+    assert r["quality"]["loops"] == 1 and r["quality"]["resplit"] == 1
+    assert [w["word"] for w in r["words"]] == ["ডকার", "ডিপ্লয়", "ডকার", "ডিপ্লয়"]
+    assert r["words"][2]["start"] > 5.0  # second half shifted to its place in the clip

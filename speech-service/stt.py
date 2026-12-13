@@ -60,6 +60,10 @@ TEMPERATURES = (0.0, 0.4)
 BN_CHUNK_TARGET = float(os.getenv("BN_CHUNK_TARGET", "12"))
 BN_CHUNK_MAX = float(os.getenv("BN_CHUNK_MAX", "15"))
 BN_BEAM = 1
+# A piece may produce at most this many tokens per second of audio. Normal Bangla speech measured 25-30, so only a
+# decoder stuck in a loop reaches it; it is then stopped early instead of running to 448 tokens (bn4: 41 s for
+# 11.5 s, end of the answer lost), and that piece is decoded again as two halves.
+BN_TOKENS_PER_SEC = float(os.getenv("BN_TOKENS_PER_SEC", "34"))
 
 _en_model = None
 _bn_model = None
@@ -160,29 +164,60 @@ def transcribe(path: str, language: str = "en") -> dict:
     else:
         model, beam = get_en_model(), 5
         pieces = [(0.0, len(audio) / SR)]
-    words, dropped, retried = [], 0, 0
+    stats = {"dropped_segments": 0, "retried_segments": 0, "loops": 0, "resplit": 0}
+    words = []
     for start, end in pieces:
-        segments, _info = model.transcribe(
-            audio[int(start * SR): int(end * SR)],
-            language=language,
-            word_timestamps=True,
-            vad_filter=False,  # keep silences so pauses can be measured
-            initial_prompt=EN_PROMPT if language == "en" else None,
-            condition_on_previous_text=False,  # one bad segment cannot repeat through the rest
-            beam_size=beam,
-            temperature=TEMPERATURES,
-        )
-        for s in segments:
-            retried += s.temperature > 0  # this window needed the second try
-            if s.no_speech_prob > NO_SPEECH_PROB and s.avg_logprob < LOW_LOGPROB:
-                dropped += 1
-                continue
-            words += [{"word": w.word.strip(), "start": round(float(w.start) + start, 2),
-                       "end": round(float(w.end) + start, 2)} for w in (s.words or [])]
+        got, looped = _decode(model, audio, start, end, language, beam, stats)
+        if looped and language == "bn" and end - start > 4:
+            # The decoder got stuck (and was stopped by the token cap): decode the two halves on their own,
+            # cut at the pause nearest the middle. A fresh start usually gets past the spot it looped on.
+            stats["resplit"] += 1
+            mid = _cut_near(silences, start, end)
+            got = []
+            for a, b in ((start, mid), (mid, end)):
+                part, _ = _decode(model, audio, a, b, language, beam, stats)
+                got += part
+        words += got
     words = clean_words(words)
     result.update(text=" ".join(w["word"] for w in words), words=words, silences=silences if words else [])
-    result["quality"].update(dropped_segments=dropped, retried_segments=retried, pieces=len(pieces))
+    result["quality"].update(stats, pieces=len(pieces))
     return result
+
+
+def _decode(model, audio, start: float, end: float, language: str, beam: int, stats: dict) -> tuple[list[dict], bool]:
+    """Decode audio[start:end]. Returns its words (times in the full clip) and whether the decoder looped."""
+    cap = min(440, int(BN_TOKENS_PER_SEC * (end - start)) + 24) if language == "bn" else None
+    segments, _info = model.transcribe(
+        audio[int(start * SR): int(end * SR)],
+        language=language,
+        word_timestamps=True,
+        vad_filter=False,  # keep silences so pauses can be measured
+        initial_prompt=EN_PROMPT if language == "en" else None,
+        condition_on_previous_text=False,  # one bad segment cannot repeat through the rest
+        beam_size=beam,
+        temperature=TEMPERATURES,
+        max_new_tokens=cap,
+    )
+    words, tokens, looped = [], 0, False
+    for s in segments:
+        stats["retried_segments"] += s.temperature > 0  # this window needed the second try
+        tokens = max(tokens, len(s.tokens))
+        if s.no_speech_prob > NO_SPEECH_PROB and s.avg_logprob < LOW_LOGPROB:
+            stats["dropped_segments"] += 1
+            continue
+        for w in s.words or []:
+            looped |= bool(_LOOPED.search(w.word))
+            words.append({"word": w.word.strip(), "start": round(float(w.start) + start, 2),
+                          "end": round(float(w.end) + start, 2)})
+    looped |= cap is not None and tokens >= cap - 2  # ran into the cap: real speech never needs that many
+    stats["loops"] += looped
+    return words, looped
+
+
+def _cut_near(silences: list[list[float]], start: float, end: float) -> float:
+    middle = (start + end) / 2
+    mids = [(a + b) / 2 for a, b in silences if start + 2 <= (a + b) / 2 <= end - 2]
+    return round(min(mids, key=lambda m: abs(m - middle)) if mids else middle, 2)
 
 
 def split_at_pauses(duration: float, silences: list[list[float]], target: float, longest: float) -> list[tuple[float, float]]:
