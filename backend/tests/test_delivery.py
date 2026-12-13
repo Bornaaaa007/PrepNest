@@ -135,3 +135,15 @@ def test_answer_endpoint_fills_delivery_fields(monkeypatch):
     assert a.delivery_score is not None and 0 <= a.delivery_score <= 100
     assert a.delivery_feedback == delivery.TEXT["bn"]["all_good"]
     assert a.posture.fidget_count == 1
+
+
+def test_report_tips_follow_the_interview_language():
+    from app.services.reporting import TIPS
+
+    assert TIPS["en"].keys() == TIPS["bn"].keys()
+    for lang in ("en", "bn"):
+        sid = client.post("/session/start", json={"user_id": "u1", "role": "Developer", "level": "junior", "language": lang}).json()["session_id"]
+        client.post(f"/session/{sid}/answer", data={"skipped": "true"})
+        tips = client.post(f"/session/{sid}/finish").json()["tips"]
+        assert tips[0] == TIPS[lang]["unanswered"].format(n=5)
+        assert len(tips) == 3
