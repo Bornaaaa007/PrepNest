@@ -120,8 +120,14 @@ export async function createInterview(
   rememberAsked(questions);
 
   // The backend stores this exact list and serves it back one question at a time (steps 6 and 7).
-  const backend = await startBackendSession(user, { lang, audioOnly, subtitles, minutes, questions });
-
+ const backend = await startBackendSession(user, {
+  lang,
+  audioOnly,
+  subtitles,
+  minutes,
+  questions,
+  skills: cv?.skills || '',
+});
   const session = {
     id: uid('i'),
     backendId: backend?.session_id || null,
