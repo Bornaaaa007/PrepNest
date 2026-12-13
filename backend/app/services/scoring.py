@@ -36,8 +36,9 @@ def _rows() -> Optional[dict]:
 def _bank_id(question: Question) -> Optional[int]:
     if question.source != QuestionSource.bank:
         return None
+    raw = question.id.removeprefix("bank_")  # the frontend sends "bank_68", the ranking endpoint sends "68"
     try:
-        return int(question.id)
+        return int(raw)
     except ValueError:
         return None
 
