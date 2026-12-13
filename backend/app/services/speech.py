@@ -11,13 +11,14 @@ Metrics (API contract, SpeechMetrics)
                     silences from the audio itself, because Whisper often stretches the word before a
                     pause over the gap; word-timestamp gaps are the fallback.
   longest_pause_sec longest silence or gap inside the answer
+  grammar_*         English only, LanguageTool public API (grammar.py); null for Bangla or when it fails
 """
 from __future__ import annotations
 
 from .. import config
 from ..logging_setup import get_logger
 from ..schemas import Pause, SpeechMetrics
-from . import stt
+from . import grammar, stt
 from .fillers import count_fillers
 
 PAUSE_SEC = 2.0  # the contract counts pauses longer than 2 seconds
@@ -76,8 +77,15 @@ async def analyse(data: bytes, filename: str | None, language: str) -> dict | No
     if result is None:
         return None
     text, metrics = metrics_from(result, language)
+    if metrics.word_count:
+        g = await grammar.check(text, language)
+        if g is not None:
+            metrics = metrics.model_copy(update={
+                "grammar_errors_per_100_words": g.per_100_words, "grammar_score": g.score, "grammar_tip": g.tip,
+            })
     log.info(
-        "%s %.1fs -> %d words | wpm=%s fillers=%d pauses=%d longest=%.1fs | \"%s\"", language, metrics.duration_sec,
-        metrics.word_count, metrics.wpm, metrics.filler_count, metrics.pause_count, metrics.longest_pause_sec, text[:90],
+        "%s %.1fs -> %d words | wpm=%s fillers=%d pauses=%d longest=%.1fs grammar=%s | \"%s\"", language,
+        metrics.duration_sec, metrics.word_count, metrics.wpm, metrics.filler_count, metrics.pause_count,
+        metrics.longest_pause_sec, metrics.grammar_score, text[:90],
     )
     return {"transcript": text, "metrics": metrics, "quality": result.get("quality") or {}}

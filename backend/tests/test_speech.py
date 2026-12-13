@@ -129,3 +129,15 @@ def test_kill_switch_skips_the_service(monkeypatch):
     use_service(monkeypatch, lambda request: pytest.fail("must not be called"))
     monkeypatch.setattr(config, "STT_ENABLED", False)
     assert "stub transcript" in client.post("/session/x/answer", files={"audio": AUDIO}).json()["transcript"]
+
+
+def test_grammar_score_is_added_to_english_answers(monkeypatch):
+    from app.services import grammar
+
+    use_service(monkeypatch, returns(FAKE_RESULT))
+    monkeypatch.setattr(config, "LANGUAGETOOL_URL", "https://api.languagetool.org/v2/check")
+    lt = {"matches": [{"offset": 0, "length": 1, "message": "Agreement.", "replacements": [{"value": "We"}],
+                       "rule": {"category": {"id": "GRAMMAR"}}}]}
+    monkeypatch.setattr(grammar, "_client", httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=lt))))
+    m = AnswerResponse(**client.post("/session/x/answer", files={"audio": AUDIO}).json()).speech_metrics
+    assert m.grammar_errors_per_100_words == 11.1 and m.grammar_score == 33 and m.grammar_tip.startswith('Say "We"')
