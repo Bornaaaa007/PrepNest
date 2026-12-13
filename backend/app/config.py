@@ -32,6 +32,12 @@ MAX_AUDIO_BYTES = 10 * 1024 * 1024
 # Used from Day 2 (session state machine writes rows). Server side only, never in the frontend.
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
 SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+# Optional: raises the GitHub API limit for /profile/github from 60 to 5000 requests an hour.
+GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()
+# Database writes must never stall an interview: give up on a write after this many seconds (it is logged, not raised).
+DB_TIMEOUT_SEC = float(os.getenv("DB_TIMEOUT_SEC", "4"))
+# Speech service (Day 3). Empty = answers keep the stub transcript.
+STT_URL = os.getenv("STT_URL", "").strip().rstrip("/")
 
 
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").strip().upper()
