@@ -23,7 +23,10 @@ services:
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
 
-      - key: STT_URL
+      - key: STT_URL           # Member 3's speech service, https://<workspace>--prepnest-stt.modal.run
+        sync: false
+
+      - key: STT_TOKEN         # optional, same value as in the Modal secret prepnest-stt
         sync: false
 
       - key: ALLOWED_ORIGINS

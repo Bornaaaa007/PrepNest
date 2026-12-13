@@ -4,7 +4,6 @@ speech analysis, reports and GitHub interview questions.
 
 Run locally: uvicorn app.main:app --reload --port 8000
 """
-import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -20,7 +19,7 @@ from .routers import (
     session,
 )
 from .schemas import Health
-from .services import speech
+from .services import speech, stt
 from .services.store import store
 
 logging_setup.setup_logging(config.LOG_LEVEL)
@@ -35,7 +34,8 @@ async def lifespan(_app: FastAPI):
         config.MODE,
         "supabase" if store.db_enabled else "off (sessions live in memory only)",
     )
-    threading.Thread(target=speech.warmup, daemon=True).start()
+    speech.warmup()
+    stt.wake_in_background()  # a scaled-to-zero speech service starts loading its models now
     yield
     if store.db:
         await store.db.aclose()
