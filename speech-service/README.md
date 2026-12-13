@@ -19,6 +19,7 @@ stays light: Render only sends the audio over HTTP (`backend/app/services/stt.py
 | `tts.py`, `tts_check.py` | Edge TTS and a manual listening check |
 | `convert_bn.py` | BanglaASR to CTranslate2 (needs torch, run once on Modal) |
 | `modal_app.py` | Modal deployment: images, the Volume `prepnest-speech` (models + TTS cache), CPU and scaling |
+| `precache_tts.py` | generates and caches the voice for every bank question; `--save-dir` keeps the MP3s for an offline demo |
 | `deploy_modal.ipynb` | Colab notebook: asks for the Modal token, deploys, tests your recordings, prints `STT_URL` |
 
 ## Endpoints

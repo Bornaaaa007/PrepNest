@@ -144,3 +144,11 @@ def test_tts_failure_returns_503(client, monkeypatch):
     monkeypatch.setattr(service.tts, "speak", down)
     assert client.get("/tts", params={"text": "Hi", "lang": "en"}).status_code == 503
     assert client.get("/tts", params={"text": "Hi", "lang": "fr"}).status_code == 422
+
+
+def test_precache_reads_the_question_bank():
+    import precache_tts
+
+    dev = precache_tts.questions(precache_tts.BANK, "Developer")
+    every = precache_tts.questions(precache_tts.BANK, None)
+    assert 50 < len(dev) < len(every) and len(set(every)) == len(every)
