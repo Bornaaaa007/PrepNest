@@ -167,25 +167,6 @@ def test_user_id_in_body_is_ignored(store):
     assert list(store.rows) == ["user-a"]
 
 
-def test_no_login_check_yet_is_503(monkeypatch):
-    """Before Member 1's auth.py is merged, or when the real check refuses, the page falls back to the device."""
-    monkeypatch.setattr(router_mod, "prepquest_store", FakeStore())
-    if router_mod.current_user_id.__module__ == router_mod.__name__:
-        r = client.get("/prepquest/progress")
-        assert r.status_code == 503
-        assert "device" in r.text
-
-
-def test_missing_store_is_503(monkeypatch):
-    monkeypatch.setattr(router_mod, "prepquest_store", None)
-    app.dependency_overrides[router_mod.current_user_id] = lambda: "user-a"
-    try:
-        assert client.get("/prepquest/progress").status_code == 503
-        assert client.post("/prepquest/progress", json={"problem_id": "lc-two-sum"}).status_code == 503
-    finally:
-        app.dependency_overrides.pop(router_mod.current_user_id, None)
-
-
 # ---------- "Practice next"
 
 
@@ -261,3 +242,38 @@ def test_recommend_endpoint_stub_report():
 def test_recommend_endpoint_unknown_report_live(monkeypatch):
     monkeypatch.setattr(router_mod.config, "MODE", "live")
     assert client.get("/prepquest/recommend", params={"report_id": "nope"}).status_code == 404
+
+
+# ---------- end to end with Member 1's real auth.py and prepquest_store.py (Supabase faked)
+
+
+def test_progress_end_to_end_with_real_helpers(monkeypatch):
+    import httpx
+
+    from app import config
+    from app.services import auth, prepquest_store
+    from tests.test_prepquest_store import UID, FakeSupabase
+
+    fake = FakeSupabase()
+    monkeypatch.setattr(config, "SUPABASE_URL", "https://x.supabase.co")
+    monkeypatch.setattr(config, "SUPABASE_SERVICE_ROLE_KEY", "service-key")
+    monkeypatch.setattr(prepquest_store, "_transport", httpx.MockTransport(fake))
+    monkeypatch.setattr(auth, "_transport", httpx.MockTransport(fake))
+    monkeypatch.setattr(auth, "_cache", {})
+    monkeypatch.setattr(router_mod, "prepquest_store", prepquest_store)
+    assert router_mod.current_user_id is auth.current_user_id
+
+    good = {"Authorization": "Bearer good-token"}
+    r = client.post("/prepquest/progress", json={"problem_id": "lc-two-sum", "solved": True}, headers=good)
+    assert r.status_code == 200, r.text
+    assert [s["problem_id"] for s in r.json()["solved"]] == ["lc-two-sum"]
+    assert fake.rows[0]["user_id"] == UID
+    assert client.get("/prepquest/progress", headers=good).json()["counts"]["easy"]["solved"] == 1
+
+    r = client.post("/prepquest/progress", json={"problem_id": "lc-two-sum", "solved": False}, headers=good)
+    assert r.json()["solved"] == []
+
+    assert client.get("/prepquest/progress").status_code == 401
+    assert client.get("/prepquest/progress", headers={"Authorization": "Bearer made-up"}).status_code == 401
+    fake.down = True
+    assert client.post("/prepquest/progress", json={"problem_id": "lc-two-sum"}, headers=good).status_code == 503

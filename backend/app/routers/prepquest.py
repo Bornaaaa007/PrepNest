@@ -1,12 +1,12 @@
 """PrepQuest: practice problems, ticks and the "Practice next" card (owner: Member 3). Contract: prepquest.md.
 
 Ticks use Member 1's login check (services/auth.py, current_user_id) and store helpers
-(services/prepquest_store.py: list_solved, mark_solved, unmark_solved). Until those files are merged,
-the progress endpoints answer 503 and the page keeps ticks on the device, as the contract says.
+(services/prepquest_store.py: list_solved, mark_solved, unmark_solved). Any 401 or 503 from them goes
+straight to the page, which then keeps ticks on the device, as the contract says.
 """
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .. import config, stubs
@@ -16,22 +16,8 @@ from ..services import prepquest, sessions
 
 log = get_logger("prepquest")
 
-try:  # Member 1's login check
-    from ..services.auth import current_user_id
-except ModuleNotFoundError as e:  # not merged yet
-    if not (e.name or "").endswith("services.auth"):
-        raise
-
-    async def current_user_id(authorization: Optional[str] = Header(None)) -> str:
-        raise HTTPException(503, "Saving progress is not available yet. Ticks stay on this device.")
-
-
-try:  # Member 1's progress store helpers
-    from ..services import prepquest_store
-except ImportError as e:  # not merged yet
-    if "prepquest_store" not in str(e):
-        raise
-    prepquest_store = None
+from ..services import prepquest_store
+from ..services.auth import current_user_id
 
 router = APIRouter(prefix="/prepquest", tags=["prepquest"])
 
@@ -41,15 +27,9 @@ class ProgressRequest(BaseModel):
     solved: bool = Field(True, description="true ticks, false unticks.")
 
 
-def _store():
-    if prepquest_store is None:
-        raise HTTPException(503, "Saving progress is not available yet. Ticks stay on this device.")
-    return prepquest_store
-
-
 async def _progress(user_id: str) -> dict:
     try:
-        rows = await _store().list_solved(user_id)
+        rows = await prepquest_store.list_solved(user_id)
     except HTTPException:
         raise
     except Exception:
@@ -86,12 +66,11 @@ async def set_progress(body: ProgressRequest, user_id: str = Depends(current_use
     """Tick (solved=true) or untick (solved=false) one problem. Both are idempotent. Returns the new progress."""
     if body.problem_id not in prepquest.by_id():
         raise HTTPException(404, "No problem with this id.")
-    store = _store()
     try:
         if body.solved:
-            await store.mark_solved(user_id, body.problem_id)
+            await prepquest_store.mark_solved(user_id, body.problem_id)
         else:
-            await store.unmark_solved(user_id, body.problem_id)
+            await prepquest_store.unmark_solved(user_id, body.problem_id)
     except HTTPException:
         raise
     except Exception:
