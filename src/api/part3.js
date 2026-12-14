@@ -13,6 +13,7 @@ import { backendRole, candidateSkills, fetchBankQuestions, rememberAsked, toAppQ
 import * as cloud from './cloud';
 //import { withBankQuestions } from './interviewQuestions';
 import { startBackendSession } from './backendSession';
+import { demoDecision, demoSessionParts } from './demoMode';
 import { fetchKeywordScores } from './scoring';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
@@ -322,6 +323,39 @@ export async function createInterview(
 
   const track = user.prep?.track || 'tech';
 
+  // Offline demo mode (src/api/demoMode.js): no network at all, one recorded interview and its cached audio.
+  const demo = await demoDecision();
+  if (demo) {
+    let parts;
+    try { parts = await demoSessionParts(demo.reason); }
+    catch (e) { throw fail('demo', 'The demo interview is not available on this device yet. Open PrepNest once with internet, then try again.'); }
+    return commitSession(user, {
+      id: uid('i'),
+      backendId: parts.sessionId,
+      demo: true,
+      userId: user.id,
+      lang: parts.lang, // the recording is English
+      subtitles: true,
+      minutes,
+      audioOnly: !!audioOnly,
+      allowRecording: !!allowRecording,
+      cv: null,
+      track,
+      designation: user.prep?.designation,
+      employer: user.prep?.employer,
+      level: user.prep?.level || 'fresher',
+      questions: parts.questions,
+      voice: parts.voice,
+      answers: [],
+      alerts: [],
+      index: 0,
+      followupsUsed: 0,
+      elapsed: 0,
+      status: 'active',
+      createdAt: Date.now(),
+    });
+  }
+
   console.log(
     '[interview] building list | minutes =',
     minutes,
@@ -430,6 +464,11 @@ export async function createInterview(
     createdAt: Date.now(),
   };
 
+  return commitSession(user, session);
+}
+
+/** Spends one interview from the user's balance (organization allowance first) and saves the session on this device. */
+async function commitSession(user, session) {
   const charge = spend(user, 'interview');
   session.funding = charge.source;
 
@@ -581,7 +620,7 @@ function analyseDelivery(session, answers) {
 export async function finishInterview(session) {
   await delay(900);
 
-  const graded = await fetchKeywordScores(session.answers);
+  const graded = session.demo ? null : await fetchKeywordScores(session.answers);
 
   const answers = session.answers.map((a) => {
     const q =

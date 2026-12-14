@@ -50,8 +50,8 @@ def get_logger(name: str) -> logging.Logger:
 _log = get_logger("api")
 
 
-def _error(status: int, detail: str, request_id: str, **extra) -> JSONResponse:
-    return JSONResponse({"detail": detail, "request_id": request_id, **extra}, status_code=status, headers={"X-Request-ID": request_id})
+def _error(status: int, detail: str, request_id: str, headers: dict | None = None, **extra) -> JSONResponse:
+    return JSONResponse({"detail": detail, "request_id": request_id, **extra}, status_code=status, headers={**(headers or {}), "X-Request-ID": request_id})
 
 
 def install(app: FastAPI) -> None:
@@ -82,7 +82,7 @@ def install(app: FastAPI) -> None:
         detail = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
         if exc.status_code >= 500:
             _log.error("%s %s -> %s %s", request.method, request.url.path, exc.status_code, detail)
-        return _error(exc.status_code, detail, request_id_var.get())
+        return _error(exc.status_code, detail, request_id_var.get(), headers=dict(exc.headers or {}))
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
