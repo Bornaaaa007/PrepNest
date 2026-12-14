@@ -32,8 +32,23 @@ BN_MODEL_DIR = os.getenv("BN_MODEL_DIR", "/data/models/banglaasr-ct2")
 CPU_THREADS = int(os.getenv("CPU_THREADS", "0"))  # 0 = all cores
 
 # Filler-first prompt so "umm/uh" are kept, plus tech words
-EN_PROMPT = ("Umm, uh, so, like... React, API, FastAPI, Supabase, database, SQL, PostgreSQL, "
+EN_FILLERS = "Umm, uh, so, like..."
+EN_PROMPT = (EN_FILLERS + " React, API, FastAPI, Supabase, database, SQL, PostgreSQL, "
              "Redis, Python, OOP, Docker, LeetCode, base62, reads, writes, POST /shorten.")
+
+# ---- per-question hint (the request's optional "prompt" field)
+# The backend sends the question's keywords, e.g. "Topics: JWT, token, header." or, for Bangla,
+# "আমি JWT, token, header নিয়ে কথা বলছি।". It goes to faster-whisper as `hotwords`, which is put in front of
+# every 30 s window (initial_prompt only reaches the first window when condition_on_previous_text is off).
+# Whisper then spells those words as written there. Without a prompt the decode is exactly as before.
+# Prompt tokens come out of the 448 tokens a window may use, so the prompt is kept short, and Bangla pieces are
+# made shorter by the same share so their text still fits (see _bn_piece_limits).
+PROMPT_MAX_TOKENS = {"en": 120, "bn": 64}
+# Bangla: off by default. Measured Dec 14 2026 on 16 synthetic mixed Bangla-English clips, BanglaASR (a fine-tune)
+# did not switch to English letters with the hint; it cut off or looped on 5 clips and was up to 4x slower on
+# some, and the keyword score fell on 4 clips and rose on 3 (average 23.6 -> 20.7). The backend still sends
+# the Bangla hint, so it can be tried again with BN_USE_PROMPT=true (for example with another Bangla model).
+BN_USE_PROMPT = os.getenv("BN_USE_PROMPT", "false").strip().lower() in ("1", "true", "yes", "on")
 
 # ---- silence and noise handling
 # Whisper "hears" these on silence or background noise. A transcript made only of them is dropped.
@@ -148,8 +163,33 @@ def clean_words(words: list[dict]) -> list[dict]:
     return words
 
 
-def transcribe(path: str, language: str = "en") -> dict:
-    """Speech to text with word timestamps. language: "en" or "bn"."""
+def _prompt_tokens(model, text: str) -> list[int]:
+    return model.hf_tokenizer.encode(" " + text.strip(), add_special_tokens=False).ids
+
+
+def fit_prompt(model, prompt: str | None, language: str) -> tuple[str | None, int]:
+    """The hint trimmed (whole words from the end) to PROMPT_MAX_TOKENS, and its token count. (None, 0) if empty."""
+    words = (prompt or "").split()
+    limit = PROMPT_MAX_TOKENS.get(language, 64)
+    while words:
+        text = " ".join(words)
+        n = len(_prompt_tokens(model, text))
+        if n <= limit:
+            return text, n
+        words.pop()
+    return None, 0
+
+
+def _bn_piece_limits(prompt_tokens: int) -> tuple[float, float]:
+    """Bangla piece length. A prompt uses part of the 448-token window, so pieces shrink by the same share."""
+    if not prompt_tokens:
+        return BN_CHUNK_TARGET, BN_CHUNK_MAX
+    share = max(0.5, (440 - prompt_tokens - 8) / 440)
+    return BN_CHUNK_TARGET * share, BN_CHUNK_MAX * share
+
+
+def transcribe(path: str, language: str = "en", prompt: str | None = None) -> dict:
+    """Speech to text with word timestamps. language: "en" or "bn". prompt: optional spelling hint (see above)."""
     audio = load_audio(path)
     duration = round(len(audio) / SR, 2)
     activity = speech_activity(audio)
@@ -158,16 +198,21 @@ def transcribe(path: str, language: str = "en") -> dict:
     if activity["speech_ratio"] < MIN_SPEECH_RATIO:
         return result
     silences = find_silences(audio)
+    model = get_bn_model() if language == "bn" else get_en_model()
+    if language == "bn" and not BN_USE_PROMPT:
+        prompt = None
+    hint, hint_tokens = fit_prompt(model, prompt, language) if prompt else (None, 0)
     if language == "bn":
-        model, beam = get_bn_model(), BN_BEAM
-        pieces = split_at_pauses(len(audio) / SR, silences, BN_CHUNK_TARGET, BN_CHUNK_MAX)
+        beam = BN_BEAM
+        target, longest = _bn_piece_limits(hint_tokens)
+        pieces = split_at_pauses(len(audio) / SR, silences, target, longest)
     else:
-        model, beam = get_en_model(), 5
+        beam = 5
         pieces = [(0.0, len(audio) / SR)]
     stats = {"dropped_segments": 0, "retried_segments": 0, "loops": 0, "resplit": 0}
     words = []
     for start, end in pieces:
-        got, looped = _decode(model, audio, start, end, language, beam, stats)
+        got, looped = _decode(model, audio, start, end, language, beam, stats, hint, hint_tokens)
         if looped and language == "bn" and end - start > 4:
             # The decoder got stuck (and was stopped by the token cap): decode the two halves on their own,
             # cut at the pause nearest the middle. A fresh start usually gets past the spot it looped on.
@@ -175,24 +220,31 @@ def transcribe(path: str, language: str = "en") -> dict:
             mid = _cut_near(silences, start, end)
             got = []
             for a, b in ((start, mid), (mid, end)):
-                part, _ = _decode(model, audio, a, b, language, beam, stats)
+                part, _ = _decode(model, audio, a, b, language, beam, stats, hint, hint_tokens)
                 got += part
         words += got
     words = clean_words(words)
     result.update(text=" ".join(w["word"] for w in words), words=words, silences=silences if words else [])
-    result["quality"].update(stats, pieces=len(pieces))
+    result["quality"].update(stats, pieces=len(pieces), prompt_tokens=hint_tokens)
     return result
 
 
-def _decode(model, audio, start: float, end: float, language: str, beam: int, stats: dict) -> tuple[list[dict], bool]:
+def _decode(model, audio, start: float, end: float, language: str, beam: int, stats: dict,
+            hint: str | None = None, hint_tokens: int = 0) -> tuple[list[dict], bool]:
     """Decode audio[start:end]. Returns its words (times in the full clip) and whether the decoder looped."""
-    cap = min(440, int(BN_TOKENS_PER_SEC * (end - start)) + 24) if language == "bn" else None
+    # the prompt (sot_prev + hint + 3 start tokens) and the new tokens must fit in Whisper's 448
+    cap = min(440 - (hint_tokens + 6 if hint else 0), int(BN_TOKENS_PER_SEC * (end - start)) + 24) if language == "bn" else None
+    if language == "en":
+        initial = (EN_FILLERS if hint else EN_PROMPT)  # the hint replaces the fixed tech-word list
+    else:
+        initial = None
     segments, _info = model.transcribe(
         audio[int(start * SR): int(end * SR)],
         language=language,
         word_timestamps=True,
         vad_filter=False,  # keep silences so pauses can be measured
-        initial_prompt=EN_PROMPT if language == "en" else None,
+        initial_prompt=initial,
+        hotwords=hint,
         condition_on_previous_text=False,  # one bad segment cannot repeat through the rest
         beam_size=beam,
         temperature=TEMPERATURES,

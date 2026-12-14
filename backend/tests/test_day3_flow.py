@@ -14,7 +14,7 @@ START = {"user_id": "u1", "role": "Developer", "level": "junior", "language": "e
 
 
 def _fake_speech(text):
-    async def analyse(audio, transcript, language):
+    async def analyse(audio, transcript, language, question=None):
         m = SpeechMetrics(duration_sec=40, word_count=len(text.split()), wpm=140, filler_count=0, pause_count=0, longest_pause_sec=0.5)
         return {"transcript": text, "metrics": m, "quality": None}
     return analyse

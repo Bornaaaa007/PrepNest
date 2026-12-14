@@ -17,8 +17,8 @@ from __future__ import annotations
 
 from .. import config
 from ..logging_setup import get_logger
-from ..schemas import Pause, SpeechMetrics
-from . import grammar, stt
+from ..schemas import Pause, Question, SpeechMetrics
+from . import grammar, stt, stt_hints
 from .fillers import count_fillers
 
 PAUSE_SEC = 2.0  # the contract counts pauses longer than 2 seconds
@@ -71,13 +71,22 @@ def metrics_from(result: dict, language: str) -> tuple[str, SpeechMetrics]:
     )
 
 
-async def analyse(data: bytes, filename: str | None, language: str) -> dict | None:
-    """Transcribe one uploaded clip. Returns {"transcript", "metrics", "quality"}, or None to use the stub transcript."""
+async def analyse(data: bytes, filename: str | None, language: str, question: Question | None = None) -> dict | None:
+    """Transcribe one uploaded clip. Returns {"transcript", "metrics", "quality"}, or None to use the stub transcript.
+
+    question: the question being answered. Its keywords go to Whisper as a spelling hint, and tech words in the
+    transcript are written the standard way afterwards (stt_hints.py). Optional: without it nothing changes."""
     try:
-        result = await stt.transcribe(data, filename or "answer.webm", language)
+        prompt = stt_hints.hint_prompt(question, language) if question is not None else None
+    except Exception as e:  # noqa: BLE001  a hint must never cost the transcript
+        log.warning("no speech hint (%s: %s)", type(e).__name__, e)
+        prompt = None
+    try:
+        result = await stt.transcribe(data, filename or "answer.webm", language, prompt)
         if result is None:
             return None
         text, metrics = metrics_from(result, language)
+        text = stt_hints.fix_terms(text, language, question)
     except Exception as e:  # broken reply from the speech service: never break the interview, use the stub
         log.warning("speech service reply could not be used (%s: %s): stub transcript", type(e).__name__, e)
         return None

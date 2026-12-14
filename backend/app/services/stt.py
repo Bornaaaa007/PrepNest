@@ -41,16 +41,21 @@ def _http() -> httpx.AsyncClient:
     return _client
 
 
-async def transcribe(data: bytes, filename: str, language: str) -> Optional[dict]:
+async def transcribe(data: bytes, filename: str, language: str, prompt: Optional[str] = None) -> Optional[dict]:
+    """prompt: optional hint for Whisper (stt_hints.hint_prompt). A speech service older than this field
+    ignores it, so the backend and the service can be deployed in either order."""
     if not enabled():
         return None
+    form = {"language": language}
+    if prompt:
+        form["prompt"] = prompt
     ext = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ".webm"
     started = time.time()
     try:
         r = await _http().post(
             f"{config.STT_URL}/transcribe",
             files={"audio": (f"answer{ext}", data, MIME.get(ext, "application/octet-stream"))},
-            data={"language": language},
+            data=form,
         )
     except httpx.HTTPError as e:
         log.warning("speech service unreachable after %.1fs (%s): stub transcript", time.time() - started, type(e).__name__)

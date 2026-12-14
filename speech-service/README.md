@@ -6,8 +6,8 @@ stays light: Render only sends the audio over HTTP (`backend/app/services/stt.py
 
 | Language | Model | Notes |
 |---|---|---|
-| English | faster-whisper `small`, int8 | filler-friendly prompt so "um" and "uh" are kept |
-| Bangla | [BanglaASR](https://huggingface.co/bangla-speech-processing/BanglaASR) (Whisper small fine-tune), converted to CTranslate2 int8 by `convert_bn.py` | word timestamps use Whisper small's alignment heads |
+| English | faster-whisper `small`, int8 | filler-friendly prompt so "um" and "uh" are kept; the question's keywords as `hotwords` when the backend sends a `prompt` |
+| Bangla | [BanglaASR](https://huggingface.co/bangla-speech-processing/BanglaASR) (Whisper small fine-tune), converted to CTranslate2 int8 by `convert_bn.py` | word timestamps use Whisper small's alignment heads; the `prompt` is ignored unless `BN_USE_PROMPT=true` (it hurt BanglaASR in our tests) |
 | Voice | Microsoft Edge neural TTS (`edge-tts`) | `en-US-GuyNeural`, `bn-BD-NabanitaNeural`; each question's MP3 is cached |
 
 ## Files
@@ -26,7 +26,8 @@ stays light: Render only sends the audio over HTTP (`backend/app/services/stt.py
 
 ```
 GET  /health
-POST /transcribe   multipart: audio (webm/ogg/wav/mp3/m4a, up to 10 MB), language = en | bn
+POST /transcribe   multipart: audio (webm/ogg/wav/mp3/m4a, up to 10 MB), language = en | bn,
+                   prompt (optional) = a spelling hint such as "Topics: JWT, token, header."
 GET  /tts?text=...&lang=en|bn    -> audio/mpeg
 ```
 

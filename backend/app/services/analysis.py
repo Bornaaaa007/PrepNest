@@ -48,7 +48,7 @@ async def analyze_answer(
     """Real transcript and speech metrics when speech-to-text runs; scores are still fixed. `audio` is empty when skipped."""
     if skipped:
         return Analysis("", stubs.stub_skipped_metrics(), stubs.stub_skipped_score(), None, None)
-    heard = await speech.analyse(audio, None, language.value)  # None = use the stub transcript
+    heard = await speech.analyse(audio, None, language.value, question=question)  # None = use the stub transcript
     if heard:
         metrics = heard["metrics"]
         d_score, d_feedback = delivery.rate(metrics, language.value, posture, heard.get("quality"))
