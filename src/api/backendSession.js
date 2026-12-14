@@ -1,4 +1,3 @@
-
 // Talks to the FastAPI session endpoints (backend/app). Every function fails soft: null means "use the local flow".
 // Every step logs to the browser console with the prefix [session]. Filter the Console tab by "session" to follow it.
 import { backendRole, backendLevel } from './interviewQuestions';
@@ -17,8 +16,8 @@ function why() {
   return null;
 }
 
-const SOURCE = (q) => (q.id.startsWith('bank_') ? 'bank' : q.kind === 'github' ? 'github' : q.kind === 'cv' ? 'cv' : 'local');
-const TYPE = (q) => (q.kind === 'tech' || q.kind === 'cv' || q.kind === 'github' ? 'technical' : q.kind === 'situational' ? 'situational' : 'HR');
+const SOURCE = (q) => (q.id.startsWith('bank_') ? 'bank' : q.kind === 'followup' ? 'ai' : q.kind === 'github' ? 'github' : q.kind === 'cv' ? 'cv' : 'local');
+const TYPE = (q) => (q.kind === 'tech' || q.kind === 'cv' || q.kind === 'github' || q.kind === 'followup' ? 'technical' : q.kind === 'situational' ? 'situational' : 'HR');
 
 /** App question -> the backend's Question shape (POST /session/start `questions`). The id is what ties the two lists together. */
 export const toBackendQuestion = (q, lang) => ({

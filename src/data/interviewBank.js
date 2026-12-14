@@ -157,13 +157,13 @@ const outro = Q('outro', 'open', 'What salary do you expect, and do you have any
   'Give a researched salary range, then ask one or two questions about the role or team.', 'খোঁজ নিয়ে একটি বেতনের সীমা বলুন, তারপর পদ বা দল নিয়ে এক-দুটি প্রশ্ন করুন।',
   ['salary', 'range', 'expect', 'team', 'role', 'question'], ['বেতন', 'দল', 'পদ', 'প্রশ্ন']);
 
-export function buildQuestions({ track, cv, level, minutes, github = [], bankQuestions = [] }) {
+export function buildQuestions({ track, cv, level, minutes, github = [], bankQuestions = [], followups = [] }) {
   const all = technical[track] || technical.bcs;
   // Planned lengths (see INTERVIEW_PLAN): intro + bank + GitHub + CV (+ outro for 20 min).
   // A missing GitHub or CV question is replaced by another bank question, so the total never changes.
   const plan = INTERVIEW_PLAN[minutes];
   if (plan) {
-    const own = [...github.slice(0, 1), ...cvQuestions(cv, 1)];
+     const own = followups.length ? [...github.slice(0, 1), ...followups].slice(0, followups.length) : [...github.slice(0, 1), ...cvQuestions(cv, 1)];
     const local = pickTechnical(all, level || 'fresher', plan.bank + SPARES); // only used if the backend returns too few
     const bank = [...bankQuestions, ...local].slice(0, plan.bank + SPARES - own.length);
     return [common.intro, ...bank, ...own, ...(plan.outro ? [outro] : [])];
@@ -195,4 +195,4 @@ function cvQuestions(cv, max) {
     'Name a real project or task, the problem, how you used the skill, and what came of it.', 'একটি বাস্তব প্রজেক্ট বা কাজ, সমস্যা, দক্ষতাটি কীভাবে ব্যবহার করলেন এবং ফল বলুন।',
     ['project', 'used', 'problem', 'built', 'solve', 'result'], ['প্রজেক্ট', 'ব্যবহার', 'সমস্যা', 'ফল']));
   return list.slice(0, max);
-}
+}
