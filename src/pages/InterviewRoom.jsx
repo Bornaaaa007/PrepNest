@@ -231,14 +231,17 @@ export default function InterviewRoom() {
     streamRef.current?.getTracks().forEach((x) => x.stop());
     const cam = cameraRef.current?.getSummary?.(); // posture / eye contact summary measured on this device
     await finishInterview(cam ? { ...sess, camera: { ...cam, alerts: sess.alerts.filter((a) => a.type === 'sustained') } } : sess);
-    // Tell the backend the interview is over. Its report is fixed stub data for now, so it is only logged; the local report is what the user sees.
+    // Tell the backend the interview is over and WAIT for it: /finish builds and stores the report, so the results page
+    // can fetch GET /reports/{id} straight away. A failure never blocks the user: the local report is already saved above.
     const total = sess.questions.length;
     const answered = sess.answers.length;
     if (trace.current.length) console.table(trace.current);
     if (sess.backendId) {
       const byBackend = trace.current.length > 0 && trace.current[trace.current.length - 1].backendDone === true;
       console.log(`[verify step 7] ${byBackend && answered === total ? 'PASS' : 'INFO'} | ${byBackend ? `backend said done=true after answer ${answered}/${total}, then /finish was called` : `interview ended before the backend said done (answered ${answered}/${total}: time ran out or End was pressed)`}`);
-      finishBackendSession(sess.backendId).then((r) => console.log(`[verify finish] ${r ? 'PASS' : 'FAIL'} | /finish ${r ? `returned a report with ${r.answers?.length} answers (overall ${r.overall})` : 'did not answer'}`, r));
+      let r = null;
+      try { r = await finishBackendSession(sess.backendId); } catch (e) { console.log('[verify finish] ERROR', e); }
+      console.log(`[verify finish] ${r ? 'PASS' : 'FAIL'} | /finish ${r ? `returned a report with ${r.answers?.length} answers (overall ${r.overall})` : 'did not answer: the results page will show an error with a Retry button instead of a score'}`, r);
     } else console.log('[verify] no backend session for this interview: the whole interview ran on the local list (check the [session] start line above for the reason)');
     setUser(await earnCoins(userRef.current, 'interview', COIN_RULES.interviewSession, 'Mock interview completed'));
     nav(`/interview/report/${id}`, { replace: true });

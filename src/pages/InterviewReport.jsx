@@ -8,6 +8,8 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 
 const tone = { correct: '', acceptable: 'amber', weak: 'red', skipped: 'red' };
+const scoreTone = (n) => (n >= 4 ? '' : n >= 2.5 ? 'amber' : 'red'); // backend per-question score is 0 to 5
+const isStub = (text) => /^This is a stub transcript/.test(text || '');
 
 function Metric({ label, value, sub }) {
   return <div className="stat"><b>{value ?? '-'}</b>{label}{sub && <div className="muted" style={{ fontSize: '.8rem' }}>{sub}</div>}</div>;
@@ -16,109 +18,195 @@ function Bar({ label, value }) {
   return <div><div className="row between"><span>{label}</span><b>{value}%</b></div><ProgressBar value={value} max={100} label={label} /></div>;
 }
 
-/** Interview report (requirements 4.6.4): overall score, answer-by-answer evaluation, delivery metrics, transcript, recording. */
+/**
+ * Interview report (requirements 4.6.4).
+ * When the interview ran on a backend session, GET /reports/{id} is the ONLY source of scores, feedback, transcripts,
+ * delivery numbers and tips. The local report then only supplies what the server does not know: employer, language,
+ * date, camera metrics, recording, rating and flag. If the server report cannot be loaded, no score is shown (no
+ * local demo numbers pretending to be the evaluation). Interviews with no backend session keep the local report.
+ */
 export default function InterviewReport() {
   const { id } = useParams();
   const { t, tr } = useI18n();
   const { user } = useAuth();
-  const [r, setR] = useState(undefined);
+  const [r, setR] = useState(undefined);          // local report: null = missing
+  const [sess, setSess] = useState(undefined);    // local session (holds backendId): null = missing
   const [rating, setRating] = useState(null);
   const [video, setVideo] = useState(() => recordings.get(id) || null);
   const [flagNote, setFlagNote] = useState('');
-  const [server, setServer] = useState(null); // the backend's report (GET /reports/{id}), null if this interview had no backend session
-  useEffect(() => { getInterviewReport(user.id, id).then((x) => { setR(x); setRating(x?.rating ?? null); }); }, [id, user.id]);
+  const [server, setServer] = useState(null);     // the backend report (GET /reports/{id})
+  const [srvState, setSrvState] = useState('loading'); // 'loading' | 'ok' | 'error' | 'none' (no backend session)
+  const [srvMsg, setSrvMsg] = useState('');
+  const [warn, setWarn] = useState([]);           // report differs from what was asked (shown, not hidden)
+  const [tries, setTries] = useState(0);          // Retry button
+
+  useEffect(() => {
+    Promise.all([getInterviewReport(user.id, id), getInterview(id)]).then(([x, s]) => { setR(x); setSess(s); setRating(x?.rating ?? null); });
+  }, [id, user.id]);
 
   // Step 8: fetch the backend report for this interview and check it matches what was just asked.
+  const rReady = !!r;
   useEffect(() => {
-    if (!r) return undefined;
+    if (!rReady || sess === undefined) return undefined;
+    if (!sess?.backendId) {
+      console.log('[verify step 8] SKIP | this interview has no backend session, so there is no server report (it ran on the local list)');
+      setSrvState('none');
+      return undefined;
+    }
     let live = true;
+    setSrvState('loading');
     (async () => {
-      const sess = await getInterview(id);
-      if (!sess?.backendId) { console.log('[verify step 8] SKIP | this interview has no backend session, so there is no server report (it ran on the local list)'); return; }
       const rep = await getBackendReport(sess.backendId);
       if (!live) return;
-      if (!rep) { console.log('[verify step 8] FAIL | GET /reports/{id} gave no report (see the [session] report lines above)'); return; }
+      if (!rep) {
+        console.log('[verify step 8] FAIL | GET /reports/{id} gave no report (see the [session] report lines above)');
+        setServer(null); setSrvMsg('The server did not return the report.'); setSrvState('error');
+        return;
+      }
       const ids = rep.answers.map((a) => a.question.id);
-      const asked = r.answers.map((a) => a.qid);
+      const asked = r.answers.map((a) => a.qid); // the questions actually answered; an early End covers fewer than the full list
       const problems = [];
       if (rep.session_id !== sess.backendId) problems.push('report session_id differs from the interview');
-      if (ids.length !== sess.questions.length) problems.push(`report has ${ids.length} questions, the interview had ${sess.questions.length}`);
+      if (ids.length !== asked.length) problems.push(`report has ${ids.length} answers, the interview gave ${asked.length}`);
       if (asked.some((q, i) => ids[i] !== q)) problems.push('report questions are not in the order they were asked');
-      const withText = rep.answers.filter((a) => a.transcript).length; // information only: a typed answer or an unrecognised clip may have none
-      console.log(`[verify step 8] ${problems.length ? 'FAIL' : 'PASS'} | GET /reports/${sess.backendId.slice(0, 8)}: ${rep.answers.length} questions, ${withText} with a transcript, overall ${rep.overall}/100${problems.length ? ' | ' + problems.join('; ') : ' | same session, same questions, same order'}`, rep);
-      setServer(rep);
+      const withText = rep.answers.filter((a) => a.transcript).length; // information only: a skipped answer or an unrecognised clip has none
+      console.log(`[verify step 8] ${problems.length ? 'FAIL' : 'PASS'} | GET /reports/${sess.backendId.slice(0, 8)}: ${rep.answers.length} questions, ${withText} with a transcript, overall ${rep.overall}/100, stub=${rep.stub}${problems.length ? ' | ' + problems.join('; ') : ' | same session, same questions, same order'}`, rep);
+      if (rep.session_id !== sess.backendId) { setServer(null); setSrvMsg('The report belongs to a different interview, so it is not shown.'); setSrvState('error'); return; }
+      setServer(rep); setWarn(problems); setSrvState('ok');
     })();
     return () => { live = false; };
-  }, [r, id]);
+    // r is read once when it is ready; flagging or rating changes r and must not refetch the report.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rReady, sess, tries]);
 
-  if (r === undefined) return <Loading />;
+  if (r === undefined || sess === undefined) return <Loading />;
   if (r === null) return <div className="page container"><EmptyState title={t('p3.rep.missing')} action={<Button to="/dashboard">{t('nav.dashboard')}</Button>} /></div>;
 
-  const d = r.delivery;
+  const ok = srvState === 'ok';
+  const local = srvState === 'none'; // no backend session: the local report is all there is
+  const d = r.delivery;                // local delivery numbers (camera comes from here in every mode)
+  const sd = ok ? server.delivery : null;
   const emp = findEmployer(r.employer); const des = findDesignation(r.employer, r.designation);
   const answered = r.answers.filter((a) => !a.skipped);
+  const localOf = (qid) => r.answers.find((a) => a.qid === qid);
   const sendFlag = async () => { await flagInterview(user.id, id, flagNote); setR({ ...r, flag: { note: flagNote, at: Date.now() } }); };
   const rate = async (n) => { setRating(n); await rateInterview(user.id, id, n); };
   const dropVideo = () => { URL.revokeObjectURL(video); recordings.delete(id); setVideo(null); };
+  const meta = `${tr(emp)} · ${tr(des)} · ${r.lang === 'bn' ? 'বাংলা' : 'English'} · ${new Date(r.finishedAt).toLocaleString()}`;
+  const overall = ok ? server.overall : r.overall;
 
   return (
     <div className="page container stack">
-      <div className="panel lift row" style={{ gap: '2rem' }}>
-        <div className="score-ring" style={{ '--pct': `${r.overall}%` }}><div><span>{r.overall}<small>/ 100</small></span></div></div>
-        <div>
-          <h1 style={{ fontSize: 'var(--step-3)' }}>{r.overall >= 70 ? t('p3.rep.great') : r.overall >= 45 ? t('p3.rep.ok') : t('p3.rep.low')}</h1>
-          <p className="muted" style={{ margin: 0 }}>{tr(emp)} · {tr(des)} · {r.lang === 'bn' ? 'বাংলা' : 'English'} · {new Date(r.finishedAt).toLocaleString()}</p>
-          <p className="muted" style={{ margin: '.4rem 0 0' }}>{t('p3.rep.demo')}</p>
-        </div>
-      </div>
-
-      <div className="grid three">
-        <Metric label={t('p3.rep.tech')} value={`${r.tech.correct}/${r.tech.total}`} sub={t('p3.rep.tech.sub', { n: r.tech.acceptable })} />
-        <Metric label={t('p3.rep.answered')} value={`${answered.length}/${r.answers.length}`} />
-        <Metric label={t('p3.rep.words')} value={d.words} />
-      </div>
-
-      <div className="panel">
-        <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.delivery')}</h2>
-        <div className="grid three">
-          <Metric label={t('p3.rep.wpm')} value={d.wpm} sub={d.pace && t(`p3.pace.${d.pace}`)} />
-          <Metric label={t('p3.rep.fillers')} value={d.fillers} />
-          <Metric label={t('p3.rep.repeats')} value={d.repeats} />
-          <Metric label={t('p3.rep.pauses')} value={d.pauses} sub={t('p3.rep.pauses.sub')} />
-          <Metric label={t('p3.rep.posture')} value={d.posture == null ? t('p3.rep.off') : `${d.posture}%`} sub={d.posture != null ? t('p3.rep.alerts', { n: d.alerts }) : r.audioOnly ? t('p3.rep.audiosub') : t('p7.rep.posture.none')} />
-        </div>
-        {d.grammar != null && (
-          <div className="stack" style={{ marginTop: '1.2rem' }}>
-            <h3>{t('p3.rep.english')}</h3>
-            <div className="grid two"><Bar label={t('p3.rep.grammar')} value={d.grammar} /><Bar label={t('p3.rep.fluency')} value={d.fluency} /></div>
-            {d.issues.length > 0 && <ul>{d.issues.map((k) => <li key={k}>{t(`p3.gr.${k}`)}</li>)}</ul>}
+      {/* ---------- header ---------- */}
+      {(ok || local) ? (
+        <div className="panel lift row" style={{ gap: '2rem' }}>
+          <div className="score-ring" style={{ '--pct': `${overall}%` }}><div><span>{overall}<small>/ 100</small></span></div></div>
+          <div>
+            <h1 style={{ fontSize: 'var(--step-3)' }}>{overall >= 70 ? t('p3.rep.great') : overall >= 45 ? t('p3.rep.ok') : t('p3.rep.low')}</h1>
+            <p className="muted" style={{ margin: 0 }}>{meta}</p>
+            {local && <p className="muted" style={{ margin: '.4rem 0 0' }}>{t('p3.rep.demo')}</p>}
+            {ok && server.stub && <p role="alert" style={{ margin: '.4rem 0 0' }}><Badge tone="amber">Demo data</Badge> The server returned fixed demo values, not a real evaluation of your answers.</p>}
           </div>
-        )}
-      </div>
-
-      {server && (
-        <div className="panel">
-          <h2 style={{ fontSize: 'var(--step-2)' }}>Server report</h2>
-          <p className="muted">From the backend ({server.answers.length} questions). {server.stub ? 'Scores are fixed demo values until the answer scorer is built; the transcripts and speech numbers are what the server heard.' : ''}</p>
-          <div className="grid three">
-            <Metric label="Overall (server)" value={`${server.overall}/100`} />
-            <Metric label="Words" value={server.delivery.words} />
-            <Metric label="Pace" value={server.delivery.wpm == null ? '-' : `${server.delivery.wpm} wpm`} sub={server.delivery.pace} />
-            <Metric label="Fillers" value={server.delivery.fillers} />
-            <Metric label="Pauses" value={server.delivery.pauses} sub={`longest ${server.delivery.longest_pause_sec}s`} />
-            <Metric label="Posture" value={server.delivery.posture == null ? '-' : `${server.delivery.posture}%`} />
-          </div>
-          {server.answers.map((a, i) => (
-            <div className="review-item" key={`${a.question.id}${i}`}>
-              <p style={{ margin: 0 }}><strong>{i + 1}. {a.question.text}</strong> <Badge tone={a.transcript ? '' : 'red'}>{a.transcript ? `${a.score.overall}/5` : 'no answer'}</Badge></p>
-              <p className="muted" style={{ margin: '.3rem 0 0' }}>{a.transcript || '-'}</p>
-            </div>
-          ))}
-          <h3>Tips</h3>
-          <ul>{server.tips.map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+      ) : (
+        <div className="panel lift">
+          <h1 style={{ fontSize: 'var(--step-3)' }}>Interview report</h1>
+          <p className="muted" style={{ margin: 0 }}>{meta}</p>
         </div>
       )}
 
+      {srvState === 'loading' && (
+        <div className="panel row" style={{ gap: '1rem' }}><span className="spinner" aria-hidden="true" /><p role="status" style={{ margin: 0 }}>Loading your evaluation from the server...</p></div>
+      )}
+      {srvState === 'error' && (
+        <div className="panel stack" role="alert">
+          <h2 style={{ fontSize: 'var(--step-2)' }}>Evaluation not available</h2>
+          <p style={{ margin: 0 }}>{srvMsg} Your answers were saved, but no score is shown until the server report loads. Try again in a moment.</p>
+          <div><Button size="small" onClick={() => setTries((n) => n + 1)}>Retry</Button></div>
+        </div>
+      )}
+      {ok && warn.length > 0 && (
+        <div className="panel" role="status"><Badge tone="amber">Check</Badge> {warn.join('; ')}.</div>
+      )}
+
+      {/* ---------- server report (primary) ---------- */}
+      {ok && (
+        <>
+          <div className="grid three">
+            <Metric label={t('p3.rep.answered')} value={`${server.answers.filter((a) => a.transcript).length}/${server.answers.length}`} />
+            <Metric label={t('p3.rep.words')} value={sd.words} />
+            <Metric label="Delivery score" value={`${sd.delivery_score}/100`} />
+          </div>
+
+          <div className="panel">
+            <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.delivery')}</h2>
+            <div className="grid three">
+              <Metric label={t('p3.rep.wpm')} value={sd.wpm == null ? '-' : Math.round(sd.wpm)} sub={sd.pace && t(`p3.pace.${sd.pace}`)} />
+              <Metric label={t('p3.rep.fillers')} value={sd.fillers} />
+              <Metric label={t('p3.rep.pauses')} value={sd.pauses} sub={`Over 2 seconds · longest ${sd.longest_pause_sec}s`} />
+              <Metric
+                label={t('p3.rep.posture')}
+                value={sd.posture == null ? 'Not measured' : `${sd.posture}%`}
+                sub={sd.posture != null ? t('p3.rep.alerts', { n: d.alerts }) : r.audioOnly ? t('p3.rep.audiosub') : t('p7.rep.posture.none')}
+              />
+            </div>
+            {(sd.grammar != null || sd.fluency != null) && (
+              <div className="stack" style={{ marginTop: '1.2rem' }}>
+                <h3>{t('p3.rep.english')}</h3>
+                <div className="grid two">
+                  {sd.grammar != null && <Bar label={t('p3.rep.grammar')} value={sd.grammar} />}
+                  {sd.fluency != null && <Bar label={t('p3.rep.fluency')} value={sd.fluency} />}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {server.tips?.length > 0 && (
+            <div className="panel">
+              <h2 style={{ fontSize: 'var(--step-2)' }}>Tips</h2>
+              <ul>{server.tips.map((x) => <li key={x}>{x}</li>)}</ul>
+            </div>
+          )}
+
+          {server.progress?.length > 1 && (
+            <div className="panel">
+              <h3>Recent interview scores</h3>
+              <p style={{ margin: 0 }}>{server.progress.join(' → ')}</p>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ---------- local numbers: only when this interview never had a backend session ---------- */}
+      {local && (
+        <>
+          <div className="grid three">
+            <Metric label={t('p3.rep.tech')} value={`${r.tech.correct}/${r.tech.total}`} sub={t('p3.rep.tech.sub', { n: r.tech.acceptable })} />
+            <Metric label={t('p3.rep.answered')} value={`${answered.length}/${r.answers.length}`} />
+            <Metric label={t('p3.rep.words')} value={d.words} />
+          </div>
+
+          <div className="panel">
+            <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.delivery')}</h2>
+            <div className="grid three">
+              <Metric label={t('p3.rep.wpm')} value={d.wpm} sub={d.pace && t(`p3.pace.${d.pace}`)} />
+              <Metric label={t('p3.rep.fillers')} value={d.fillers} />
+              <Metric label={t('p3.rep.repeats')} value={d.repeats} />
+              <Metric label={t('p3.rep.pauses')} value={d.pauses} sub={t('p3.rep.pauses.sub')} />
+              <Metric label={t('p3.rep.posture')} value={d.posture == null ? t('p3.rep.off') : `${d.posture}%`} sub={d.posture != null ? t('p3.rep.alerts', { n: d.alerts }) : r.audioOnly ? t('p3.rep.audiosub') : t('p7.rep.posture.none')} />
+            </div>
+            {d.grammar != null && (
+              <div className="stack" style={{ marginTop: '1.2rem' }}>
+                <h3>{t('p3.rep.english')}</h3>
+                <div className="grid two"><Bar label={t('p3.rep.grammar')} value={d.grammar} /><Bar label={t('p3.rep.fluency')} value={d.fluency} /></div>
+                {d.issues.length > 0 && <ul>{d.issues.map((k) => <li key={k}>{t(`p3.gr.${k}`)}</li>)}</ul>}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* ---------- camera metrics (measured on this device, shown in every mode) ---------- */}
       {d.camera && (() => {
         const c = d.camera;
         const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
@@ -147,38 +235,91 @@ export default function InterviewReport() {
         );
       })()}
 
-      <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.byanswer')}</h2>
-      {r.answers.map((a, i) => (
-        <div className="panel" key={`${a.qid}${i}`}>
-          <div className="row between">
-            <strong>{i + 1}. {a.question[r.lang]}</strong>
-            <Badge tone={tone[a.scores.verdict]}>{t(`p3.verdict.${a.scores.verdict}`)}{a.scores.overall != null && a.scores.verdict !== 'skipped' ? ` · ${a.scores.overall}` : ''}</Badge>
-          </div>
-          {a.scores.verdict !== 'skipped' && (
-            <>
-              <p className="muted" style={{ margin: '.6rem 0' }}>{a.text}</p>
-              {a.scores.content != null && (
-                <div className="grid two">
-                  {['content', 'relevance', 'completeness', 'structure'].map((k) => <Bar key={k} label={t(`p3.crit.${k}`)} value={a.scores[k]} />)}
+      {/* ---------- answer by answer: server ---------- */}
+      {ok && (
+        <>
+          <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.byanswer')}</h2>
+          {server.answers.map((a, i) => {
+            const mine = localOf(a.question.id);
+            const has = !!a.transcript;
+            const better = a.score.better_answer || mine?.question?.model?.[r.lang]; // the server's model answer, else the question bank's
+            const bars = [['content', a.score.content_correctness], ['relevance', a.score.relevance], ['completeness', a.score.completeness], ['structure', a.score.structure]]
+              .filter(([, v]) => v != null); // structure is null when it does not apply: no fake score
+            return (
+              <div className="panel" key={`${a.question.id}${i}`}>
+                <div className="row between">
+                  <strong>{i + 1}. {a.question.text}</strong>
+                  <Badge tone={has ? scoreTone(a.score.overall) : 'red'}>{has ? `${a.score.overall}/5` : mine?.skipped ? t('p3.verdict.skipped') : 'No answer'}</Badge>
                 </div>
-              )}
-                           <ul>{a.scores.hints.map((h) => <li key={h}>{t(`p3.hint.${h}`)}</li>)}</ul>
-            </>
-          )}
-          <div className="explain"><strong>{t('p3.rep.better')}</strong><p style={{ margin: '.3rem 0 0' }}>{a.question.model[r.lang]}</p></div>
-        </div>
-      ))}
+                {has ? (
+                  <>
+                    <p className="muted" style={{ margin: '.6rem 0' }}>
+                      {isStub(a.transcript) && <><Badge tone="amber">Demo transcript</Badge>{' '}</>}{a.transcript}
+                    </p>
+                    <div className="grid two">
+                      {bars.map(([k, v]) => <Bar key={k} label={t(`p3.crit.${k}`)} value={Math.round(v * 20)} />)}
+                    </div>
+                    {a.score.feedback && <p style={{ margin: '.6rem 0 0' }}>{a.score.feedback}</p>}
+                    {a.delivery_feedback && <p className="muted" style={{ margin: '.4rem 0 0' }}>{a.delivery_feedback}</p>}
+                  </>
+                ) : (
+                  <p className="muted" style={{ margin: '.6rem 0' }}>{mine?.skipped ? t('p3.verdict.skipped') : 'No speech was detected in this answer.'}</p>
+                )}
+                {better && <div className="explain"><strong>{t('p3.rep.better')}</strong><p style={{ margin: '.3rem 0 0' }}>{better}</p></div>}
+              </div>
+            );
+          })}
 
-      <div className="panel">
-        <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.transcript')}</h2>
-        {r.answers.map((a, i) => (
-          <div key={i} className="review-item">
-            <p style={{ margin: 0 }}><strong>{t('p3.rep.interviewer')}:</strong> {a.question[r.lang]}</p>
-            <p style={{ margin: '.3rem 0 0' }}><strong>{t('p3.rep.you')}:</strong> {a.text || <em className="muted">{t('p3.verdict.skipped')}</em>}</p>
+          <div className="panel">
+            <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.transcript')}</h2>
+            {server.answers.map((a, i) => (
+              <div key={i} className="review-item">
+                <p style={{ margin: 0 }}><strong>{t('p3.rep.interviewer')}:</strong> {a.question.text}</p>
+                <p style={{ margin: '.3rem 0 0' }}><strong>{t('p3.rep.you')}:</strong> {a.transcript || <em className="muted">{localOf(a.question.id)?.skipped ? t('p3.verdict.skipped') : 'No speech detected'}</em>}</p>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        </>
+      )}
 
+      {/* ---------- answer by answer: local (no backend session) ---------- */}
+      {local && (
+        <>
+          <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.byanswer')}</h2>
+          {r.answers.map((a, i) => (
+            <div className="panel" key={`${a.qid}${i}`}>
+              <div className="row between">
+                <strong>{i + 1}. {a.question[r.lang]}</strong>
+                <Badge tone={tone[a.scores.verdict]}>{t(`p3.verdict.${a.scores.verdict}`)}{a.scores.overall != null && a.scores.verdict !== 'skipped' ? ` · ${a.scores.overall}` : ''}</Badge>
+              </div>
+              {a.scores.verdict !== 'skipped' && (
+                <>
+                  <p className="muted" style={{ margin: '.6rem 0' }}>{a.text}</p>
+                  {a.scores.content != null && (
+                    <div className="grid two">
+                      {['content', 'relevance', 'completeness', 'structure'].map((k) => <Bar key={k} label={t(`p3.crit.${k}`)} value={a.scores[k]} />)}
+                    </div>
+                  )}
+                  <ul>{a.scores.hints.map((h) => <li key={h}>{t(`p3.hint.${h}`)}</li>)}</ul>
+                </>
+              )}
+              <div className="explain"><strong>{t('p3.rep.better')}</strong><p style={{ margin: '.3rem 0 0' }}>{a.question.model[r.lang]}</p></div>
+            </div>
+          ))}
+
+          <div className="panel">
+            <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.transcript')}</h2>
+            {r.answers.map((a, i) => (
+              <div key={i} className="review-item">
+                <p style={{ margin: 0 }}><strong>{t('p3.rep.interviewer')}:</strong> {a.question[r.lang]}</p>
+                <p style={{ margin: '.3rem 0 0' }}><strong>{t('p3.rep.you')}:</strong> {a.text || <em className="muted">{t('p3.verdict.skipped')}</em>}</p>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* ---------- recording, rating, flag (local, every mode) ---------- */}
       {r.recording && (
         <div className="panel">
           <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.recording')}</h2>
