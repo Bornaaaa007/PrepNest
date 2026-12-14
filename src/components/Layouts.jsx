@@ -16,6 +16,7 @@ function Shell({ children }) {
   const home = role === 'org' ? '/org' : '/dashboard';
   const learner = [
     { to: '/practice/mistakes', label: t('nav.mistakes'), icon: 'book' },
+    { to: '/prepquest', label: t('p19.nav.prepquest'), icon: 'list' },
     { to: '/analytics', label: t('p4.nav.analytics'), icon: 'chart' },
     { to: '/rewards', label: t('p3.nav.rewards'), icon: 'coin' },
     { to: '/certificates', label: t('p8.nav.cert'), icon: 'award' },
