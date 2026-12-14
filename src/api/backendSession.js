@@ -1,6 +1,7 @@
 // Talks to the FastAPI session endpoints (backend/app). Every function fails soft: null means "use the local flow".
 // Every step logs to the browser console with the prefix [session]. Filter the Console tab by "session" to follow it.
 import { backendRole, backendLevel } from './interviewQuestions';
+import { demoAnswer, demoReport, isDemoId } from './demoMode';
 
 const API = import.meta.env.VITE_API_URL;
 const FLAG = import.meta.env.VITE_USE_BACKEND_SESSION;
@@ -79,6 +80,13 @@ export async function startBackendSession(user, {
       body: JSON.stringify(payload),
     });
 
+    if (res.status === 429) {
+      // Rate limit or daily quota (backend services/limits.py). Do not fall back to the local flow: that would dodge the limit.
+      const body = await res.json().catch(() => ({}));
+      log('start LIMITED', body.detail, '| retry after', res.headers.get('Retry-After'), 's');
+      throw Object.assign(new Error(body.detail || 'Too many interviews started. Please try again later.'), { code: 'limit' });
+    }
+
     if (!res.ok) {
       log('start FAILED', res.status, await res.text());
       return null;
@@ -95,6 +103,7 @@ export async function startBackendSession(user, {
 
     return data;
   } catch (e) {
+    if (e?.code === 'limit') throw e;
     log('start ERROR (is the backend running on this URL? CORS?)', e);
     return null;
   }
@@ -102,6 +111,7 @@ export async function startBackendSession(user, {
 
 /** Uploads one answer. blob = null (skipped, or nothing recorded) is sent as skipped=true so the server still moves to the next question. */
 export async function sendBackendAnswer(sessionId, blob, { language, questionIndex, posture, skipped }) {
+  if (isDemoId(sessionId)) return demoAnswer(sessionId, { skipped }); // offline demo mode: the recorded reply
   const off = why();
   if (off) {
     log('answer SKIPPED:', off);
@@ -157,6 +167,7 @@ export async function sendBackendAnswer(sessionId, blob, { language, questionInd
 }
 
 export async function finishBackendSession(sessionId) {
+  if (isDemoId(sessionId)) return demoReport(sessionId);
   const off = why();
   if (off) {
     log('finish SKIPPED:', off);
@@ -191,6 +202,7 @@ export async function finishBackendSession(sessionId) {
 
 /** GET /reports/{id}: the backend's report for a finished session (step 8). null = use the local report only. */
 export async function getBackendReport(sessionId) {
+  if (isDemoId(sessionId)) return demoReport(sessionId);
   const off = why();
   if (off) {
     log('report SKIPPED:', off);

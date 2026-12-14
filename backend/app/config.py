@@ -52,3 +52,17 @@ GRAMMAR_TIMEOUT_SEC = float(os.getenv("GRAMMAR_TIMEOUT_SEC", "5"))
 
 
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").strip().upper()
+
+# ---- Rate limits and per-user quota on POST /session/start (Day 4, Member 1). See services/limits.py.
+# One switch for all of it. Tests turn it off in conftest.py.
+RATE_LIMIT_ENABLED = os.getenv("RATE_LIMIT_ENABLED", "true").strip().lower() in ("1", "true", "yes", "on")
+# Burst limits over a sliding 10 minute window: protect the speech service and the free Render instance.
+RATE_LIMIT_IP_PER_10MIN = int(os.getenv("RATE_LIMIT_IP_PER_10MIN", "20"))
+RATE_LIMIT_USER_PER_10MIN = int(os.getenv("RATE_LIMIT_USER_PER_10MIN", "5"))
+# Interviews a user may start in any rolling 24 hours. Free and paid are separate numbers.
+QUOTA_FREE_PER_DAY = int(os.getenv("QUOTA_FREE_PER_DAY", "3"))
+QUOTA_PAID_PER_DAY = int(os.getenv("QUOTA_PAID_PER_DAY", "20"))
+# Comma separated user ids that skip the quota and the per-user limit (the Demo Day account). The IP limit still applies.
+QUOTA_EXEMPT_USER_IDS = {u.strip() for u in os.getenv("QUOTA_EXEMPT_USER_IDS", "demo-user").split(",") if u.strip()}
+# Proxies in front of the app that append to X-Forwarded-For (Render adds one). The client IP is that many entries from the right.
+TRUSTED_PROXY_HOPS = int(os.getenv("TRUSTED_PROXY_HOPS", "1"))

@@ -43,6 +43,38 @@ Values: role is `Developer`, `IT`, `Data Analyst`, `AI/ML` or `Product Manager`.
 - `app/services/reporting.py` builds the report from the stored answers (formulas are in its docstring).
 - With `API_MODE=live`, an unknown session or report id returns **404** instead of fixed demo data (stub mode keeps the old fallback so the frontend still works without a database).
 
+### Rate limits and quota (Day 4, Member 1)
+
+`POST /session/start` runs three checks before it creates a session (`app/services/limits.py`). A failed check answers **429** with a plain `detail` and a `Retry-After` header (seconds). The frontend shows the text on the setup page and does not fall back to the local flow, so the limit cannot be dodged by the fallback.
+
+| Check | Default | Setting |
+|---|---|---|
+| Starts per client IP, last 10 minutes | 20 | `RATE_LIMIT_IP_PER_10MIN` |
+| Starts per user, last 10 minutes | 5 | `RATE_LIMIT_USER_PER_10MIN` |
+| Interviews per user, rolling 24 hours, free | 3 | `QUOTA_FREE_PER_DAY` |
+| Interviews per user, rolling 24 hours, paid | 20 | `QUOTA_PAID_PER_DAY` |
+
+- It is a safety cap for the speech service and the free Render instance, not the product rule. What the student sees and buys is still the balance in `src/api/quota.js`.
+- Counting is in memory (one Render instance). After a restart a real user's last 24 hours are read back from `interview_sessions.started_at`.
+- **Paid tier assumption:** a user is paid when `profiles.data.tier == "paid"` or `profiles.data.org` is set. Nothing writes `tier` yet: whoever confirms a payment must set it. An unreadable profile gets the paid limit, so a database hiccup never locks a customer out.
+- `QUOTA_EXEMPT_USER_IDS` (default `demo-user`) skips the per-user limit and the quota. The IP limit still applies, so a demo from one venue network is capped at 20 starts per 10 minutes.
+- The client IP is the `TRUSTED_PROXY_HOPS`-th entry from the right of `X-Forwarded-For` (Render adds the real address on the right; anything the caller wrote is on the left).
+- `RATE_LIMIT_ENABLED=false` switches everything off. Tests run with it off; `tests/test_limits.py` turns it on.
+
+### Offline demo mode (Day 4, Member 1)
+
+When the network fails, the interview runs on **one pre-recorded session and cached audio** served from the browser. Only the backend calls are replaced; the room and the report page are the normal ones.
+
+- Recording: `public/demo/session.json`, built by `python build_demo_session.py` from five written answers run through the real speech-metrics, delivery, keyword-rubric and report code. The report keeps `stub: true`, so the page shows the "Demo data" label. Rebuild it whenever scoring, delivery or reporting changes (`tests/test_demo_session.py` checks it is still valid).
+- Audio: run once with the speech service up, then commit the files:
+  `python speech-service/precache_tts.py https://<workspace>--prepnest-stt.modal.run --role Developer --save-dir public/demo/audio`.
+  Without them the browser voice speaks the questions.
+- It is used when (a) "Use the demo interview" is ticked on the setup page, or the page is opened with `?demo=1` (`?demo=0` clears it), (b) the browser is offline, or (c) `/health` fails fast with a network error. A server that is only waking up (no answer in 6 s) is **not** treated as offline.
+- The app itself opens with Wi-Fi off through a service worker (`scripts/sw.template.js`, emitted as `dist/sw.js` by `vite build`; production only). It caches every built file, including the lazy interview pages, after **one online visit**.
+- Limits: English only; answers are not analysed (each question returns its recorded reply, skipping included); an early End gives a report with the answers so far; offline, Chrome's speech recognition does not work, so the answer box switches to typing.
+
+**Demo Day check (2 minutes, do it on the demo laptop):** open the production URL once online, wait for the page to finish, reload once; then turn Wi-Fi off, open `/interview/setup`, tick the demo box and play the five questions to the report. Do this on the same browser profile you will use on stage.
+
 ### Logs and errors
 
 - Every request is logged as one line (`POST /session/<id>/answer -> 200 143ms`) with a request id. The id is sent back in the `X-Request-ID` response header; send your own header to trace a call from the browser. Search the Render logs for the id to see everything that request did. `LOG_LEVEL` and `DB_TIMEOUT_SEC` are in `.env.example`.
