@@ -80,6 +80,22 @@ Errors use the API's one error format: 401 when the token is missing or expired,
 }
 ```
 
+`GET /prepquest/recommend?report_id=...` (the "Practice next" card)
+
+Answers scoring under 3 of 5 are weak areas. Each one's question skill maps to PrepQuest topics (for example "Linked lists" to `linked-list`, "Joins" to `sql`), weakest answer first, and the picks go round the weak topics so each gets a problem. Junior reports start with Easy, mid with Medium, senior with Medium then Hard. When no weak answer maps to a topic, `based_on` is `"role"` and the picks are the role's basics (SQL for Data Analyst, arrays and hashing for Developer and AI/ML).
+
+```json
+{
+  "report_id": "rep_123",
+  "role": "Developer",
+  "based_on": "weak_answers",
+  "weak_topics": ["linked-list", "sql"],
+  "problems": [
+    {"id": "lc-reverse-linked-list", "title": "Reverse Linked List", "...": "...", "reason": "You scored 1.5 of 5 on a Linked lists question."}
+  ]
+}
+```
+
 ## The progress table
 
 Same pattern as the other tables: `user_id` points at `public.profiles (id)`, which is the Supabase auth user id, and row level security uses `auth.uid()`. One row means "solved"; unticking deletes the row.
