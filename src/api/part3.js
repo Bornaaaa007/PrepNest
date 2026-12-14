@@ -129,8 +129,6 @@ async function fetchSavedGithubQuestions(prep, count = 1) {
 }
 
 
-/** Call after the profile is saved: sends the GitHub link to the backend so it ingests the repos now and the interview start is fast. */
-
 const read = (k, f) => {
   try {
     return JSON.parse(localStorage.getItem(k)) ?? f;
@@ -240,25 +238,25 @@ export async function parseCv(file, user, majorLabel) {
   }
 }
 
-async function fetchFollowups(user, cv, bank, gh, minutes) {
+async function fetchFollowups(user, cv, bank, minutes) {
   const api = import.meta.env.VITE_API_URL;
   const role = backendRole(user.prep);
   if (!api || !role) return [];
 
   const names = (cv?.projects || '').split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
-  const projects = [
-    ...names.map((name) => cv.projectDetails?.find((p) => p.name === name) || { name }),
-    ...(gh?.repos || []).map((r) => ({
-  name: r.name,
-  summary: r.description || '',
-  tech: r.language ? [r.language] : [],
-})),
-  ].slice(0, 12);
+  // CV projects only: the backend adds the saved GitHub repos for the signed-in user.
+  const projects = names
+    .map((name) => cv.projectDetails?.find((p) => p.name === name) || { name })
+    .slice(0, 12);
 
   try {
+    const token = await getGithubAccessToken().catch(() => null);
     const res = await fetch(`${api.replace(/\/$/, '')}/questions/followups`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       signal: AbortSignal.timeout(20000),
       body: JSON.stringify({
         role,
@@ -339,12 +337,9 @@ export async function createInterview(
     plannedTotal(minutes)
   );
 
-  // Fetch GitHub project questions, GitHub profile analysis,
-  // and bank questions in parallel.
-   // Interview start only reads questions generated from saved repository digests.
-  // It does not fetch repositories or call the GitHub profile-analysis endpoint.
+  // Fetch GitHub project questions (from saved repo digests) and bank questions in parallel.
   const [github, bankQuestions] = await Promise.all([
-    fetchGithubQuestions(user.prep, 1, 60000),
+    fetchSavedGithubQuestions(user.prep, 1),
     fetchBankQuestions(user.prep, cv, bankRequestCount(minutes)),
   ]);
 
@@ -352,7 +347,6 @@ export async function createInterview(
     user,
     cv,
     bankQuestions,
-    null,
     minutes
   );
   const questions = buildQuestions({
@@ -389,15 +383,7 @@ export async function createInterview(
 
   rememberAsked(questions);
 
-  // Combine CV/profile skills with skills extracted from GitHub.
-  // GithubProfile.skills contains objects shaped like:
-  // { name, confidence, sources }.
-  const allSkills = [
-    ...new Set([
-      ...candidateSkills(user.prep, cv),
-      ...(githubProfile?.skills || []).map((skill) => skill.name),
-    ]),
-  ];
+  const allSkills = [...new Set(candidateSkills(user.prep, cv))];
 
   // The backend stores this exact list and serves it back one question at a time (steps 6 and 7).
   const backend = await startBackendSession(user, {
