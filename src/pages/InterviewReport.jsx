@@ -6,6 +6,7 @@ import { Badge, Button, EmptyState, Field, Loading, ProgressBar } from '../compo
 import { findDesignation, findEmployer } from '../data/catalog';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
+import PracticeNext from '../components/PracticeNext';
 
 const tone = { correct: '', acceptable: 'amber', weak: 'red', skipped: 'red' };
 const scoreTone = (n) => (n >= 4 ? '' : n >= 2.5 ? 'amber' : 'red'); // backend per-question score is 0 to 5
@@ -167,6 +168,8 @@ export default function InterviewReport() {
               <ul>{server.tips.map((x) => <li key={x}>{x}</li>)}</ul>
             </div>
           )}
+
+          <PracticeNext reportId={server.report_id} />
 
           {server.progress?.length > 1 && (
             <div className="panel">

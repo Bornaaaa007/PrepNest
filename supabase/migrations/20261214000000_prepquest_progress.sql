@@ -8,6 +8,11 @@ create table if not exists public.prepquest_progress (
 
 alter table public.prepquest_progress enable row level security;
 
+-- Safe to run again: the table was first created by hand in the SQL editor, so the policies may already exist.
+drop policy if exists "own prepquest: read"   on public.prepquest_progress;
+drop policy if exists "own prepquest: add"    on public.prepquest_progress;
+drop policy if exists "own prepquest: delete" on public.prepquest_progress;
+
 create policy "own prepquest: read"   on public.prepquest_progress
   for select to authenticated using (user_id = auth.uid());
 create policy "own prepquest: add"    on public.prepquest_progress

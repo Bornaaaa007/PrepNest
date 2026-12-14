@@ -4,8 +4,8 @@ import { supabase, isCloudId } from '../lib/supabase';
 import { SAMPLE_PROBLEMS } from '../data/prepquestSample';
 
 const API = import.meta.env.VITE_API_URL;
-const LIVE_LIST = false;      // step 7: set to true once GET /prepquest/problems is live on Render
-const LIVE_TICKS = false;     // step 8: set to true once GET and POST /prepquest/progress are live
+const LIVE_LIST = true;      // step 7: set to true once GET /prepquest/problems is live on Render
+const LIVE_TICKS = true;     // step 8: set to true once GET and POST /prepquest/progress are live
 const log = (...a) => console.log('[prepquest]', ...a);
 const localKey = (userId) => `prepnest.prepquest.${userId}`;
 const CACHE_KEY = 'prepnest.prepquest.problems';
