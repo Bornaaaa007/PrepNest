@@ -25,7 +25,7 @@ from ..schemas import (
     Question,
     SpeechMetrics,
 )
-from . import delivery, speech
+from . import delivery, scoring, speech
 
 
 @dataclass
@@ -41,7 +41,7 @@ class Analysis:
 async def analyze_answer(
     audio: bytes,
     skipped: bool,
-    question: Question,
+    question: Optional[Question],
     language: Language,
     posture: Optional[PostureSummary],
 ) -> Analysis:
@@ -54,6 +54,9 @@ async def analyze_answer(
         d_score, d_feedback = delivery.rate(metrics, language.value, posture, heard.get("quality"))
         if metrics.word_count == 0:  # silent clip scores zero; the feedback says to check the microphone
             return Analysis(heard["transcript"], metrics, stubs.stub_skipped_score(), None, d_feedback)
+        real = scoring.rubric_score(question, heard["transcript"])  # bank questions: keyword scorer
+        if real is not None:
+            return Analysis(heard["transcript"], metrics, real, d_score, d_feedback, stub=False)
         return Analysis(heard["transcript"], metrics, stubs.stub_score(), d_score, d_feedback)
     return Analysis(
         transcript=(

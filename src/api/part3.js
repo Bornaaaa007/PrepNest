@@ -8,7 +8,7 @@ import { basics, levelFor } from '../data/basics';
 import { INTERVIEW_PLAN, bankRequestCount, buildQuestions, common, plannedTotal, verifyPlan } from '../data/interviewBank';
 import { isCloudId } from '../lib/supabase';
 
-import { candidateSkills, fetchBankQuestions, rememberAsked, toAppQuestion } from './interviewQuestions';
+import { backendRole, candidateSkills, fetchBankQuestions, rememberAsked, toAppQuestion } from './interviewQuestions';
 
 import * as cloud from './cloud';
 //import { withBankQuestions } from './interviewQuestions';
@@ -261,10 +261,52 @@ export async function parseCv(file, user, majorLabel) {
       ...out,
       skills: data.skills.map((s) => s.name).join(', '),
       projects: data.projects.map((p) => p.name).join(', '),
+      projectDetails: data.projects,
     };
   } catch (e) {
     console.log('[cv] FAILED', e);
     return out;
+  }
+}
+
+async function fetchFollowups(user, cv, bank, gh, minutes) {
+  const api = import.meta.env.VITE_API_URL;
+  const role = backendRole(user.prep);
+  if (!api || !role) return [];
+
+  const names = (cv?.projects || '').split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
+  const projects = [
+    ...names.map((name) => cv.projectDetails?.find((p) => p.name === name) || { name }),
+    ...(gh?.repos || []).map((r) => ({ name: r.name, summary: r.description || '', tech: r.language ? [r.language] : [] })),
+  ].slice(0, 12);
+
+  try {
+    const res = await fetch(`${api.replace(/\/$/, '')}/questions/followups`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(20000),
+      body: JSON.stringify({
+        role,
+        level: user.prep?.level || 'fresher',
+        projects,
+        skills: candidateSkills(user.prep, cv).slice(0, 60),
+        bank_questions: bank.slice(0, 3).map((q) => q.en),
+        count: minutes === 20 ? 3 : 2,
+      }),
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.questions.map((q, i) => ({
+      id: `fu_${i}`,
+      kind: 'followup',
+      en: q.question_en,
+      bn: q.question_bn || q.question_en,
+      model: { en: q.model_en || '', bn: q.model_bn || '' },
+      keys: { en: [], bn: [] },
+    }));
+  } catch (e) {
+    console.log('[followups] failed', e);
+    return [];
   }
 }
 
@@ -308,7 +350,10 @@ export async function createInterview(
     });
   }
 
+  const followups = await fetchFollowups(user, cv, bankQuestions, githubProfile, minutes);
+
   const questions = buildQuestions({
+    followups,
     track,
     cv,
     level: user.prep?.level,

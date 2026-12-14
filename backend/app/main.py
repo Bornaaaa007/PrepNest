@@ -16,6 +16,7 @@ from .routers import (
     questions,
     reports,
     score,
+    followups,
     session,
 )
 from .schemas import Health
@@ -64,7 +65,7 @@ app.include_router(questions.router)
 app.include_router(session.router)
 app.include_router(reports.router)
 app.include_router(score.router)
-
+app.include_router(followups.router)
 # GitHub project interview questions (converted from src/backend/server.py)
 app.include_router(github_questions.router)
 
