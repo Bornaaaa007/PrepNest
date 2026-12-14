@@ -1,0 +1,31 @@
+id,title,url,platform,difficulty,topics,suggested_roles,companies,source
+lc-contains-duplicate,Contains Duplicate,https://leetcode.com/problems/contains-duplicate/,LeetCode,easy,arrays|hashing,Developer|AI/ML,,NeetCode 150
+lc-valid-anagram,Valid Anagram,https://leetcode.com/problems/valid-anagram/,LeetCode,easy,strings|hashing,Developer|AI/ML,,NeetCode 150
+lc-two-sum,Two Sum,https://leetcode.com/problems/two-sum/,LeetCode,easy,arrays|hashing,Developer|AI/ML,,NeetCode 150
+lc-valid-palindrome,Valid Palindrome,https://leetcode.com/problems/valid-palindrome/,LeetCode,easy,strings|two-pointers,Developer|AI/ML,,NeetCode 150
+lc-valid-parentheses,Valid Parentheses,https://leetcode.com/problems/valid-parentheses/,LeetCode,easy,stack|strings,Developer|AI/ML,,NeetCode 150
+lc-binary-search,Binary Search,https://leetcode.com/problems/binary-search/,LeetCode,easy,binary-search|arrays,Developer|AI/ML,,NeetCode 150
+lc-best-time-to-buy-and-sell-stock,Best Time to Buy and Sell Stock,https://leetcode.com/problems/best-time-to-buy-and-sell-stock/,LeetCode,easy,arrays|sliding-window,Developer|AI/ML,,NeetCode 150
+lc-reverse-linked-list,Reverse Linked List,https://leetcode.com/problems/reverse-linked-list/,LeetCode,easy,linked-list,Developer|AI/ML,,NeetCode 150
+lc-merge-two-sorted-lists,Merge Two Sorted Lists,https://leetcode.com/problems/merge-two-sorted-lists/,LeetCode,easy,linked-list|sorting,Developer|AI/ML,,NeetCode 150
+lc-linked-list-cycle,Linked List Cycle,https://leetcode.com/problems/linked-list-cycle/,LeetCode,easy,linked-list|two-pointers,Developer|AI/ML,,NeetCode 150
+lc-invert-binary-tree,Invert Binary Tree,https://leetcode.com/problems/invert-binary-tree/,LeetCode,easy,trees,Developer|AI/ML,,NeetCode 150
+lc-maximum-depth-of-binary-tree,Maximum Depth of Binary Tree,https://leetcode.com/problems/maximum-depth-of-binary-tree/,LeetCode,easy,trees,Developer|AI/ML,,NeetCode 150
+lc-diameter-of-binary-tree,Diameter of Binary Tree,https://leetcode.com/problems/diameter-of-binary-tree/,LeetCode,easy,trees,Developer|AI/ML,,NeetCode 150
+lc-balanced-binary-tree,Balanced Binary Tree,https://leetcode.com/problems/balanced-binary-tree/,LeetCode,easy,trees,Developer|AI/ML,,NeetCode 150
+lc-same-tree,Same Tree,https://leetcode.com/problems/same-tree/,LeetCode,easy,trees,Developer|AI/ML,,NeetCode 150
+lc-subtree-of-another-tree,Subtree of Another Tree,https://leetcode.com/problems/subtree-of-another-tree/,LeetCode,easy,trees,Developer|AI/ML,,NeetCode 150
+lc-climbing-stairs,Climbing Stairs,https://leetcode.com/problems/climbing-stairs/,LeetCode,easy,dynamic-programming|math,Developer|AI/ML,,NeetCode 150
+lc-min-cost-climbing-stairs,Min Cost Climbing Stairs,https://leetcode.com/problems/min-cost-climbing-stairs/,LeetCode,easy,dynamic-programming,Developer|AI/ML,,NeetCode 150
+lc-number-of-1-bits,Number of 1 Bits,https://leetcode.com/problems/number-of-1-bits/,LeetCode,easy,math,Developer|AI/ML,,NeetCode 150
+lc-counting-bits,Counting Bits,https://leetcode.com/problems/counting-bits/,LeetCode,easy,math|dynamic-programming,Developer|AI/ML,,NeetCode 150
+lc-reverse-bits,Reverse Bits,https://leetcode.com/problems/reverse-bits/,LeetCode,easy,math,Developer|AI/ML,,NeetCode 150
+lc-missing-number,Missing Number,https://leetcode.com/problems/missing-number/,LeetCode,easy,arrays|math,Developer|AI/ML,,NeetCode 150
+lc-single-number,Single Number,https://leetcode.com/problems/single-number/,LeetCode,easy,arrays|math,Developer|AI/ML,,NeetCode 150
+lc-happy-number,Happy Number,https://leetcode.com/problems/happy-number/,LeetCode,easy,math|hashing,Developer|AI/ML,,NeetCode 150
+lc-plus-one,Plus One,https://leetcode.com/problems/plus-one/,LeetCode,easy,arrays|math,Developer|AI/ML,,NeetCode 150
+lc-flood-fill,Flood Fill,https://leetcode.com/problems/flood-fill/,LeetCode,easy,graphs|arrays,Developer|AI/ML,,Grind 75
+lc-first-bad-version,First Bad Version,https://leetcode.com/problems/first-bad-version/,LeetCode,easy,binary-search,Developer|AI/ML,,Grind 75
+lc-ransom-note,Ransom Note,https://leetcode.com/problems/ransom-note/,LeetCode,easy,strings|hashing,Developer|AI/ML,,Grind 75
+lc-implement-queue-using-stacks,Implement Queue using Stacks,https://leetcode.com/problems/implement-queue-using-stacks/,LeetCode,easy,stack,Developer|AI/ML,,Grind 75
+lc-majority-element,Majority Element,https://leetcode.com/problems/majority-element/,LeetCode,easy,arrays|hashing,Developer|AI/ML,,Grind 75
