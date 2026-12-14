@@ -20,4 +20,8 @@ export default {
   'p19.open': 'Open problem',
   'p19.tick': 'Mark {title} as solved',
   'p19.loadFail': 'Could not load the problems',
+  'p19.next.title': 'Practice next',
+  'p19.next.weak': 'Coding problems on the topics where your answers were weakest. They open on LeetCode or Codeforces.',
+  'p19.next.role': 'Common coding problems for your role. They open on LeetCode or Codeforces.',
+  'p19.next.all': 'All PrepQuest problems',
 };
