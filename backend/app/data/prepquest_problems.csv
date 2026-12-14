@@ -29,3 +29,66 @@ lc-first-bad-version,First Bad Version,https://leetcode.com/problems/first-bad-v
 lc-ransom-note,Ransom Note,https://leetcode.com/problems/ransom-note/,LeetCode,easy,strings|hashing,Developer|AI/ML,,Grind 75
 lc-implement-queue-using-stacks,Implement Queue using Stacks,https://leetcode.com/problems/implement-queue-using-stacks/,LeetCode,easy,stack,Developer|AI/ML,,Grind 75
 lc-majority-element,Majority Element,https://leetcode.com/problems/majority-element/,LeetCode,easy,arrays|hashing,Developer|AI/ML,,Grind 75
+lc-big-countries,Big Countries,https://leetcode.com/problems/big-countries/,LeetCode,easy,sql,Developer|Data Analyst|AI/ML,,LeetCode SQL 50
+lc-rising-temperature,Rising Temperature,https://leetcode.com/problems/rising-temperature/,LeetCode,easy,sql,Developer|Data Analyst|AI/ML,,LeetCode SQL 50
+lc-employee-bonus,Employee Bonus,https://leetcode.com/problems/employee-bonus/,LeetCode,easy,sql,Developer|Data Analyst|AI/ML,,LeetCode SQL 50
+lc-group-anagrams,Group Anagrams,https://leetcode.com/problems/group-anagrams/,LeetCode,medium,strings|hashing,Developer|AI/ML,,NeetCode 150
+lc-top-k-frequent-elements,Top K Frequent Elements,https://leetcode.com/problems/top-k-frequent-elements/,LeetCode,medium,arrays|hashing|sorting,Developer|AI/ML,,NeetCode 150
+lc-product-of-array-except-self,Product of Array Except Self,https://leetcode.com/problems/product-of-array-except-self/,LeetCode,medium,arrays,Developer|AI/ML,,NeetCode 150
+lc-longest-consecutive-sequence,Longest Consecutive Sequence,https://leetcode.com/problems/longest-consecutive-sequence/,LeetCode,medium,arrays|hashing,Developer|AI/ML,,NeetCode 150
+lc-3sum,3Sum,https://leetcode.com/problems/3sum/,LeetCode,medium,arrays|two-pointers|sorting,Developer|AI/ML,,NeetCode 150
+lc-container-with-most-water,Container With Most Water,https://leetcode.com/problems/container-with-most-water/,LeetCode,medium,arrays|two-pointers|greedy,Developer|AI/ML,,NeetCode 150
+lc-longest-substring-without-repeating-characters,Longest Substring Without Repeating Characters,https://leetcode.com/problems/longest-substring-without-repeating-characters/,LeetCode,medium,strings|sliding-window|hashing,Developer|AI/ML,,NeetCode 150
+lc-longest-repeating-character-replacement,Longest Repeating Character Replacement,https://leetcode.com/problems/longest-repeating-character-replacement/,LeetCode,medium,strings|sliding-window,Developer|AI/ML,,NeetCode 150
+lc-min-stack,Min Stack,https://leetcode.com/problems/min-stack/,LeetCode,medium,stack,Developer|AI/ML,,NeetCode 150
+lc-daily-temperatures,Daily Temperatures,https://leetcode.com/problems/daily-temperatures/,LeetCode,medium,stack|arrays,Developer|AI/ML,,NeetCode 150
+lc-evaluate-reverse-polish-notation,Evaluate Reverse Polish Notation,https://leetcode.com/problems/evaluate-reverse-polish-notation/,LeetCode,medium,stack|math,Developer|AI/ML,,NeetCode 150
+lc-search-in-rotated-sorted-array,Search in Rotated Sorted Array,https://leetcode.com/problems/search-in-rotated-sorted-array/,LeetCode,medium,binary-search|arrays,Developer|AI/ML,,NeetCode 150
+lc-find-minimum-in-rotated-sorted-array,Find Minimum in Rotated Sorted Array,https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/,LeetCode,medium,binary-search|arrays,Developer|AI/ML,,NeetCode 150
+lc-koko-eating-bananas,Koko Eating Bananas,https://leetcode.com/problems/koko-eating-bananas/,LeetCode,medium,binary-search,Developer|AI/ML,,NeetCode 150
+lc-reorder-list,Reorder List,https://leetcode.com/problems/reorder-list/,LeetCode,medium,linked-list|two-pointers,Developer|AI/ML,,NeetCode 150
+lc-remove-nth-node-from-end-of-list,Remove Nth Node From End of List,https://leetcode.com/problems/remove-nth-node-from-end-of-list/,LeetCode,medium,linked-list|two-pointers,Developer|AI/ML,,NeetCode 150
+lc-lru-cache,LRU Cache,https://leetcode.com/problems/lru-cache/,LeetCode,medium,linked-list|hashing,Developer|AI/ML,,NeetCode 150
+lc-binary-tree-level-order-traversal,Binary Tree Level Order Traversal,https://leetcode.com/problems/binary-tree-level-order-traversal/,LeetCode,medium,trees,Developer|AI/ML,,NeetCode 150
+lc-validate-binary-search-tree,Validate Binary Search Tree,https://leetcode.com/problems/validate-binary-search-tree/,LeetCode,medium,trees,Developer|AI/ML,,NeetCode 150
+lc-number-of-islands,Number of Islands,https://leetcode.com/problems/number-of-islands/,LeetCode,medium,graphs|arrays,Developer|AI/ML,,NeetCode 150
+lc-clone-graph,Clone Graph,https://leetcode.com/problems/clone-graph/,LeetCode,medium,graphs|hashing,Developer|AI/ML,,NeetCode 150
+lc-course-schedule,Course Schedule,https://leetcode.com/problems/course-schedule/,LeetCode,medium,graphs,Developer|AI/ML,,NeetCode 150
+lc-coin-change,Coin Change,https://leetcode.com/problems/coin-change/,LeetCode,medium,dynamic-programming,Developer|AI/ML,,NeetCode 150
+lc-longest-increasing-subsequence,Longest Increasing Subsequence,https://leetcode.com/problems/longest-increasing-subsequence/,LeetCode,medium,dynamic-programming|binary-search,Developer|AI/ML,,NeetCode 150
+lc-word-break,Word Break,https://leetcode.com/problems/word-break/,LeetCode,medium,dynamic-programming|strings|hashing,Developer|AI/ML,,NeetCode 150
+lc-jump-game,Jump Game,https://leetcode.com/problems/jump-game/,LeetCode,medium,greedy|arrays,Developer|AI/ML,,NeetCode 150
+lc-merge-intervals,Merge Intervals,https://leetcode.com/problems/merge-intervals/,LeetCode,medium,sorting|arrays,Developer|AI/ML,,NeetCode 150
+lc-second-highest-salary,Second Highest Salary,https://leetcode.com/problems/second-highest-salary/,LeetCode,medium,sql,Developer|Data Analyst|AI/ML,,LeetCode SQL 50
+lc-consecutive-numbers,Consecutive Numbers,https://leetcode.com/problems/consecutive-numbers/,LeetCode,medium,sql,Developer|Data Analyst|AI/ML,,LeetCode SQL 50
+lc-managers-with-at-least-5-direct-reports,Managers with at Least 5 Direct Reports,https://leetcode.com/problems/managers-with-at-least-5-direct-reports/,LeetCode,medium,sql,Developer|Data Analyst|AI/ML,,LeetCode SQL 50
+lc-median-of-two-sorted-arrays,Median of Two Sorted Arrays,https://leetcode.com/problems/median-of-two-sorted-arrays/,LeetCode,hard,binary-search|arrays,Developer|AI/ML,,NeetCode 150
+lc-trapping-rain-water,Trapping Rain Water,https://leetcode.com/problems/trapping-rain-water/,LeetCode,hard,arrays|two-pointers|stack,Developer|AI/ML,,NeetCode 150
+lc-sliding-window-maximum,Sliding Window Maximum,https://leetcode.com/problems/sliding-window-maximum/,LeetCode,hard,sliding-window|arrays,Developer|AI/ML,,NeetCode 150
+lc-minimum-window-substring,Minimum Window Substring,https://leetcode.com/problems/minimum-window-substring/,LeetCode,hard,strings|sliding-window|hashing,Developer|AI/ML,,NeetCode 150
+lc-largest-rectangle-in-histogram,Largest Rectangle in Histogram,https://leetcode.com/problems/largest-rectangle-in-histogram/,LeetCode,hard,stack|arrays,Developer|AI/ML,,NeetCode 150
+lc-merge-k-sorted-lists,Merge k Sorted Lists,https://leetcode.com/problems/merge-k-sorted-lists/,LeetCode,hard,linked-list|sorting,Developer|AI/ML,,NeetCode 150
+lc-reverse-nodes-in-k-group,Reverse Nodes in k-Group,https://leetcode.com/problems/reverse-nodes-in-k-group/,LeetCode,hard,linked-list,Developer|AI/ML,,NeetCode 150
+lc-binary-tree-maximum-path-sum,Binary Tree Maximum Path Sum,https://leetcode.com/problems/binary-tree-maximum-path-sum/,LeetCode,hard,trees|dynamic-programming,Developer|AI/ML,,NeetCode 150
+lc-serialize-and-deserialize-binary-tree,Serialize and Deserialize Binary Tree,https://leetcode.com/problems/serialize-and-deserialize-binary-tree/,LeetCode,hard,trees|strings,Developer|AI/ML,,NeetCode 150
+lc-word-search-ii,Word Search II,https://leetcode.com/problems/word-search-ii/,LeetCode,hard,strings|trees,Developer|AI/ML,,NeetCode 150
+lc-find-median-from-data-stream,Find Median from Data Stream,https://leetcode.com/problems/find-median-from-data-stream/,LeetCode,hard,sorting,Developer|AI/ML,,NeetCode 150
+lc-n-queens,N-Queens,https://leetcode.com/problems/n-queens/,LeetCode,hard,arrays,Developer|AI/ML,,NeetCode 150
+lc-word-ladder,Word Ladder,https://leetcode.com/problems/word-ladder/,LeetCode,hard,graphs|strings|hashing,Developer|AI/ML,,NeetCode 150
+lc-reconstruct-itinerary,Reconstruct Itinerary,https://leetcode.com/problems/reconstruct-itinerary/,LeetCode,hard,graphs,Developer|AI/ML,,NeetCode 150
+lc-swim-in-rising-water,Swim in Rising Water,https://leetcode.com/problems/swim-in-rising-water/,LeetCode,hard,graphs|binary-search,Developer|AI/ML,,NeetCode 150
+lc-longest-increasing-path-in-a-matrix,Longest Increasing Path in a Matrix,https://leetcode.com/problems/longest-increasing-path-in-a-matrix/,LeetCode,hard,dynamic-programming|graphs,Developer|AI/ML,,NeetCode 150
+lc-distinct-subsequences,Distinct Subsequences,https://leetcode.com/problems/distinct-subsequences/,LeetCode,hard,dynamic-programming|strings,Developer|AI/ML,,NeetCode 150
+lc-burst-balloons,Burst Balloons,https://leetcode.com/problems/burst-balloons/,LeetCode,hard,dynamic-programming,Developer|AI/ML,,NeetCode 150
+lc-regular-expression-matching,Regular Expression Matching,https://leetcode.com/problems/regular-expression-matching/,LeetCode,hard,dynamic-programming|strings,Developer|AI/ML,,NeetCode 150
+lc-minimum-interval-to-include-each-query,Minimum Interval to Include Each Query,https://leetcode.com/problems/minimum-interval-to-include-each-query/,LeetCode,hard,sorting|binary-search,Developer|AI/ML,,NeetCode 150
+lc-candy,Candy,https://leetcode.com/problems/candy/,LeetCode,hard,greedy|arrays,Developer|AI/ML,,LeetCode Top Interview 150
+lc-text-justification,Text Justification,https://leetcode.com/problems/text-justification/,LeetCode,hard,strings,Developer|AI/ML,,LeetCode Top Interview 150
+lc-basic-calculator,Basic Calculator,https://leetcode.com/problems/basic-calculator/,LeetCode,hard,stack|math|strings,Developer|AI/ML,,LeetCode Top Interview 150
+lc-substring-with-concatenation-of-all-words,Substring with Concatenation of All Words,https://leetcode.com/problems/substring-with-concatenation-of-all-words/,LeetCode,hard,strings|sliding-window|hashing,Developer|AI/ML,,LeetCode Top Interview 150
+lc-ipo,IPO,https://leetcode.com/problems/ipo/,LeetCode,hard,greedy|sorting,Developer|AI/ML,,LeetCode Top Interview 150
+lc-max-points-on-a-line,Max Points on a Line,https://leetcode.com/problems/max-points-on-a-line/,LeetCode,hard,math|hashing,Developer|AI/ML,,LeetCode Top Interview 150
+lc-best-time-to-buy-and-sell-stock-iii,Best Time to Buy and Sell Stock III,https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iii/,LeetCode,hard,dynamic-programming|arrays,Developer|AI/ML,,LeetCode Top Interview 150
+lc-first-missing-positive,First Missing Positive,https://leetcode.com/problems/first-missing-positive/,LeetCode,hard,arrays|hashing,Developer|AI/ML,,LeetCode Top 100 Liked
+lc-department-top-three-salaries,Department Top Three Salaries,https://leetcode.com/problems/department-top-three-salaries/,LeetCode,hard,sql,Developer|Data Analyst|AI/ML,,LeetCode SQL 50
+lc-trips-and-users,Trips and Users,https://leetcode.com/problems/trips-and-users/,LeetCode,hard,sql,Developer|Data Analyst|AI/ML,,LeetCode Database
