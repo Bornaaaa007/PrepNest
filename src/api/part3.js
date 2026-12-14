@@ -292,7 +292,7 @@ export async function createInterview(
   // Fetch GitHub project questions, GitHub profile analysis,
   // and bank questions in parallel.
   const [github, bankQuestions, githubProfile] = await Promise.all([
-    waitAtMost(fetchGithubQuestions(user.prep, 1, 120000), 25000),
+   waitAtMost(fetchGithubQuestions(user.prep, 1, 120000), 60000),
     fetchBankQuestions(user.prep, cv, bankRequestCount(minutes)),
     fetchGithubProfile(user.prep?.github),
   ]);
