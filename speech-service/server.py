@@ -1,7 +1,8 @@
 """PrepNest speech service: speech-to-text and the interviewer voice. Deployed on Modal (modal_app.py), CPU only.
 
     GET  /health                      -> {"ok": true, "models": {...}}
-    POST /transcribe  (multipart: audio, language=en|bn)
+    POST /transcribe  (multipart: audio, language=en|bn, optional prompt = a spelling hint for Whisper, such as
+                       "Topics: JWT, token, header." built by the backend from the question's keywords)
                                       -> {"text", "words": [{"word","start","end"}], "duration", "language", "quality", "seconds"}
     GET  /tts?text=...&lang=en|bn     -> audio/mpeg, cached on disk per (voice, rate, text)
 
@@ -30,6 +31,7 @@ import tts
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_TTS_CHARS = 600
+MAX_PROMPT_CHARS = 400  # stt.py also caps it in tokens; this only bounds what is read from the request
 TOKEN = os.getenv("STT_TOKEN", "").strip()
 CACHE_DIR = os.getenv("TTS_CACHE_DIR", "/tmp/tts-cache")  # a Modal Volume in production, so the cache survives restarts
 os.makedirs(CACHE_DIR, exist_ok=True)
@@ -69,15 +71,17 @@ async def health():
     return {"ok": True, "service": "prepnest-speech", "models": _loaded}
 
 
-def _run(path: str, language: str) -> dict:
+def _run(path: str, language: str, prompt: str) -> dict:
     with _stt_lock:
-        return stt.transcribe(path, language)
+        # without a prompt the call is exactly the one older backends made
+        return stt.transcribe(path, language, prompt=prompt) if prompt else stt.transcribe(path, language)
 
 
 @app.post("/transcribe")
 async def transcribe(
     audio: UploadFile = File(...),
     language: str = Form("en"),
+    prompt: str = Form(""),
     authorization: str | None = Header(None),
 ):
     if TOKEN and authorization != f"Bearer {TOKEN}":
@@ -96,7 +100,7 @@ async def transcribe(
         with os.fdopen(fd, "wb") as f:
             f.write(data)
         try:
-            result = await asyncio.to_thread(_run, path, language)
+            result = await asyncio.to_thread(_run, path, language, prompt.strip()[:MAX_PROMPT_CHARS])
         except Exception as e:  # unreadable or corrupt audio
             log(f"cannot decode {len(data)}B {suffix}: {type(e).__name__}: {e}")
             raise HTTPException(415, "Could not read this audio clip.") from e
@@ -107,6 +111,7 @@ async def transcribe(
             pass
     result["seconds"] = round(time.time() - started, 2)
     log(f"{language} {result['duration']}s -> {len(result['words'])} words in {result['seconds']}s "
+        f"prompt={'yes' if prompt.strip() else 'no'} "
         f"quality={result['quality']} \"{result['text'][:80]}\"")
     return result
 

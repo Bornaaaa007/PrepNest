@@ -184,3 +184,73 @@ def test_a_looping_bangla_piece_is_decoded_again_in_halves(monkeypatch):
     assert r["quality"]["loops"] == 1 and r["quality"]["resplit"] == 1
     assert [w["word"] for w in r["words"]] == ["ডকার", "ডিপ্লয়", "ডকার", "ডিপ্লয়"]
     assert r["words"][2]["start"] > 5.0  # second half shifted to its place in the clip
+
+
+# ---- per-question hint prompt
+
+def test_prompt_is_passed_to_the_model(client, monkeypatch):
+    seen = {}
+
+    def fake_transcribe(path, language, prompt=None):
+        seen["prompt"] = prompt
+        return {"text": "", "words": [], "duration": 1.0, "language": language, "quality": {}}
+
+    monkeypatch.setattr(stt, "transcribe", fake_transcribe)
+    r = client.post("/transcribe", files={"audio": ("a.webm", b"1", "audio/webm")},
+                    data={"language": "en", "prompt": "  Topics: JWT, token.  "})
+    assert r.status_code == 200 and seen["prompt"] == "Topics: JWT, token."
+
+
+def test_requests_without_a_prompt_call_transcribe_as_before(client, monkeypatch):
+    # old backends send no prompt; the call is then exactly transcribe(path, language)
+    monkeypatch.setattr(stt, "transcribe", lambda p, l: {"text": "ok", "words": [], "duration": 0, "language": l, "quality": {}})
+    r = client.post("/transcribe", files={"audio": ("a.webm", b"1", "audio/webm")}, data={"language": "bn"})
+    assert r.status_code == 200 and r.json()["text"] == "ok"
+
+
+class _Tok:
+    def encode(self, text, add_special_tokens=False):
+        return type("E", (), {"ids": text.split()})()  # one token per word
+
+
+class _HintSeg:
+    def __init__(self):
+        self.temperature, self.tokens, self.no_speech_prob, self.avg_logprob = 0.0, [1, 2], 0.0, -0.1
+        self.words = [type("W", (), {"word": " JWT", "start": 0.1, "end": 0.5})()]
+
+
+class _HintModel:
+    hf_tokenizer = _Tok()
+
+    def __init__(self):
+        self.calls = []
+
+    def transcribe(self, audio, **kw):
+        self.calls.append(kw)
+        return [_HintSeg()], None
+
+
+def test_fit_prompt_trims_to_the_token_limit(monkeypatch):
+    monkeypatch.setitem(stt.PROMPT_MAX_TOKENS, "bn", 3)
+    assert stt.fit_prompt(_HintModel(), "a b c d e", "bn") == ("a b c", 3)
+    assert stt.fit_prompt(_HintModel(), "a b", "bn") == ("a b", 2)
+    assert stt.fit_prompt(_HintModel(), "", "bn") == (None, 0)
+
+
+def test_bangla_pieces_shrink_to_leave_room_for_the_prompt():
+    assert stt._bn_piece_limits(0) == (stt.BN_CHUNK_TARGET, stt.BN_CHUNK_MAX)
+    target, longest = stt._bn_piece_limits(40)
+    assert target < stt.BN_CHUNK_TARGET and longest < stt.BN_CHUNK_MAX
+
+
+def test_decode_uses_the_hint_as_hotwords_and_keeps_the_token_budget():
+    m, stats = _HintModel(), {"dropped_segments": 0, "retried_segments": 0, "loops": 0}
+    audio = np.zeros(SR * 20, dtype=np.float32)
+    stt._decode(m, audio, 0, 15, "bn", 1, stats, "আমি JWT নিয়ে", 30)
+    kw = m.calls[-1]
+    assert kw["hotwords"] == "আমি JWT নিয়ে" and kw["initial_prompt"] is None
+    assert kw["max_new_tokens"] + 30 + 6 <= 440  # prompt + output fit in Whisper's 448-token window
+    stt._decode(m, audio, 0, 5, "en", 5, stats, "Topics: JWT.", 5)
+    assert m.calls[-1]["hotwords"] == "Topics: JWT." and m.calls[-1]["initial_prompt"] == stt.EN_FILLERS
+    stt._decode(m, audio, 0, 5, "en", 5, stats)  # no hint: the fixed prompt, as before
+    assert m.calls[-1]["hotwords"] is None and m.calls[-1]["initial_prompt"] == stt.EN_PROMPT
