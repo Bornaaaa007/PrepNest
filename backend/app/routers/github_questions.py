@@ -1,13 +1,8 @@
 """
 PrepNest GitHub interview questions router.
 
-Preserves the original server.py functionality:
-- GitHub repository discovery and source analysis
-- Gemini question generation
-- English and Bangla questions and model answers
-- Supabase authentication and persistence
-- 24-hour sync and unchanged-repository reuse
-- In-memory fallback when database authentication is unavailable
+- POST /github/sync: read the user's repos and save their digests in Supabase
+- POST /interview-questions: ask Gemini using the saved digests (no GitHub calls)
 """
 import asyncio
 import json
@@ -79,23 +74,17 @@ SKIP = re.compile(
     r"\.min\.|(^|/)\.env"
 )
 
-memory: dict = {}
-# One background task per (username, role, token). It is not tied to the HTTP request,
-# so a browser abort, reload or timeout does not cancel the generation.
-tasks: dict = {}
-
-# Short-lived cache for the fallback question, so one slow failure is not retried on every click.
-FALLBACK_TTL = 300
-fallbacks: dict = {}
-
 GEMINI_TIMEOUT = 60
 
 
 class InterviewBody(BaseModel):
-    profile: str
     role: str = ""
     level: str = "fresher"
     count: int = Field(1, ge=1, le=8)
+
+
+class GithubSyncBody(BaseModel):
+    profile: str
 
 
 # ---------- Database (Supabase REST)
@@ -185,8 +174,7 @@ async def get_account(client, user_id):
     return rows[0] if rows else None
 
 
-async def load_saved(client, account):
-    """Load latest ready digest for each selected repository and its questions."""
+async def load_saved_digests(client, account):
     repos = await db(
         client,
         "GET",
@@ -198,7 +186,7 @@ async def load_saved(client, account):
     )
 
     if not repos:
-        return None
+        return []
 
     by_id = {repo["id"]: repo for repo in repos}
 
@@ -209,58 +197,34 @@ async def load_saved(client, account):
         {
             "repo_id": f"in.({','.join(map(str, by_id))})",
             "status": "eq.ready",
-            "select": "id,repo_id,repo_pushed_at",
+            "select": "id,repo_id,repo_pushed_at,digest_text,model",
             "order": "id.desc",
         },
     )
 
     latest = {}
+
     for digest in digests:
         latest.setdefault(digest["repo_id"], digest)
 
-    if not latest:
-        return None
+    saved = []
 
-    digest_repo = {
-        digest["id"]: by_id[digest["repo_id"]]["name"]
-        for digest in latest.values()
-    }
+    for repo_id, digest in latest.items():
+        try:
+            info = json.loads(digest["digest_text"])
+        except (ValueError, TypeError):
+            continue
 
-    rows = await db(
-        client,
-        "GET",
-        "project_questions",
-        {"digest_id": f"in.({','.join(map(str, digest_repo))})"},
-    )
+        if not isinstance(info, dict):
+            continue
 
-    questions = [
-        {
-            **(row["key_points"] or {}),
-            "db_id": row["id"],
-            "question_en": row["question"],
-            "repo": digest_repo[row["digest_id"]],
-        }
-        for row in rows
-    ]
+        info["repo"] = by_id[repo_id]["name"]
+        info["description"] = by_id[repo_id].get("description") or ""
+        info["language"] = by_id[repo_id].get("language")
 
-    pushed = {
-        by_id[repo_id]["github_repo_id"]: digest["repo_pushed_at"]
-        for repo_id, digest in latest.items()
-    }
+        saved.append(info)
 
-    return {"questions": questions, "pushed": pushed} if questions else None
-
-
-def unchanged(saved, repos):
-    def when(value):
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
-
-    return all(
-        repo["id"] in saved["pushed"]
-        and when(saved["pushed"][repo["id"]]) == when(repo["pushed_at"])
-        for repo in repos
-    )
-
+    return saved
 
 async def set_account(client, user_id, username, **fields):
     row = {
@@ -753,73 +717,41 @@ def fallback_question(repo):
     }
 
 
-# ---------- Question generation and persistence
+# ---------- Sync and question generation
 
 
-async def generate(client, username, role):
-    repos = await list_repos(client, username)
-    infos = await asyncio.gather(
-        *[read_repo(client, repo) for repo in repos]
-    )
-    questions, model = await ask_gemini(client, role, infos)
-    return repos, infos, questions, model
-
-
-async def questions_from_db(client, user_id, username, role):
+async def sync_repos(client, user_id, username):
+    """Read the repos from GitHub and save their digests. Skips if synced recently."""
     account = await get_account(client, user_id)
-    saved = None
 
-    if account and account["username"] == username:
-        saved = await load_saved(client, account)
-
-    if saved:
-        synced = account.get("last_synced_at")
-
-        if synced and (
-            datetime.now(timezone.utc)
-            - datetime.fromisoformat(synced.replace("Z", "+00:00"))
-        ) < timedelta(hours=CHECK_HOURS):
-            return saved["questions"]
-
-        try:
-            if unchanged(saved, await list_repos(client, username)):
-                await set_account(
-                    client,
-                    user_id,
-                    username,
-                    last_synced_at=now(),
-                )
-                return saved["questions"]
-
-        except HTTPException:
-            return saved["questions"]
-
-    cached = cached_fallback(username, role)
-
-    if cached:
-        return cached
-
-    if not GEMINI_KEY:
-        raise HTTPException(
-            500,
-            "Server is missing GEMINI_API_KEY.",
-        )
+    if (
+        account
+        and account["username"] == username
+        and account.get("sync_status") == "ok"
+        and account.get("last_synced_at")
+        and datetime.now(timezone.utc)
+        - datetime.fromisoformat(account["last_synced_at"].replace("Z", "+00:00"))
+        < timedelta(hours=CHECK_HOURS)
+    ):
+        saved = await load_saved_digests(client, account)
+        if saved:
+            return len(saved)
 
     account = await set_account(
-        client,
-        user_id,
-        username,
-        sync_status="syncing",
-        sync_error=None,
+        client, user_id, username, sync_status="syncing", sync_error=None
     )
 
     try:
-        repos, infos, questions, model = await generate(
-            client,
-            username,
-            role,
-        )
-        await save(client, account, repos, infos, questions, model)
+        repos = await list_repos(client, username)
+        infos = await asyncio.gather(*[read_repo(client, repo) for repo in repos])
+
+        # Do not save a repo we could not read.
+        readable = [(r, i) for r, i in zip(repos, infos) if i["files_read"]]
+        if not readable:
+            raise HTTPException(502, "Could not read any repository files.")
+
+        repos, infos = zip(*readable)
+        await save(client, account, repos, infos, [], "")
 
     except Exception as error:
         await set_account(
@@ -829,18 +761,6 @@ async def questions_from_db(client, user_id, username, role):
             sync_status="failed",
             sync_error=str(error)[:500],
         )
-
-        if saved:
-            return saved["questions"]
-
-        if isinstance(error, RuntimeError):
-            first_repo = (await list_repos(client, username))[0]["name"]
-            return remember_fallback(
-                username,
-                role,
-                [fallback_question(first_repo)],
-            )
-
         raise
 
     await set_account(
@@ -852,54 +772,44 @@ async def questions_from_db(client, user_id, username, role):
         last_synced_at=now(),
     )
 
+    return len(repos)
+
+
+async def questions_from_digests(client, user_id, role):
+    account = await get_account(client, user_id)
+    saved = await load_saved_digests(client, account) if account else []
+
+    if not saved:
+        return []
+
+    if not GEMINI_KEY:
+        raise HTTPException(500, "Server is missing GEMINI_API_KEY.")
+
+    try:
+        questions, _ = await ask_gemini(client, role, saved)
+    except RuntimeError:
+        return [fallback_question(saved[0]["repo"])]
+
+    names = [info["repo"] for info in saved]
+    for question in questions:
+        if question.get("repo") not in names:
+            question["repo"] = names[0]
+
     return questions
 
 
-def cached_fallback(username, role):
-    entry = fallbacks.get((username, role))
+def bearer_token(authorization):
+    if not has_db():
+        raise HTTPException(
+            503, "Server is missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY."
+        )
 
-    if entry and entry[0] > time.monotonic():
-        return entry[1]
+    token = authorization.removeprefix("Bearer ").strip()
 
-    return None
+    if not token:
+        raise HTTPException(401, "Sign in first.")
 
-
-def remember_fallback(username, role, questions):
-    fallbacks[(username, role)] = (
-        time.monotonic() + FALLBACK_TTL,
-        questions,
-    )
-
-    return questions
-
-
-async def questions_from_memory(client, username, role):
-    if (username, role) not in memory:
-        cached = cached_fallback(username, role)
-
-        if cached:
-            return cached
-
-        if not GEMINI_KEY:
-            raise HTTPException(
-                500,
-                "Server is missing GEMINI_API_KEY.",
-            )
-
-        try:
-            memory[(username, role)] = (
-                await generate(client, username, role)
-            )[2]
-
-        except RuntimeError:
-            first_repo = (await list_repos(client, username))[0]["name"]
-            return remember_fallback(
-                username,
-                role,
-                [fallback_question(first_repo)],
-            )
-
-    return memory[(username, role)]
+    return token
 
 
 # ---------- Routes
@@ -915,41 +825,24 @@ async def github_health():
     }
 
 
-async def compute_questions(username, role, token):
-    # Runs as a background task, so it owns its HTTP client.
-    async with httpx.AsyncClient(timeout=20) as client:
-        if token and has_db():
+@router.post("/github/sync")
+async def github_sync(
+    body: GithubSyncBody,
+    authorization: str = Header(""),
+):
+    token = bearer_token(authorization)
+    username = username_from(body.profile)
+
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
             user_id = await db_user_id(client, token)
-            return await questions_from_db(
-                client,
-                user_id,
-                username,
-                role,
-            )
+            count = await sync_repos(client, user_id, username)
 
-        return await questions_from_memory(client, username, role)
+    except httpx.HTTPError as error:
+        print("Request failed:", error)
+        raise HTTPException(502, "Could not reach the database or GitHub.")
 
-
-def get_task(username, role, token):
-    key = (username, role, token)
-    task = tasks.get(key)
-
-    if task and not task.done():
-        return task
-
-    task = asyncio.create_task(compute_questions(username, role, token))
-
-    def finished(done):
-        if tasks.get(key) is done:
-            del tasks[key]
-
-        if not done.cancelled():
-            done.exception()  # mark it as retrieved so an aborted client does not log a warning
-
-    task.add_done_callback(finished)
-    tasks[key] = task
-
-    return task
+    return {"status": "ok", "repos": count}
 
 
 @router.post("/interview-questions")
@@ -957,31 +850,19 @@ async def interview_questions(
     body: InterviewBody,
     authorization: str = Header(""),
 ):
-    username = username_from(body.profile)
-    role = body.role.strip()[:80]
-    token = authorization.removeprefix("Bearer ").strip()
-
-    task = get_task(username, role, token)
+    token = bearer_token(authorization)
 
     try:
-        # shield: if this request is aborted, the task keeps running and fills the cache.
-        questions = await asyncio.shield(task)
+        async with httpx.AsyncClient(timeout=20) as client:
+            user_id = await db_user_id(client, token)
+            questions = await questions_from_digests(
+                client, user_id, body.role.strip()[:80]
+            )
 
     except httpx.HTTPError as error:
         print("Request failed:", error)
-        raise HTTPException(
-            502,
-            "Could not reach the database or GitHub.",
-        )
+        raise HTTPException(502, "Could not reach the database.")
 
-    picked = random.sample(
-        questions,
-        min(body.count, len(questions)),
-    )
+    picked = random.sample(questions, min(body.count, len(questions)))
 
-    return {
-        "questions": [
-            to_bank_shape(question)
-            for question in picked
-        ]
-    }
+    return {"questions": [to_bank_shape(question) for question in picked]}

@@ -98,8 +98,19 @@ export default function Onboarding() {
       readiness: sameGap ? old.readiness ?? null : null, // keep a finished basics quiz only while the gap and role are unchanged
     };
   };
-  const toLevel = async () => { const prep = buildPrep(); await update({ prep }); prewarmGithub(prep); setStep(4); }; // FR-3.1: saving updates level and fit
-  const toQuiz = async () => { const prep = buildPrep(); await update({ prep }); prewarmGithub(prep); nav('/readiness'); };
+   const toLevel = async () => {
+    const prep = buildPrep();
+    await update({ prep });
+    void prewarmGithub(prep);
+    setStep(4);
+  };
+
+  const toQuiz = async () => {
+    const prep = buildPrep();
+    await update({ prep });
+    void prewarmGithub(prep);
+    nav('/readiness');
+  };
   const finish = async (type) => {
     const u = await update({ prep: { ...(user.prep || buildPrep()) } });
     setUser(await earnCoins(u, 'profile', COIN_RULES.profile, 'Profile setup completed', 'profile')); // one-off coins (FR-9.3)

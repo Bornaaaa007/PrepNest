@@ -7,7 +7,7 @@ import { settleInvite } from './invites';
 import { basics, levelFor } from '../data/basics';
 import { INTERVIEW_PLAN, bankRequestCount, buildQuestions, common, plannedTotal, verifyPlan } from '../data/interviewBank';
 import { isCloudId } from '../lib/supabase';
-
+import { supabase } from '../lib/supabase';
 import { backendRole, candidateSkills, fetchBankQuestions, rememberAsked, toAppQuestion } from './interviewQuestions';
 
 import * as cloud from './cloud';
@@ -19,146 +19,116 @@ const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
 // ---- GitHub project questions (backend: src/backend/server.py).
 // Any failure returns [] so the interview still starts.
+
 const GITHUB_API = import.meta.env.VITE_GITHUB_API_URL;
+const githubSyncInflight = new Map();
 
-// One request per GitHub link + role at a time. The onboarding prewarm and the interview start share it,
-// so clicking next/skip repeatedly never starts a second generation.
-const githubInflight = new Map();
+async function getGithubAccessToken() {
+  const { data, error } = await supabase.auth.getSession();
 
-function fetchGithubQuestions(prep, count, timeoutMs) {
-  if (!GITHUB_API || !prep?.github) return Promise.resolve([]);
+  if (error) throw error;
 
-  const key = `${prep.github}|${prep.designation || ''}|${prep.level || 'fresher'}|${count}`;
-  let request = githubInflight.get(key);
-
-  if (!request) {
-    request = requestGithubQuestions(prep, count, timeoutMs).finally(() => githubInflight.delete(key));
-    githubInflight.set(key, request);
-  }
-
-  return request;
+  return data.session?.access_token || null;
 }
 
-// Waits for the shared request, but never longer than ms. The request itself keeps running in the background.
-const waitAtMost = (promise, ms) => Promise.race([promise, new Promise((r) => setTimeout(() => r([]), ms))]);
-
-async function requestGithubQuestions(prep, count, timeoutMs) {
-  console.log('[github] API =', GITHUB_API, '| link =', prep?.github);
-
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+async function requestGithubSync(prep) {
+  if (!GITHUB_API || !prep?.github) return null;
 
   try {
-    const res = await fetch(`${GITHUB_API.replace(/\/$/, '')}/interview-questions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: ctrl.signal,
-      body: JSON.stringify({
-        profile: prep.github,
-        role: prep.designation || '',
-        level: prep.level || 'fresher',
-        count,
-      }),
-    });
+    const token = await getGithubAccessToken();
 
-    console.log('[github] status', res.status);
-
-    if (!res.ok) {
-      console.log('[github] body', await res.text());
-      return [];
+    if (!token) {
+      console.log('[github sync] No Supabase session.');
+      return null;
     }
 
-    const data = await res.json();
-    console.log('[github] questions', data.questions);
-    return data.questions || [];
-  } catch (e) {
-    console.log('[github] failed', e);
-    return [];
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/**
- * Extracts a GitHub username from either:
- * - a username
- * - @username
- * - https://github.com/username
- */
-function getGithubUsername(value) {
-  if (!value?.trim()) return null;
-
-  const input = value.trim();
-
-  try {
-    const url = new URL(
-      input.startsWith('http') ? input : `https://${input}`
-    );
-
-    if (url.hostname.replace(/^www\./, '') === 'github.com') {
-      return url.pathname.split('/').filter(Boolean)[0] || null;
-    }
-  } catch {
-    // Treat it as a plain username below.
-  }
-
-  return input.replace(/^@/, '').replace(/\/$/, '');
-}
-
-/**
- * Analyses the candidate's GitHub profile using POST /profile/github.
- * Returns the GitHub profile analysis or null if the request fails.
- */
-async function fetchGithubProfile(githubLink) {
-  const username = getGithubUsername(githubLink);
-
-  if (!username) {
-    console.log('[github profile] No GitHub username provided.');
-    return null;
-  }
-
-  const api = import.meta.env.VITE_API_URL;
-
-  if (!api) {
-    console.log('[github profile] SKIPPED: VITE_API_URL is not set.');
-    return null;
-  }
-
-  try {
     const res = await fetch(
-      `${api.replace(/\/$/, '')}/profile/github`,
+      `${GITHUB_API.replace(/\/$/, '')}/github/sync`,
       {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ username }),
-        signal: AbortSignal.timeout(40000),
+        body: JSON.stringify({
+          profile: prep.github,
+        }),
+        signal: AbortSignal.timeout(120000),
       }
     );
 
-    console.log('[github profile] status', res.status);
-
     if (!res.ok) {
-      console.log('[github profile] failed:', await res.text());
+      console.error('[github sync] Failed:', await res.text());
       return null;
     }
 
-    const data = await res.json();
-
-    console.log('[github profile] analysis received:', data);
-
-    return data;
-  } catch (e) {
-    console.log('[github profile] request failed:', e);
+    return await res.json();
+  } catch (error) {
+    console.error('[github sync] Error:', error);
     return null;
   }
 }
 
-/** Call after the profile is saved: sends the GitHub link to the backend so it ingests the repos now and the interview start is fast. */
 export function prewarmGithub(prep) {
-  fetchGithubQuestions(prep, 1, 120000);
+  if (!GITHUB_API || !prep?.github) {
+    return Promise.resolve(null);
+  }
+
+  const key = prep.github.trim().toLowerCase();
+
+  if (githubSyncInflight.has(key)) {
+    return githubSyncInflight.get(key);
+  }
+
+  const request = requestGithubSync(prep).finally(() => {
+    githubSyncInflight.delete(key);
+  });
+
+  githubSyncInflight.set(key, request);
+
+  return request;
 }
+
+async function fetchSavedGithubQuestions(prep, count = 1) {
+  if (!GITHUB_API || !prep?.github) return [];
+
+  try {
+    const token = await getGithubAccessToken();
+
+    if (!token) return [];
+
+    const res = await fetch(
+      `${GITHUB_API.replace(/\/$/, '')}/interview-questions`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          role: prep.designation || '',
+          level: prep.level || 'fresher',
+          count,
+        }),
+        signal: AbortSignal.timeout(90000),
+      }
+    );
+
+    if (!res.ok) {
+      console.error('[github questions] Failed:', await res.text());
+      return [];
+    }
+
+    const data = await res.json();
+    return data.questions || [];
+  } catch (error) {
+    console.error('[github questions] Error:', error);
+    return [];
+  }
+}
+
+
+/** Call after the profile is saved: sends the GitHub link to the backend so it ingests the repos now and the interview start is fast. */
 
 const read = (k, f) => {
   try {
@@ -277,7 +247,11 @@ async function fetchFollowups(user, cv, bank, gh, minutes) {
   const names = (cv?.projects || '').split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
   const projects = [
     ...names.map((name) => cv.projectDetails?.find((p) => p.name === name) || { name }),
-    ...(gh?.repos || []).map((r) => ({ name: r.name, summary: r.description || '', tech: r.language ? [r.language] : [] })),
+    ...(gh?.repos || []).map((r) => ({
+  name: r.name,
+  summary: r.description || '',
+  tech: r.language ? [r.language] : [],
+})),
   ].slice(0, 12);
 
   try {
@@ -333,25 +307,20 @@ export async function createInterview(
 
   // Fetch GitHub project questions, GitHub profile analysis,
   // and bank questions in parallel.
-  const [github, bankQuestions, githubProfile] = await Promise.all([
-   waitAtMost(fetchGithubQuestions(user.prep, 1, 120000), 60000),
+   // Interview start only reads questions generated from saved repository digests.
+  // It does not fetch repositories or call the GitHub profile-analysis endpoint.
+  const [github, bankQuestions] = await Promise.all([
+    fetchGithubQuestions(user.prep, 1, 60000),
     fetchBankQuestions(user.prep, cv, bankRequestCount(minutes)),
-    fetchGithubProfile(user.prep?.github),
   ]);
 
-  // Save the GitHub analysis under this candidate's profile.
-  // The existing GitHub URL in user.prep.github remains unchanged.
-  if (githubProfile) {
-    await updateUser(user.id, {
-      prep: {
-        ...user.prep,
-        githubProfile,
-      },
-    });
-  }
-
-  const followups = await fetchFollowups(user, cv, bankQuestions, githubProfile, minutes);
-
+  const followups = await fetchFollowups(
+    user,
+    cv,
+    bankQuestions,
+    null,
+    minutes
+  );
   const questions = buildQuestions({
     followups,
     track,
