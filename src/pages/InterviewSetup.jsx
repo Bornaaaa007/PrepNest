@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DeviceCheck from '../components/DeviceCheck';
+import useNetwork from '../components/useNetwork';
+import { demoSwitchedOn, setDemoSwitch } from '../api/demoMode';
 import { Badge, Button, Field } from '../components/ui';
 import { createInterview, parseCv } from '../api/part3';
 import { findMajor } from '../data/catalog';
@@ -23,6 +25,8 @@ export default function InterviewSetup() {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [demo, setDemo] = useState(demoSwitchedOn); // offline demo mode (src/api/demoMode.js)
+  const network = useNetwork();
   const onDev = useCallback((d) => setDev(d), []);
 
   const pickCv = async (e) => {
@@ -61,6 +65,8 @@ export default function InterviewSetup() {
         <Field label={t('p2.int.lang')} as="select" value={s.lang} onChange={(e) => setS({ ...s, lang: e.target.value })}><option value="en">English</option><option value="bn">বাংলা</option></Field>
         <Field label={t('p2.int.len')} as="select" value={s.minutes} onChange={(e) => setS({ ...s, minutes: Number(e.target.value) })}>{[10, 15, 20].map((m) => <option key={m} value={m}>{t('p7.minutes', { n: m })}</option>)}</Field>
         <label className="check"><input type="checkbox" checked={s.subtitles} onChange={(e) => setS({ ...s, subtitles: e.target.checked })} /><span>{t('p2.int.subs')}</span></label>
+        <label className="check"><input type="checkbox" checked={demo} onChange={(e) => { setDemo(e.target.checked); setDemoSwitch(e.target.checked); }} /><span>{t('p20.demo.label')}</span></label>
+        {(demo || network === 'offline') && <p className="muted" role="status" style={{ margin: 0 }}>{network === 'offline' && !demo ? t('p20.demo.offline') : t('p20.demo.hint')}</p>}
       </div>
 
       <div className="panel">

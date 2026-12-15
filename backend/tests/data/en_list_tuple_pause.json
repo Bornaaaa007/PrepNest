@@ -1,0 +1,229 @@
+{
+"text": "Umm, so, I would use a list when the items change, uh, and it... Tuple when the data is fixed, for example a pair of coordinates. Basically tuples are also hashable, so you can use them as dictionary keys.",
+"words": [
+{
+"word": "Umm,",
+"start": 0.0,
+"end": 0.42
+},
+{
+"word": "so,",
+"start": 0.66,
+"end": 0.82
+},
+{
+"word": "I",
+"start": 1.1,
+"end": 1.2
+},
+{
+"word": "would",
+"start": 1.2,
+"end": 1.34
+},
+{
+"word": "use",
+"start": 1.34,
+"end": 1.52
+},
+{
+"word": "a",
+"start": 1.52,
+"end": 1.68
+},
+{
+"word": "list",
+"start": 1.68,
+"end": 1.86
+},
+{
+"word": "when",
+"start": 1.86,
+"end": 2.06
+},
+{
+"word": "the",
+"start": 2.06,
+"end": 2.18
+},
+{
+"word": "items",
+"start": 2.18,
+"end": 2.48
+},
+{
+"word": "change,",
+"start": 2.48,
+"end": 2.88
+},
+{
+"word": "uh,",
+"start": 3.24,
+"end": 3.38
+},
+{
+"word": "and",
+"start": 3.7,
+"end": 3.82
+},
+{
+"word": "it...",
+"start": 3.82,
+"end": 4.48
+},
+{
+"word": "Tuple",
+"start": 6.76,
+"end": 7.24
+},
+{
+"word": "when",
+"start": 7.24,
+"end": 7.42
+},
+{
+"word": "the",
+"start": 7.42,
+"end": 7.54
+},
+{
+"word": "data",
+"start": 7.54,
+"end": 7.74
+},
+{
+"word": "is",
+"start": 7.74,
+"end": 7.98
+},
+{
+"word": "fixed,",
+"start": 7.98,
+"end": 8.24
+},
+{
+"word": "for",
+"start": 8.58,
+"end": 8.7
+},
+{
+"word": "example",
+"start": 8.7,
+"end": 9.1
+},
+{
+"word": "a",
+"start": 9.1,
+"end": 9.34
+},
+{
+"word": "pair",
+"start": 9.34,
+"end": 9.48
+},
+{
+"word": "of",
+"start": 9.48,
+"end": 9.6
+},
+{
+"word": "coordinates.",
+"start": 9.6,
+"end": 10.1
+},
+{
+"word": "Basically",
+"start": 11.22,
+"end": 11.7
+},
+{
+"word": "tuples",
+"start": 11.7,
+"end": 12.18
+},
+{
+"word": "are",
+"start": 12.18,
+"end": 12.4
+},
+{
+"word": "also",
+"start": 12.4,
+"end": 12.64
+},
+{
+"word": "hashable,",
+"start": 12.64,
+"end": 13.2
+},
+{
+"word": "so",
+"start": 13.52,
+"end": 13.68
+},
+{
+"word": "you",
+"start": 13.68,
+"end": 13.8
+},
+{
+"word": "can",
+"start": 13.8,
+"end": 13.98
+},
+{
+"word": "use",
+"start": 13.98,
+"end": 14.22
+},
+{
+"word": "them",
+"start": 14.22,
+"end": 14.38
+},
+{
+"word": "as",
+"start": 14.38,
+"end": 14.56
+},
+{
+"word": "dictionary",
+"start": 14.56,
+"end": 14.96
+},
+{
+"word": "keys.",
+"start": 14.96,
+"end": 15.44
+}
+],
+"duration": 16.58,
+"language": "en",
+"silences": [
+[
+3.99,
+6.99
+],
+[
+8.31,
+8.64
+],
+[
+10.23,
+11.31
+],
+[
+13.26,
+13.56
+],
+[
+15.63,
+16.56
+]
+],
+"quality": {
+"speech_ratio": 0.6,
+"noisy": false,
+"dropped_segments": 0
+}
+}

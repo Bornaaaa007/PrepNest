@@ -1,67 +1,59 @@
-"""
-Real speech analysis for one answer: Whisper transcript plus speech metrics (words, pace, fillers, pauses).
+"""Speech analysis for one answer: transcript from the speech service plus speech metrics.
 
-Used by POST /session/{id}/answer. It never breaks the interview: if speech-to-text is switched off, not installed,
-or fails on a clip, analyse() returns None and the endpoint falls back to the fixed stub transcript. Every outcome
-prints one [stt] line in the backend terminal.
+Used by POST /session/{id}/answer through analysis.py. It never breaks the interview: if speech-to-text is
+switched off (STT_ENABLED=false), not configured (STT_URL empty), or the service fails, analyse() returns
+None and the answer falls back to the fixed stub transcript.
 
-Setup (once):  pip install -r requirements-ml.txt   and install ffmpeg (browsers record webm/opus, which needs it).
-Switch off:    STT_ENABLED=false in backend/.env
+Metrics (API contract, SpeechMetrics)
+  wpm               words / minutes from the first to the last word (null under 3 s or 3 words)
+  fillers           English and Bangla filler words (fillers.py)
+  pauses            silences over 2 s between the first and the last word. The speech service measures
+                    silences from the audio itself, because Whisper often stretches the word before a
+                    pause over the gap; word-timestamp gaps are the fallback.
+  longest_pause_sec longest silence or gap inside the answer
+  grammar_*         English only, LanguageTool public API (grammar.py); null for Bangla or when it fails
 """
-import asyncio
-import os
-import tempfile
-import threading
-import time
+from __future__ import annotations
 
 from .. import config
-from ..schemas import Pause, SpeechMetrics
+from ..logging_setup import get_logger
+from ..schemas import Pause, Question, SpeechMetrics
+from . import grammar, stt, stt_hints
 from .fillers import count_fillers
 
 PAUSE_SEC = 2.0  # the contract counts pauses longer than 2 seconds
-
-_lock = threading.Lock()
-_loaded = False
-_stt = None
-
-
-def log(*parts) -> None:
-    print("[stt]", *parts, flush=True)
-
-
-def _load():
-    """Import stt.py once. It loads the Whisper model when imported (the first run downloads about 460 MB)."""
-    global _loaded, _stt
-    with _lock:
-        if not _loaded:
-            _loaded = True
-            try:
-                started = time.time()
-                from . import stt  # noqa: WPS433 (heavy import on purpose, only when speech-to-text is on)
-
-                _stt = stt
-                log(f"Whisper ready (loaded in {time.time() - started:.1f}s)")
-            except Exception as e:  # missing packages, no internet for the first download, out of memory...
-                log(f"NOT AVAILABLE, answers will get the stub transcript: {type(e).__name__}: {e}")
-                log("fix: pip install -r requirements-ml.txt  (and install ffmpeg)")
-        return _stt
+log = get_logger("speech")
 
 
 def warmup() -> None:
-    """Called in a background thread at server start so the first answer is not slow."""
-    if config.STT_ENABLED:
-        _load()
+    """Logged once at server start."""
+    if not config.STT_ENABLED:
+        log.info("speech-to-text OFF (STT_ENABLED=false): answers get the stub transcript")
+    elif not config.STT_URL:
+        log.info("speech-to-text not configured (STT_URL empty): answers get the stub transcript")
     else:
-        log("OFF (STT_ENABLED=false): answers get the stub transcript")
+        log.info("speech-to-text via %s", config.STT_URL)
+
+
+def _inner_gaps(result: dict, words: list[dict]) -> list[tuple[float, float]]:
+    """Quiet stretches inside the answer (leading and trailing silence is not a pause)."""
+    if not words:
+        return []
+    first, last = words[0]["start"], words[-1]["end"]
+    silences = result.get("silences")
+    if silences is not None:
+        gaps = [(max(a, first), min(b, last)) for a, b in silences]
+    else:
+        gaps = [(words[i]["end"], words[i + 1]["start"]) for i in range(len(words) - 1)]
+    return [(a, b) for a, b in gaps if b > a]
 
 
 def metrics_from(result: dict, language: str) -> tuple[str, SpeechMetrics]:
-    """Turns stt.transcribe() output into the transcript text and the SpeechMetrics of the API contract."""
+    """Turns the speech service output into the transcript text and the SpeechMetrics of the API contract."""
     words = result.get("words") or []
     text = (result.get("text") or " ".join(w["word"] for w in words)).strip()
     word_count = len(words) or len(text.split())
-    gaps = [(words[i]["end"], words[i + 1]["start"]) for i in range(len(words) - 1)]
-    gaps = [(a, b) for a, b in gaps if b > a]
+    gaps = _inner_gaps(result, words)
     pauses = [Pause(start=round(a, 2), end=round(b, 2)) for a, b in gaps if b - a > PAUSE_SEC]
     longest = max((b - a for a, b in gaps), default=0.0)
     span = (words[-1]["end"] - words[0]["start"]) if words else 0.0
@@ -79,31 +71,34 @@ def metrics_from(result: dict, language: str) -> tuple[str, SpeechMetrics]:
     )
 
 
-async def analyse(data: bytes, filename: str | None, language: str) -> dict | None:
-    """Transcribe one uploaded clip. Returns {"transcript", "metrics"}, or None to use the stub transcript."""
-    if not config.STT_ENABLED:
-        return None
-    stt = await asyncio.to_thread(_load)
-    if stt is None:
-        return None
-    suffix = os.path.splitext(filename or "")[1] or ".webm"
-    fd, path = tempfile.mkstemp(suffix=suffix)
+async def analyse(data: bytes, filename: str | None, language: str, question: Question | None = None) -> dict | None:
+    """Transcribe one uploaded clip. Returns {"transcript", "metrics", "quality"}, or None to use the stub transcript.
+
+    question: the question being answered. Its keywords go to Whisper as a spelling hint, and tech words in the
+    transcript are written the standard way afterwards (stt_hints.py). Optional: without it nothing changes."""
     try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(data)
-        started = time.time()
-        result = await asyncio.to_thread(stt.transcribe, path, language)
+        prompt = stt_hints.hint_prompt(question, language) if question is not None else None
+    except Exception as e:  # noqa: BLE001  a hint must never cost the transcript
+        log.warning("no speech hint (%s: %s)", type(e).__name__, e)
+        prompt = None
+    try:
+        result = await stt.transcribe(data, filename or "answer.webm", language, prompt)
+        if result is None:
+            return None
         text, metrics = metrics_from(result, language)
-        log(
-            f"{language} {metrics.duration_sec}s audio -> {metrics.word_count} words in {time.time() - started:.1f}s "
-            f"| wpm={metrics.wpm} fillers={metrics.filler_count} pauses={metrics.pause_count} | \"{text[:90]}\""
-        )
-        return {"transcript": text, "metrics": metrics}
-    except Exception as e:  # unreadable audio (ffmpeg missing?), model error...
-        log(f"FAILED on this clip, using the stub transcript: {type(e).__name__}: {e}")
+        text = stt_hints.fix_terms(text, language, question)
+    except Exception as e:  # broken reply from the speech service: never break the interview, use the stub
+        log.warning("speech service reply could not be used (%s: %s): stub transcript", type(e).__name__, e)
         return None
-    finally:
-        try:
-            os.unlink(path)
-        except OSError:
-            pass
+    if metrics.word_count:
+        g = await grammar.check(text, language)
+        if g is not None:
+            metrics = metrics.model_copy(update={
+                "grammar_errors_per_100_words": g.per_100_words, "grammar_score": g.score, "grammar_tip": g.tip,
+            })
+    log.info(
+        "%s %.1fs -> %d words | wpm=%s fillers=%d pauses=%d longest=%.1fs grammar=%s | \"%s\"", language,
+        metrics.duration_sec, metrics.word_count, metrics.wpm, metrics.filler_count, metrics.pause_count,
+        metrics.longest_pause_sec, metrics.grammar_score, text[:90],
+    )
+    return {"transcript": text, "metrics": metrics, "quality": result.get("quality") or {}}

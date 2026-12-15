@@ -1,117 +1,92 @@
-import librosa
-from faster_whisper import WhisperModel
+"""Speech-to-text client: sends one answer clip to the speech service (STT_URL) and returns its JSON.
 
-# Loaded once when the server starts
-model = WhisperModel("small", device="cpu", compute_type="int8")
+The models (faster-whisper for English, BanglaASR for Bangla) run in speech-service/ on Modal, so this
+file only needs httpx. Nothing heavy is installed on Render or on a teammate's laptop.
 
-# Filler-first prompt so "umm/uh" are kept, plus tech words
-EN_PROMPT = ("Umm, uh, so, like... React, API, FastAPI, Supabase, database, SQL, PostgreSQL, "
-             "Redis, Python, OOP, Docker, LeetCode, base62, reads, writes, POST /shorten.")
+    result = await transcribe(audio_bytes, "answer.webm", "bn")
+    # {"text", "words": [{"word","start","end"}], "duration", "language", "silences", "quality"} or None
 
-# Bangla: Whisper small fine-tuned on Common Voice Bangla. Plain Whisper small
-# with language="bn" wrote Telugu/Hindi script on our recordings (0/20 tech terms);
-# this model caught 15/20. Loaded on first Bangla request, needs torch + transformers
-# (requirements-ml.txt).
-BN_MODEL_ID = "bangla-speech-processing/BanglaASR"
-# The fine-tune keeps Whisper small's architecture but its config lacks the
-# attention heads used for word timestamps, so borrow openai/whisper-small's.
-WHISPER_SMALL_ALIGNMENT_HEADS = [[5, 3], [5, 9], [8, 0], [8, 4], [8, 7], [8, 8],
-                                 [9, 0], [9, 7], [9, 9], [10, 5]]
-_bn_pipe = None
+None means "use the stub transcript": STT_URL is empty, the service is down, or it timed out.
+Modal answers a request that runs past 150 s with a 303 redirect to a result URL, so redirects are followed.
+"""
+from __future__ import annotations
 
+import asyncio
+import time
+from typing import Optional
 
-def transcribe(path: str, language: str = "en") -> dict:
-    """Speech to text with word timestamps. language: "en" or "bn"."""
-    if language == "bn":
-        return _transcribe_bn(path)
-    audio, _ = librosa.load(path, sr=16000)
-    segments, info = model.transcribe(
-        audio,
-        language="en",
-        word_timestamps=True,
-        vad_filter=False,  # keep silences so pauses can be measured
-        initial_prompt=EN_PROMPT,
-    )
-    words = [
-        {"word": w.word.strip(), "start": round(float(w.start), 2), "end": round(float(w.end), 2)}
-        for s in segments for w in s.words
-    ]
-    return {
-        "text": " ".join(x["word"] for x in words),
-        "words": words,
-        "duration": round(len(audio) / 16000, 2),
-        "language": "en",
-    }
+import httpx
+
+from .. import config
+from ..logging_setup import get_logger
+
+log = get_logger("stt")
+
+MIME = {".webm": "audio/webm", ".ogg": "audio/ogg", ".wav": "audio/wav", ".mp3": "audio/mpeg",
+        ".m4a": "audio/mp4", ".mp4": "audio/mp4"}
+
+_client: Optional[httpx.AsyncClient] = None
 
 
-def _get_bn_pipe():
-    global _bn_pipe
-    if _bn_pipe is None:
-        import torch
-        from transformers import WhisperForConditionalGeneration, WhisperProcessor, pipeline
-
-        bn_model = WhisperForConditionalGeneration.from_pretrained(BN_MODEL_ID)
-        bn_model.generation_config.alignment_heads = WHISPER_SMALL_ALIGNMENT_HEADS
-        processor = WhisperProcessor.from_pretrained(BN_MODEL_ID)
-        _bn_pipe = pipeline(
-            "automatic-speech-recognition",
-            model=bn_model,
-            tokenizer=processor.tokenizer,
-            feature_extractor=processor.feature_extractor,
-            chunk_length_s=30,
-            device=0 if torch.cuda.is_available() else -1,
-        )
-    return _bn_pipe
+def enabled() -> bool:
+    return bool(config.STT_ENABLED and config.STT_URL)
 
 
-def _run_bn(pipe, audio, **kwargs) -> dict:
-    # The pipeline consumes the input dict, so build a fresh one for every call.
+def _http() -> httpx.AsyncClient:
+    global _client
+    if _client is None:
+        headers = {"Authorization": f"Bearer {config.STT_TOKEN}"} if config.STT_TOKEN else {}
+        _client = httpx.AsyncClient(headers=headers, follow_redirects=True,
+                                    timeout=httpx.Timeout(config.STT_TIMEOUT_SEC, connect=10))
+    return _client
+
+
+async def transcribe(data: bytes, filename: str, language: str, prompt: Optional[str] = None) -> Optional[dict]:
+    """prompt: optional hint for Whisper (stt_hints.hint_prompt). A speech service older than this field
+    ignores it, so the backend and the service can be deployed in either order."""
+    if not enabled():
+        return None
+    form = {"language": language}
+    if prompt:
+        form["prompt"] = prompt
+    ext = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ".webm"
+    started = time.time()
     try:
-        return pipe({"raw": audio, "sampling_rate": 16000},
-                    generate_kwargs={"language": "bengali", "task": "transcribe"}, **kwargs)
-    except (ValueError, KeyError, TypeError):
-        return pipe({"raw": audio, "sampling_rate": 16000}, **kwargs)
-
-
-def _spread(text: str, start: float, end: float) -> list[dict]:
-    """Share a chunk's time span across its words, weighted by word length."""
-    toks = text.split()
-    total = sum(len(t) for t in toks) or 1
-    out, t = [], start
-    for tok in toks:
-        step = (end - start) * len(tok) / total
-        out.append({"word": tok, "start": round(t, 2), "end": round(t + step, 2)})
-        t += step
+        r = await _http().post(
+            f"{config.STT_URL}/transcribe",
+            files={"audio": (f"answer{ext}", data, MIME.get(ext, "application/octet-stream"))},
+            data=form,
+        )
+    except httpx.HTTPError as e:
+        log.warning("speech service unreachable after %.1fs (%s): stub transcript", time.time() - started, type(e).__name__)
+        return None
+    if r.status_code == 415:  # the clip could not be decoded: treat as no speech, not as a service failure
+        log.warning("speech service could not read the clip (%dB %s)", len(data), ext)
+        return {"text": "", "words": [], "duration": 0.0, "language": language, "silences": [],
+                "quality": {"unreadable": True}}
+    if r.status_code != 200:
+        log.warning("speech service HTTP %s: %s", r.status_code, r.text[:200])
+        return None
+    out = r.json()
+    log.info("%s %.1fs audio -> %d words in %.1fs (service %.1fs)", language, out.get("duration") or 0,
+             len(out.get("words") or []), time.time() - started, out.get("seconds") or 0)
     return out
 
 
-def _transcribe_bn(path: str) -> dict:
-    audio, _ = librosa.load(path, sr=16000)
-    duration = round(len(audio) / 16000, 2)
-    pipe = _get_bn_pipe()
-    words = []
+async def wake() -> None:
+    """Ping /health so a scaled-to-zero service starts loading its models before the first answer arrives."""
+    if not enabled():
+        return
     try:
-        out = _run_bn(pipe, audio, return_timestamps="word")
-        for ch in out.get("chunks", []):
-            w = ch["text"].strip()
-            start, end = ch["timestamp"]
-            if not w or start is None:
-                continue
-            end = duration if end is None else end
-            words.append({"word": w, "start": round(float(start), 2), "end": round(float(end), 2)})
-        text = out["text"].strip()
-    except Exception:
-        # Word alignment failed: fall back to segment timestamps, spread across words.
-        out = _run_bn(pipe, audio, return_timestamps=True)
-        for ch in out.get("chunks", []):
-            start, end = ch["timestamp"]
-            start = 0.0 if start is None else float(start)
-            end = duration if end is None else float(end)
-            words.extend(_spread(ch["text"], start, end))
-        text = out["text"].strip()
-    return {
-        "text": text or " ".join(x["word"] for x in words),
-        "words": words,
-        "duration": duration,
-        "language": "bn",
-    }
+        r = await _http().get(f"{config.STT_URL}/health", timeout=httpx.Timeout(90, connect=10))
+        log.info("speech service awake: %s", r.text[:120])
+    except httpx.HTTPError as e:
+        log.warning("speech service did not answer /health: %s", type(e).__name__)
+
+
+def wake_in_background() -> None:
+    if enabled():
+        try:
+            asyncio.get_running_loop().create_task(wake())
+        except RuntimeError:
+            pass

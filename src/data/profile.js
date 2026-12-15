@@ -57,6 +57,16 @@ export const targetRoles = [
     fields: ['cse', 'eee'],
     skills: ['networking', 'cisco', 'linux', 'sysadmin', 'security', 'cloud', 'python'],
   },
+  {
+    id: 'da', designation: 'tech-ba', en: 'Data / Business Analyst', bn: 'ডেটা / বিজনেস অ্যানালিস্ট',
+    fields: ['cse', 'eee', 'economics', 'bba', 'management', 'finance'],
+    skills: ['sql', 'python', 'pandas', 'stats'],
+  },
+  {
+    id: 'pm', designation: 'tech-pm', en: 'Product Manager', bn: 'প্রোডাক্ট ম্যানেজার',
+    fields: ['cse', 'eee', 'economics', 'bba', 'management'],
+    skills: ['sql', 'stats', 'testing'],
+  },
 ];
 export const BASE_ROLES = structuredClone(targetRoles);
 export const roleBank = [...targetRoles];

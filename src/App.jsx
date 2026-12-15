@@ -16,6 +16,7 @@ import { Samples, Legal, NotFound } from './pages/Public';
 import Pricing from './pages/Pricing';
 
 // Loaded on demand so the first visit stays small on slow connections (NFR 6.1).
+const PrepQuest = lazy(() => import('./pages/PrepQuest'));
 const AdminLayout = lazy(() => import('./components/AdminLayout'));
 const AdminOverview = lazy(() => import('./pages/admin/AdminOverview'));
 const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
@@ -72,6 +73,7 @@ export default function App() {
             <Route path="/practice/setup" element={<McqSetup />} />
             <Route path="/practice/result/:id" element={<McqResult />} />
             <Route path="/practice/mistakes" element={<MistakeNotebook />} />
+            <Route path="/prepquest" element={<PrepQuest />} />
             <Route path="/interview/setup" element={<InterviewSetup />} />
             <Route path="/interview/report/:id" element={<InterviewReport />} />
             <Route path="/rewards" element={<Rewards />} />

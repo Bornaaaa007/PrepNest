@@ -23,7 +23,7 @@ def test_asked_questions_are_not_repeated():
 
 
 def test_still_fills_when_everything_was_asked():
-    everything = [str(i) for i in range(1, 484)]
+    everything = [str(i) for i in range(1, 578)]
     assert len(plan_questions(Role.ai_ml, Level.junior, [], 10, everything).questions) == 10
 
 # ---------- skill matching (TF-IDF)
@@ -88,3 +88,35 @@ def test_tfidf_basics():
     assert ranking.query_vector(["Zzyzx"]) == {}
     row = next(r for r in ranking.load_bank() if r["skills"].startswith("Python"))
     assert ranking.cosine(ranking.query_vector(["Python"]), row) > ranking.cosine(ranking.query_vector(["Java"]), row)
+
+# ---------- soft-skill questions come up only occasionally
+
+
+def soft_count(questions):
+    bank = {r["bank_question_id"]: r for r in ranking.load_bank()}
+    return sum(ranking.is_soft_skill(bank[q.id]) for q in questions)
+
+
+def test_bank_has_soft_skill_questions_for_every_role_and_level():
+    for role in Role:
+        for level in Level:
+            rows = [r for r in ranking.load_bank() if r["role"] == role.value and r["level"] == level.value]
+            assert sum(ranking.is_soft_skill(r) for r in rows) == 3
+
+
+def test_at_most_one_soft_skill_question_per_interview():
+    for role in Role:
+        for level in Level:
+            for _ in range(10):
+                assert soft_count(plan(role, level, [], 9)) <= 1
+
+
+def test_soft_skill_questions_are_occasional(monkeypatch):
+    counts = [soft_count(plan(Role.developer, Level.mid, [], 9)) for _ in range(300)]
+    share = sum(counts) / len(counts)
+    assert 0.15 < share < 0.45  # about SOFT_SKILL_CHANCE (0.3) of interviews
+
+    monkeypatch.setattr(ranking, "SOFT_SKILL_CHANCE", 0.0)
+    assert all(soft_count(plan(role, Level.junior, [], 9)) == 0 for role in Role)
+    monkeypatch.setattr(ranking, "SOFT_SKILL_CHANCE", 1.0)
+    assert all(soft_count(plan(role, Level.senior, [], 9)) == 1 for role in Role)

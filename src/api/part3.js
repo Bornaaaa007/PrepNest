@@ -8,18 +8,25 @@ import { settleInvite } from './invites';
 import { basics, levelFor } from '../data/basics';
 import { INTERVIEW_PLAN, bankRequestCount, buildQuestions, common, plannedTotal, verifyPlan } from '../data/interviewBank';
 import { isCloudId } from '../lib/supabase';
+<<<<<<< HEAD
 
 import { candidateSkills, fetchBankQuestions, rememberAsked, toAppQuestion } from './interviewQuestions';
+=======
+import { supabase } from '../lib/supabase';
+import { backendRole, candidateSkills, fetchBankQuestions, rememberAsked, toAppQuestion } from './interviewQuestions';
+>>>>>>> 5ef05ac7145d932f7af8f47913c5fd7db05988b6
 
 import * as cloud from './cloud';
 //import { withBankQuestions } from './interviewQuestions';
 import { startBackendSession } from './backendSession';
+import { demoDecision, demoSessionParts } from './demoMode';
 import { fetchKeywordScores } from './scoring';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
 // ---- GitHub project questions (backend: src/backend/server.py).
 // Any failure returns [] so the interview still starts.
+<<<<<<< HEAD
 const GITHUB_API = import.meta.env.VITE_GITHUB_API_URL;
 
 async function fetchGithubQuestions(prep, count, timeoutMs) {
@@ -108,10 +115,38 @@ async function fetchGithubProfile(githubLink) {
   try {
     const res = await fetch(
       `${api.replace(/\/$/, '')}/profile/github`,
+=======
+
+const GITHUB_API = import.meta.env.VITE_GITHUB_API_URL;
+const githubSyncInflight = new Map();
+
+async function getGithubAccessToken() {
+  const { data, error } = await supabase.auth.getSession();
+
+  if (error) throw error;
+
+  return data.session?.access_token || null;
+}
+
+async function requestGithubSync(prep) {
+  if (!GITHUB_API || !prep?.github) return null;
+
+  try {
+    const token = await getGithubAccessToken();
+
+    if (!token) {
+      console.log('[github sync] No Supabase session.');
+      return null;
+    }
+
+    const res = await fetch(
+      `${GITHUB_API.replace(/\/$/, '')}/github/sync`,
+>>>>>>> 5ef05ac7145d932f7af8f47913c5fd7db05988b6
       {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+<<<<<<< HEAD
         },
         body: JSON.stringify({ username }),
         signal: AbortSignal.timeout(40000),
@@ -132,15 +167,96 @@ async function fetchGithubProfile(githubLink) {
     return data;
   } catch (e) {
     console.log('[github profile] request failed:', e);
+=======
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          profile: prep.github,
+        }),
+        signal: AbortSignal.timeout(120000),
+      }
+    );
+
+    if (!res.ok) {
+      console.error('[github sync] Failed:', await res.text());
+      return null;
+    }
+
+    return await res.json();
+  } catch (error) {
+    console.error('[github sync] Error:', error);
+>>>>>>> 5ef05ac7145d932f7af8f47913c5fd7db05988b6
     return null;
   }
 }
 
+<<<<<<< HEAD
 /** Call after the profile is saved: sends the GitHub link to the backend so it ingests the repos now and the interview start is fast. */
 export function prewarmGithub(prep) {
   fetchGithubQuestions(prep, 1, 120000);
 }
 
+=======
+export function prewarmGithub(prep) {
+  if (!GITHUB_API || !prep?.github) {
+    return Promise.resolve(null);
+  }
+
+  const key = prep.github.trim().toLowerCase();
+
+  if (githubSyncInflight.has(key)) {
+    return githubSyncInflight.get(key);
+  }
+
+  const request = requestGithubSync(prep).finally(() => {
+    githubSyncInflight.delete(key);
+  });
+
+  githubSyncInflight.set(key, request);
+
+  return request;
+}
+
+async function fetchSavedGithubQuestions(prep, count = 1) {
+  if (!GITHUB_API || !prep?.github) return [];
+
+  try {
+    const token = await getGithubAccessToken();
+
+    if (!token) return [];
+
+    const res = await fetch(
+      `${GITHUB_API.replace(/\/$/, '')}/interview-questions`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          role: prep.designation || '',
+          level: prep.level || 'fresher',
+          count,
+        }),
+        signal: AbortSignal.timeout(90000),
+      }
+    );
+
+    if (!res.ok) {
+      console.error('[github questions] Failed:', await res.text());
+      return [];
+    }
+
+    const data = await res.json();
+    return data.questions || [];
+  } catch (error) {
+    console.error('[github questions] Error:', error);
+    return [];
+  }
+}
+
+
+>>>>>>> 5ef05ac7145d932f7af8f47913c5fd7db05988b6
 const read = (k, f) => {
   try {
     return JSON.parse(localStorage.getItem(k)) ?? f;
@@ -220,6 +336,7 @@ export async function parseCv(file, user, majorLabel) {
   try {
     const form = new FormData();
     form.append('file', file);
+<<<<<<< HEAD
 
     const res = await fetch(
       `${api.replace(/\/$/, '')}/profile/cv`,
@@ -246,6 +363,80 @@ export async function parseCv(file, user, majorLabel) {
   } catch (e) {
     console.log('[cv] FAILED', e);
     return out;
+=======
+
+    const res = await fetch(
+      `${api.replace(/\/$/, '')}/profile/cv`,
+      {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(20000),
+      }
+    );
+
+    console.log('[cv] status', res.status);
+
+    if (!res.ok) return out;
+
+    const data = await res.json();
+
+    console.log('[cv] OK', data);
+
+    return {
+      ...out,
+      skills: data.skills.map((s) => s.name).join(', '),
+      projects: data.projects.map((p) => p.name).join(', '),
+      projectDetails: data.projects,
+    };
+  } catch (e) {
+    console.log('[cv] FAILED', e);
+    return out;
+  }
+}
+
+async function fetchFollowups(user, cv, bank, minutes) {
+  const api = import.meta.env.VITE_API_URL;
+  const role = backendRole(user.prep);
+  if (!api || !role) return [];
+
+  const names = (cv?.projects || '').split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
+  // CV projects only: the backend adds the saved GitHub repos for the signed-in user.
+  const projects = names
+    .map((name) => cv.projectDetails?.find((p) => p.name === name) || { name })
+    .slice(0, 12);
+
+  try {
+    const token = await getGithubAccessToken().catch(() => null);
+    const res = await fetch(`${api.replace(/\/$/, '')}/questions/followups`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      signal: AbortSignal.timeout(20000),
+      body: JSON.stringify({
+        role,
+        level: user.prep?.level || 'fresher',
+        projects,
+        skills: candidateSkills(user.prep, cv).slice(0, 60),
+        bank_questions: bank.slice(0, 3).map((q) => q.en),
+        count: minutes === 20 ? 3 : 2,
+      }),
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.questions.map((q, i) => ({
+      id: `fu_${i}`,
+      kind: 'followup',
+      en: q.question_en,
+      bn: q.question_bn || q.question_en,
+      model: { en: q.model_en || '', bn: q.model_bn || '' },
+      keys: { en: [], bn: [] },
+    }));
+  } catch (e) {
+    console.log('[followups] failed', e);
+    return [];
+>>>>>>> 5ef05ac7145d932f7af8f47913c5fd7db05988b6
   }
 }
 
@@ -261,6 +452,42 @@ export async function createInterview(
 
   const track = user.prep?.track || 'tech';
 
+<<<<<<< HEAD
+=======
+  // Offline demo mode (src/api/demoMode.js): no network at all, one recorded interview and its cached audio.
+  const demo = await demoDecision();
+  if (demo) {
+    let parts;
+    try { parts = await demoSessionParts(demo.reason); }
+    catch (e) { throw fail('demo', 'The demo interview is not available on this device yet. Open PrepNest once with internet, then try again.'); }
+    return commitSession(user, {
+      id: uid('i'),
+      backendId: parts.sessionId,
+      demo: true,
+      userId: user.id,
+      lang: parts.lang, // the recording is English
+      subtitles: true,
+      minutes,
+      audioOnly: !!audioOnly,
+      allowRecording: !!allowRecording,
+      cv: null,
+      track,
+      designation: user.prep?.designation,
+      employer: user.prep?.employer,
+      level: user.prep?.level || 'fresher',
+      questions: parts.questions,
+      voice: parts.voice,
+      answers: [],
+      alerts: [],
+      index: 0,
+      followupsUsed: 0,
+      elapsed: 0,
+      status: 'active',
+      createdAt: Date.now(),
+    });
+  }
+
+>>>>>>> 5ef05ac7145d932f7af8f47913c5fd7db05988b6
   console.log(
     '[interview] building list | minutes =',
     minutes,
@@ -270,14 +497,21 @@ export async function createInterview(
     plannedTotal(minutes)
   );
 
+<<<<<<< HEAD
   // Fetch GitHub project questions, GitHub profile analysis,
   // and bank questions in parallel.
   const [github, bankQuestions, githubProfile] = await Promise.all([
     fetchGithubQuestions(user.prep, 1, 40000),
+=======
+  // Fetch GitHub project questions (from saved repo digests) and bank questions in parallel.
+  const [github, bankQuestions] = await Promise.all([
+    fetchSavedGithubQuestions(user.prep, 1),
+>>>>>>> 5ef05ac7145d932f7af8f47913c5fd7db05988b6
     fetchBankQuestions(user.prep, cv, bankRequestCount(minutes)),
     fetchGithubProfile(user.prep?.github),
   ]);
 
+<<<<<<< HEAD
   // Save the GitHub analysis under this candidate's profile.
   // The existing GitHub URL in user.prep.github remains unchanged.
   if (githubProfile) {
@@ -289,7 +523,16 @@ export async function createInterview(
     });
   }
 
+=======
+  const followups = await fetchFollowups(
+    user,
+    cv,
+    bankQuestions,
+    minutes
+  );
+>>>>>>> 5ef05ac7145d932f7af8f47913c5fd7db05988b6
   const questions = buildQuestions({
+    followups,
     track,
     cv,
     level: user.prep?.level,
@@ -322,6 +565,7 @@ export async function createInterview(
 
   rememberAsked(questions);
 
+<<<<<<< HEAD
   // Combine CV/profile skills with skills extracted from GitHub.
   // GithubProfile.skills contains objects shaped like:
   // { name, confidence, sources }.
@@ -331,6 +575,9 @@ export async function createInterview(
       ...(githubProfile?.skills || []).map((skill) => skill.name),
     ]),
   ];
+=======
+  const allSkills = [...new Set(candidateSkills(user.prep, cv))];
+>>>>>>> 5ef05ac7145d932f7af8f47913c5fd7db05988b6
 
   // The backend stores this exact list and serves it back one question at a time (steps 6 and 7).
   const backend = await startBackendSession(user, {
@@ -366,6 +613,11 @@ export async function createInterview(
     createdAt: Date.now(),
   };
 
+  return commitSession(user, session);
+}
+
+/** Spends one interview from the user's balance (organization allowance first) and saves the session on this device. */
+async function commitSession(user, session) {
   const charge = spend(user, 'interview');
   session.funding = charge.source;
 
@@ -517,7 +769,11 @@ function analyseDelivery(session, answers) {
 export async function finishInterview(session) {
   await delay(900);
 
+<<<<<<< HEAD
   const graded = await fetchKeywordScores(session.answers);
+=======
+  const graded = session.demo ? null : await fetchKeywordScores(session.answers);
+>>>>>>> 5ef05ac7145d932f7af8f47913c5fd7db05988b6
 
   const answers = session.answers.map((a) => {
     const q =

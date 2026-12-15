@@ -6,7 +6,7 @@ answer (transcript, metrics, score) in services/analysis.py. This file only vali
 import json
 from typing import Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from pydantic import ValidationError
 
 from .. import config, stubs
@@ -19,7 +19,7 @@ from ..schemas import (
     SessionStartRequest,
     SessionStartResponse,
 )
-from ..services import sessions
+from ..services import limits, sessions
 from ..services.analysis import analyze_answer
 
 router = APIRouter(prefix="/session", tags=["session"])
@@ -34,13 +34,18 @@ def _stub_fallback_allowed() -> bool:
 
 
 @router.post("/start", response_model=SessionStartResponse)
-async def start_session(body: SessionStartRequest):
+async def start_session(body: SessionStartRequest, request: Request):
     """Create a session, save it (database rows when configured) and return the first question.
 
     The question list comes from the frontend (`questions`); without it the fixed stub questions are used.
-    audio_url is null until the interviewer voice is built (Day 3): the frontend then uses the browser's
-    speechSynthesis, which is also the permanent fallback.
+    audio_url / next_audio_url: the interviewer voice (MP3 from the speech service, cached per question). null when
+    the speech service is not configured: then use the browser's speechSynthesis, which is also the fallback if the
+    audio fails to load.
+
+    Rate limits and the per-user quota run first (services/limits.py): 429 with a readable `detail` and a
+    `Retry-After` header when a limit is hit.
     """
+    await limits.check_start(request, body.user_id)
     return await sessions.start(body, stubs.STUB_QUESTIONS)
 
 
