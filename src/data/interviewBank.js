@@ -98,45 +98,56 @@ export const technical = {
 export const QUESTIONS_PER_INTERVIEW = 7;
 
 /**
- * Question mix per interview length. One intro question always comes first.
- *   10 min: intro + 1 bank + 1 GitHub + 1 CV                      = 4 questions
- *   15 min: intro + 3 bank + 1 GitHub + 1 CV                      = 6 questions
- *   20 min: intro + 5 bank + 1 GitHub + 1 CV + outro (salary/Qs)  = 9 questions
- * `outro` adds the closing question; change it here if 10 or 15 minutes should end with one too.
+ * FIXED question mix per interview length. Change the numbers here and nothing else.
+ *   intro     the opening question (always first)
+ *   github    questions about the candidate's GitHub projects
+ *   cv        questions from the candidate's CV (a missing GitHub question is replaced by a CV one)
+ *   bank      questions from the question bank (database)
+ *   followups LLM follow-ups added LIVE by the backend after bank answers (see backend/app/services/followup.py)
+ *
+ *   10 min: 1 intro + 1 GitHub + 1 CV + 4 bank                  = 7 questions
+ *   15 min: 1 intro + 1 GitHub + 1 CV + 6 bank + 1 follow-up    = 10 questions
+ *   20 min: 1 intro + 2 GitHub + 1 CV + 8 bank + 2 follow-ups   = 14 questions
+ * Order asked: intro, then GitHub / CV, then the bank questions (follow-ups come right after a bank question).
+ * Counts are strict: GitHub never gives more than `github`, CV never more than `cv`. If one of them cannot give a question
+ * (no link, no CV, server error) a bank question fills that slot, so the total stays fixed.
  */
 export const INTERVIEW_PLAN = {
-  10: { bank: 1, outro: false },
-  15: { bank: 3, outro: false },
-  20: { bank: 5, outro: true },
+  10: { intro: 1, github: 1, cv: 1, bank: 4, followups: 0 },
+  15: { intro: 1, github: 1, cv: 1, bank: 6, followups: 1 },
+  20: { intro: 1, github: 2, cv: 1, bank: 8, followups: 2 },
 };
-const SPARES = 2; // the GitHub and CV slots: if one is missing, another bank question fills it
-export const plannedTotal = (minutes) => { const p = INTERVIEW_PLAN[minutes]; return p ? 1 + p.bank + SPARES + (p.outro ? 1 : 0) : QUESTIONS_PER_INTERVIEW; };
-/** How many bank questions to ask the backend for: the planned ones plus the spare slots. */
-export const bankRequestCount = (minutes) => (INTERVIEW_PLAN[minutes]?.bank ?? QUESTIONS_PER_INTERVIEW) + SPARES;
+const BANK_MAX = 10; // the backend's /questions/plan accepts at most 10 questions per request
+/** Questions in the list built before the interview starts (follow-ups are not in it yet). */
+export const plannedBase = (minutes) => { const p = INTERVIEW_PLAN[minutes]; return p ? p.intro + p.github + p.cv + p.bank : QUESTIONS_PER_INTERVIEW; };
+/** Questions the candidate will be asked in total, follow-ups included. */
+export const plannedTotal = (minutes) => { const p = INTERVIEW_PLAN[minutes]; return p ? plannedBase(minutes) + p.followups : QUESTIONS_PER_INTERVIEW; };
+/** How many bank questions to ask the backend for: the planned ones plus spares for a GitHub or CV slot that stays empty. */
+export const bankRequestCount = (minutes) => { const p = INTERVIEW_PLAN[minutes]; return p ? Math.min(BANK_MAX, p.bank + p.github + p.cv) : QUESTIONS_PER_INTERVIEW; };
+/** How many GitHub questions to ask the GitHub server for. */
+export const githubRequestCount = (minutes) => INTERVIEW_PLAN[minutes]?.github ?? 1;
 
 /**
  * Console check that the built list matches the plan. Logs one [verify plan] block and returns { ok, problems }.
- * It checks total, intro first, outro last (20 min), and reports which slots were GitHub / CV / bank / local.
+ * It checks the total (follow-ups are added later by the backend), intro first, and the GitHub / CV / bank split.
  */
 export function verifyPlan(minutes, questions, ctx = {}) {
   const plan = INTERVIEW_PLAN[minutes];
-  const kinds = questions.map((q) => (q.id.startsWith('bank_') ? 'bank' : q.id.startsWith('gh_') || q.kind === 'github' ? 'github' : q.kind === 'cv' ? 'cv' : q.id === 'intro' ? 'intro' : q.id === 'outro' ? 'outro' : 'local'));
+  const kinds = questions.map((q) => (q.id.startsWith('bank_') ? 'bank' : q.id.startsWith('gh_') || q.kind === 'github' ? 'github' : q.kind === 'cv' ? 'cv' : q.id === 'intro' ? 'intro' : 'local'));
   const count = (k) => kinds.filter((x) => x === k).length;
   const problems = [];
   if (!plan) problems.push(`no plan for ${minutes} min, used the default list`);
   else {
-    if (questions.length !== plannedTotal(minutes)) problems.push(`expected ${plannedTotal(minutes)} questions, got ${questions.length}`);
+    if (questions.length !== plannedBase(minutes)) problems.push(`expected ${plannedBase(minutes)} questions before follow-ups, got ${questions.length}`);
     if (kinds[0] !== 'intro') problems.push('first question is not the intro');
-    if (plan.outro && kinds[kinds.length - 1] !== 'outro') problems.push('last question is not the outro');
-    if (!plan.outro && count('outro')) problems.push('outro present but not planned');
-    if (count('github') > 1) problems.push('more than one GitHub question');
-    if (count('cv') > 1) problems.push('more than one CV question');
+    if (count('github') > plan.github) problems.push(`more than ${plan.github} GitHub question(s)`);
+    if (count('cv') > plan.cv) problems.push(`more than ${plan.cv} CV question(s)`);
   }
-  const summary = `${minutes} min -> ${questions.length} questions: intro ${count('intro')}, bank ${count('bank')}, local-fallback ${count('local')}, GitHub ${count('github')}, CV ${count('cv')}, outro ${count('outro')}`;
+  const summary = `${minutes} min -> ${questions.length} questions (+${plan?.followups ?? 0} follow-up(s) live): intro ${count('intro')}, GitHub ${count('github')}, CV ${count('cv')}, bank ${count('bank')}, local-fallback ${count('local')}`;
   console.log('[verify plan]', problems.length ? 'FAIL' : 'PASS', '|', summary);
   console.log('[verify plan] order:', kinds.join(' > '));
-  if (!count('github')) console.log('[verify plan] note: no GitHub question ->', ctx.githubLink ? 'a GitHub link is saved but the GitHub server gave no question (see the [github] status / body lines)' : 'no GitHub link in your profile', '-> another bank question took its slot');
-  if (!count('cv')) console.log('[verify plan] note: no CV question ->', !ctx.cv ? 'no CV reached the interview (none uploaded, still parsing when Start was pressed, or the upload failed: see the [cv] lines)' : 'the CV has no project, skill or gap year to ask about (see the [cv] OK line for what was read)', '-> another bank question took its slot');
+  if (plan && count('github') < plan.github) console.log('[verify plan] note: fewer GitHub questions than planned ->', ctx.githubLink ? 'a GitHub link is saved but the GitHub server gave too few (see the [github questions] lines)' : 'no GitHub link in your profile', '-> a bank question took the slot');
+  if (plan && count('cv') < plan.cv) console.log('[verify plan] note: no CV question ->', !ctx.cv ? 'no CV reached the interview (none uploaded, still parsing, or the upload failed: see the [cv] lines)' : 'the CV has no project, skill or gap year to ask about', '-> a bank question took the slot');
   if (count('local')) console.log('[verify plan] note: local-fallback questions are in the list -> the [bank] log shows why the backend gave too few');
   problems.forEach((x) => console.log('[verify plan] PROBLEM:', x));
   return { ok: !problems.length, problems, kinds };
@@ -153,20 +164,19 @@ export function pickTechnical(all, level, count = 3) {
 }
 const rank = (l) => ({ fresher: 0, junior: 1, mid: 2 }[l] ?? 1);
 
-const outro = Q('outro', 'open', 'What salary do you expect, and do you have any questions for us?', 'আপনি কত বেতন প্রত্যাশা করেন, এবং আমাদের কাছে আপনার কোনো প্রশ্ন আছে?',
-  'Give a researched salary range, then ask one or two questions about the role or team.', 'খোঁজ নিয়ে একটি বেতনের সীমা বলুন, তারপর পদ বা দল নিয়ে এক-দুটি প্রশ্ন করুন।',
-  ['salary', 'range', 'expect', 'team', 'role', 'question'], ['বেতন', 'দল', 'পদ', 'প্রশ্ন']);
-
-export function buildQuestions({ track, cv, level, minutes, github = [], bankQuestions = [], followups = [] }) {
+export function buildQuestions({ track, cv, level, minutes, github = [], bankQuestions = [] }) {
   const all = technical[track] || technical.bcs;
-  // Planned lengths (see INTERVIEW_PLAN): intro + bank + GitHub + CV (+ outro for 20 min).
-  // A missing GitHub or CV question is replaced by another bank question, so the total never changes.
+  // Fixed mix (see INTERVIEW_PLAN). Strict: an empty GitHub or CV slot is filled by one more bank question,
+  // never by the other source, so the total never changes and neither source goes over its number.
   const plan = INTERVIEW_PLAN[minutes];
   if (plan) {
-     const own = followups.length ? [...github.slice(0, 1), ...followups].slice(0, followups.length) : [...github.slice(0, 1), ...cvQuestions(cv, 1)];
-    const local = pickTechnical(all, level || 'fresher', plan.bank + SPARES); // only used if the backend returns too few
-    const bank = [...bankQuestions, ...local].slice(0, plan.bank + SPARES - own.length);
-    return [common.intro, ...bank, ...own, ...(plan.outro ? [outro] : [])];
+    const gh = github.slice(0, plan.github);
+    const cvQs = cvQuestions(cv, plan.cv);
+    const own = [...gh, ...cvQs];
+    const bankNeed = plan.bank + (plan.github + plan.cv - own.length);
+    const local = pickTechnical(all, level || 'fresher', bankNeed); // only used if the backend returns too few
+    const bank = [...bankQuestions, ...local].slice(0, bankNeed);
+    return [common.intro, ...own, ...bank];
   }
   const tech = pickTechnical(all, level || 'fresher');
   const n = QUESTIONS_PER_INTERVIEW;

@@ -5,10 +5,10 @@ import { updateUser } from './index';
 import { available, spend } from './quota';
 import { settleInvite } from './invites';
 import { basics, levelFor } from '../data/basics';
-import { INTERVIEW_PLAN, bankRequestCount, buildQuestions, common, plannedTotal, verifyPlan } from '../data/interviewBank';
+import { INTERVIEW_PLAN, bankRequestCount, buildQuestions, common, githubRequestCount, plannedTotal, verifyPlan } from '../data/interviewBank';
 import { isCloudId } from '../lib/supabase';
 import { supabase } from '../lib/supabase';
-import { backendRole, candidateSkills, fetchBankQuestions, rememberAsked, toAppQuestion } from './interviewQuestions';
+import { candidateSkills, fetchBankQuestions, rememberAsked, toAppQuestion } from './interviewQuestions';
 
 import * as cloud from './cloud';
 //import { withBankQuestions } from './interviewQuestions';
@@ -91,12 +91,22 @@ export function prewarmGithub(prep) {
 }
 
 async function fetchSavedGithubQuestions(prep, count = 1) {
-  if (!GITHUB_API || !prep?.github) return [];
+  if (!GITHUB_API) {
+    console.log('[github questions] SKIPPED: VITE_GITHUB_API_URL is not set in .env (restart npm run dev after editing it)');
+    return [];
+  }
+  if (!prep?.github) {
+    console.log('[github questions] SKIPPED: no GitHub link in your profile');
+    return [];
+  }
 
   try {
     const token = await getGithubAccessToken();
 
-    if (!token) return [];
+    if (!token) {
+      console.log('[github questions] SKIPPED: no Supabase login session (sign out and in again)');
+      return [];
+    }
 
     const res = await fetch(
       `${GITHUB_API.replace(/\/$/, '')}/interview-questions`,
@@ -116,12 +126,14 @@ async function fetchSavedGithubQuestions(prep, count = 1) {
     );
 
     if (!res.ok) {
-      console.error('[github questions] Failed:', await res.text());
+      console.error('[github questions] Failed:', res.status, await res.text());
       return [];
     }
 
     const data = await res.json();
-    return data.questions || [];
+    const questions = data.questions || [];
+    console.log(`[github questions] got ${questions.length} of ${count}${questions.length ? '' : ': the server has no saved repos for this account (GitHub sync not done yet?)'}`);
+    return questions;
   } catch (error) {
     console.error('[github questions] Error:', error);
     return [];
@@ -238,51 +250,6 @@ export async function parseCv(file, user, majorLabel) {
   }
 }
 
-async function fetchFollowups(user, cv, bank, minutes) {
-  const api = import.meta.env.VITE_API_URL;
-  const role = backendRole(user.prep);
-  if (!api || !role) return [];
-
-  const names = (cv?.projects || '').split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
-  // CV projects only: the backend adds the saved GitHub repos for the signed-in user.
-  const projects = names
-    .map((name) => cv.projectDetails?.find((p) => p.name === name) || { name })
-    .slice(0, 12);
-
-  try {
-    const token = await getGithubAccessToken().catch(() => null);
-    const res = await fetch(`${api.replace(/\/$/, '')}/questions/followups`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      signal: AbortSignal.timeout(20000),
-      body: JSON.stringify({
-        role,
-        level: user.prep?.level || 'fresher',
-        projects,
-        skills: candidateSkills(user.prep, cv).slice(0, 60),
-        bank_questions: bank.slice(0, 3).map((q) => q.en),
-        count: minutes === 20 ? 3 : 2,
-      }),
-    });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.questions.map((q, i) => ({
-      id: `fu_${i}`,
-      kind: 'followup',
-      en: q.question_en,
-      bn: q.question_bn || q.question_en,
-      model: { en: q.model_en || '', bn: q.model_bn || '' },
-      keys: { en: [], bn: [] },
-    }));
-  } catch (e) {
-    console.log('[followups] failed', e);
-    return [];
-  }
-}
-
 export async function createInterview(
   user,
   { lang, subtitles, minutes, audioOnly, cv, allowRecording }
@@ -339,18 +306,12 @@ export async function createInterview(
 
   // Fetch GitHub project questions (from saved repo digests) and bank questions in parallel.
   const [github, bankQuestions] = await Promise.all([
-    fetchSavedGithubQuestions(user.prep, 1),
+    fetchSavedGithubQuestions(user.prep, githubRequestCount(minutes)),
     fetchBankQuestions(user.prep, cv, bankRequestCount(minutes)),
   ]);
 
-  const followups = await fetchFollowups(
-    user,
-    cv,
-    bankQuestions,
-    minutes
-  );
+  // Follow-up questions are not made here: the backend adds them live after a bank answer (services/followup.py).
   const questions = buildQuestions({
-    followups,
     track,
     cv,
     level: user.prep?.level,
@@ -641,6 +602,7 @@ export async function finishInterview(session) {
     designation: session.designation,
     employer: session.employer,
     audioOnly: session.audioOnly,
+    backendId: session.backendId || null, // lets the results page find the server report on any device
     overall,
     answers,
     delivery,
@@ -711,6 +673,25 @@ export async function listInterviews(userId) {
   }
 
   return read(`vm_interviews_${userId}`, []);
+}
+
+/** After POST /session/{id}/finish: store the backend's overall score on the saved report (cloud row, pending copy or local list). */
+export async function syncBackendScore(userId, id, overall) {
+  if (!Number.isFinite(overall)) return;
+  const patch = (list) => list.map((r) => (r.id === id ? { ...r, overall } : r));
+
+  if (isCloudId(userId)) {
+    try {
+      await cloud.syncBackendScore(userId, id, overall);
+    } catch {
+      // keep the locally computed score; the pending copy below is still patched
+    }
+    write(pendKey(userId), patch(read(pendKey(userId), [])));
+    return;
+  }
+
+  const key = `vm_interviews_${userId}`;
+  write(key, patch(read(key, [])));
 }
 
 export async function getInterviewReport(userId, id) {
