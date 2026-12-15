@@ -31,7 +31,7 @@ from ..schemas import (
     SessionStartRequest,
     SessionStartResponse,
 )
-from . import ranking, tts
+from . import followup, ranking, tts
 from .analysis import analyze_answer
 from .reporting import build_report
 from .store import Session, now_iso, store
@@ -147,6 +147,12 @@ async def answer(
         result = await analyze_answer(audio, skipped, question, language, posture)
         if not skipped and not result.stub:  # only a real score steers the next question, never the fixed stub score
             _adapt_next(sess, index, question, result.score.overall)
+        if not skipped:  # a follow-up needs a real transcript to build on (checked in followup.should_ask)
+            extra = await followup.maybe_followup(sess, question, result.transcript)
+            if extra is not None:
+                sess.questions.insert(index + 1, extra)  # asked next; the planned questions move down one place
+                await store.save_plan(sess)
+                log.info("followup id=%s after q=%s -> %s: %s", sess.id[:8], question.id, extra.id, extra.text[:70])
         nxt = sess.questions[index + 1] if index + 1 < sess.total else None
         resp = AnswerResponse(
             session_id=sess.id, question_id=question.id, transcript=result.transcript, language=language,
