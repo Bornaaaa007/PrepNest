@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import { COIN_RULES, FILLERS_BN, FILLERS_EN, earnCoins, finishInterview, getInterview, recordings, saveInterview, syncBackendScore } from '../api/part3';
 import { finishBackendSession, sendBackendAnswer } from '../api/backendSession';
+import { plannedTotal } from '../data/interviewBank';
 
 const SR = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 const ALERT_GAP_MS = 20000; // FR-6.14: alerts are rate-limited
@@ -303,7 +304,12 @@ export default function InterviewRoom() {
           row.matchesLocal = sess.index + 1 >= questions.length;
           console.log(`[verify step 7] ${row.matchesLocal ? 'PASS' : 'FAIL'} | backend done=true after answer ${sess.index + 1}/${questions.length}${row.matchesLocal ? '' : ' (the local list still had more questions)'}`);
         } else if (r.next_question) {
-          const at = questions.findIndex((x) => x.id === r.next_question.id); // step 6: follow the backend's next_question
+          let at = questions.findIndex((x) => x.id === r.next_question.id); // step 6: follow the backend's next_question
+          if (at < 0 && r.next_question.source === 'ai') { // a follow-up the server just made from this answer: ask it next
+            const fq = r.next_question;
+            questions = [...questions.slice(0, sess.index + 1), { id: fq.id, kind: 'followup', en: fq.text, bn: fq.text, reason: fq.reason, model: { en: fq.model_answer || '', bn: fq.model_answer || '' }, keys: { en: [], bn: [] } }, ...questions.slice(sess.index + 1)];
+            at = sess.index + 1;
+          }
           row.matchesLocal = at === sess.index + 1;
           if (at >= 0) next = at;
           // difficulty progression: the server may have reworded the "why this question" line (harder / easier after this answer)
@@ -351,7 +357,8 @@ export default function InterviewRoom() {
 
   const q = s.questions[s.index];
   const remaining = s.minutes * 60 - s.elapsed;
-  const mainCount = s.questions.length;
+  // Total shown to the candidate: the planned questions plus the follow-ups the server will add (not for the offline demo or a local-only run).
+  const mainCount = s.demo || !s.backendId ? s.questions.length : Math.max(s.questions.length, plannedTotal(s.minutes));
   const showBox = s.subtitles || speechOff;
   const live = (() => {
     const n = words(textRef.current);
