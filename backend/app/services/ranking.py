@@ -57,6 +57,11 @@ RELATED = {
 }
 MIN_MATCH = 0.08  # a skill "matches" a question when their similarity is at least this
 
+# Soft-skill questions (self-pitch, likeability, communication style) were added after recruiter feedback. They should
+# come up now and then, not in every interview: at most one per interview, in about this share of interviews.
+SOFT_SKILL_PREFIX = "rec26_soft_"
+SOFT_SKILL_CHANCE = 0.3
+
 
 def stem(word: str) -> str:
     return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
@@ -140,6 +145,10 @@ def reason_for(row: dict, skills: list[str]) -> str:
     return f"Tests {row_skills(row)[0]}, relevant to a {level} {role} role."
 
 
+def is_soft_skill(row: dict) -> bool:
+    return (row.get("question_key") or "").startswith(SOFT_SKILL_PREFIX)
+
+
 def pick(rows: list[dict], count: int, used_skills: set[str]) -> list[dict]:
     """Take the best rows, avoiding a repeated main skill while other choices remain."""
     chosen, repeats = [], []
@@ -173,6 +182,12 @@ def plan_questions(
     query = query_vector(skills)
     pool.sort(key=lambda r: -(score(r, query) + random.random() * 0.5))
 
+    # Soft-skill questions only occasionally: the best-ranked one is asked in about SOFT_SKILL_CHANCE of interviews.
+    soft = [r for r in pool if is_soft_skill(r)]
+    pool = [r for r in pool if not is_soft_skill(r)]
+    if soft and random.random() < SOFT_SKILL_CHANCE:
+        pool.insert(0, soft.pop(0))
+
     by_type = {t: [r for r in pool if r["category"] == t] for t in ("HR", "technical", "situational")}
     used: set[str] = set()
 
@@ -183,7 +198,7 @@ def plan_questions(
 
     # Some role/level groups have few technical or no HR questions, so fill any gap.
     chosen = hr + technical + situational
-    chosen += [r for r in pool if r not in chosen][: num_questions - len(chosen)]
+    chosen += [r for r in pool + soft if r not in chosen][: num_questions - len(chosen)]
 
     questions = [
         Question(
