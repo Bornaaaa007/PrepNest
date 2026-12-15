@@ -1,13 +1,14 @@
+
 """
 The PrepNest API contract, as Pydantic models.
 
-These models ARE the contract. FastAPI turns them into /docs and /openapi.json, so all four
-members code against the same shapes. If you need to change a field, change it here in a pull
-request and tell the team in the group chat. Never change a response shape silently.
+These models ARE the contract. FastAPI turns them into /docs and /openapi.json,
+so all four members code against the same shapes.
 
 Conventions
-- Role, level and language use the fixed values below (same as the frontend).
-- Rubric scores per answer are 0 to 5 (0 = skipped or silent). Report and delivery scores are 0 to 100.
+- Role, level and language use fixed values.
+- Rubric scores per answer are 0 to 5.
+- Report and delivery scores are 0 to 100.
 - Times are in seconds, percentages are 0 to 100.
 """
 from enum import Enum
@@ -17,7 +18,6 @@ from pydantic import BaseModel, Field
 
 
 # ---------- shared enums
-
 
 class Role(str, Enum):
     developer = "Developer"
@@ -45,11 +45,11 @@ class QuestionType(str, Enum):
 
 
 class QuestionSource(str, Enum):
-    bank = "bank"  # ranked from the question bank (records.csv)
-    cv = "cv"  # generated from the candidate's CV
-    github = "github"  # generated from a GitHub project
-    ai = "ai"  # other LLM-generated follow-up
-    local = "local"  # built into the frontend (intro, outro, local fallbacks)
+    bank = "bank"
+    cv = "cv"
+    github = "github"
+    ai = "ai"
+    local = "local"
 
 
 class Mode(str, Enum):
@@ -57,13 +57,19 @@ class Mode(str, Enum):
     audio = "audio"
 
 
-# ---------- profile: POST /profile/cv and POST /profile/github  (Member 2)
-
+# ---------- profile: POST /profile/cv and POST /profile/github
 
 class Skill(BaseModel):
     name: str
-    confidence: float = Field(ge=0, le=1, description="0 to 1. Rises when CV and GitHub agree.")
-    sources: list[str] = Field(default_factory=list, description='Any of "cv", "github".')
+    confidence: float = Field(
+        ge=0,
+        le=1,
+        description="0 to 1. Rises when CV and GitHub agree.",
+    )
+    sources: list[str] = Field(
+        default_factory=list,
+        description='Any of "cv", "github".',
+    )
 
 
 class Project(BaseModel):
@@ -72,11 +78,22 @@ class Project(BaseModel):
     tech: list[str] = Field(default_factory=list)
 
 
+class ExperienceEntry(BaseModel):
+    role: str
+    org: str
+
+
 class CvProfile(BaseModel):
     skills: list[Skill]
     years_of_experience: float
     projects: list[Project]
+    experience: list[ExperienceEntry] = Field(default_factory=list)
     education: Optional[str] = None
+    gap_years: float = Field(
+        default=0.0,
+        ge=0,
+        description="Largest gap between consecutive education periods, in years.",
+    )
     detected_role: Optional[Role] = None
 
 
@@ -94,32 +111,46 @@ class GithubRepo(BaseModel):
 
 class GithubProfile(BaseModel):
     username: str
-    languages: dict[str, float] = Field(description="Language name -> share of code, 0 to 1.")
+    languages: dict[str, float] = Field(
+        description="Language name -> share of code, 0 to 1."
+    )
     repos: list[GithubRepo]
     skills: list[Skill]
 
-class MergeRequest(BaseModel):
-    """POST /profile/merge. Send the CV profile, the GitHub profile, or both."""
 
+class MergeRequest(BaseModel):
+    """POST /profile/merge. Send the CV profile, GitHub profile, or both."""
     cv: Optional[CvProfile] = None
     github: Optional[GithubProfile] = None
 
 
 class MergedProfile(BaseModel):
-    skills: list[Skill] = Field(description='One entry per skill. "sources" lists where it was found.')
+    skills: list[Skill] = Field(
+        description='One entry per skill. "sources" lists where it was found.'
+    )
     years_of_experience: float
     projects: list[Project]
+    experience: list[ExperienceEntry] = Field(default_factory=list)
     education: Optional[str] = None
+    gap_years: float = Field(default=0.0, ge=0)
     detected_role: Optional[Role] = None
-# ---------- questions: POST /questions/plan  (Member 2)
 
+
+# ---------- questions: POST /questions/plan
 
 class QuestionPlanRequest(BaseModel):
     role: Role
     level: Level
     skills: list[str] = Field(default_factory=list)
-    num_questions: int = Field(5, ge=1, le=10)  # an interview has 7 questions
-    exclude_ids: list[str] = Field(default_factory=list, max_length=500)  # recently asked, oldest first
+    num_questions: int = Field(
+        5,
+        ge=1,
+        le=10,
+    )
+    exclude_ids: list[str] = Field(
+        default_factory=list,
+        max_length=500,
+    )
 
 
 class Question(BaseModel):
@@ -129,7 +160,9 @@ class Question(BaseModel):
     skill: Optional[str] = None
     difficulty: int = Field(ge=1, le=5)
     source: QuestionSource
-    reason: str = Field(description='The "explain why this question" line shown to the candidate.')
+    reason: str = Field(
+        description='The "explain why this question" line shown to the candidate.'
+    )
     model_answer: Optional[str] = None
 
 
@@ -139,25 +172,36 @@ class QuestionPlan(BaseModel):
     questions: list[Question]
 
 
-# ---------- session: POST /session/start, POST /session/{id}/answer  (Members 1, 3, 2)
-
+# ---------- session: POST /session/start and POST /session/{id}/answer
 
 class SessionStartRequest(BaseModel):
     user_id: str
     role: Role
     level: Level
     language: Language = Language.en
-    skills: list[str] = Field(default_factory=list, description="Optional. Skill names from the merged profile.")
+    skills: list[str] = Field(
+        default_factory=list,
+        description="Optional. Skill names from the merged profile.",
+    )
     mode: Mode = Mode.video
     subtitles: bool = True
     use_github_questions: bool = False
-    minutes: Optional[int] = Field(None, ge=1, le=60, description="Chosen interview length (10, 15 or 20). Logged and stored.")
+    minutes: Optional[int] = Field(
+        None,
+        ge=1,
+        le=60,
+        description="Chosen interview length (10, 15 or 20). Logged and stored.",
+    )
     questions: Optional[list[Question]] = Field(
         None,
         min_length=1,
         max_length=20,
-        description="The ordered question list built by the frontend (intro, bank, GitHub, CV, outro). "
-        "The server stores it and serves one question per answer. null = use the fixed stub questions.",
+        description=(
+            "The ordered question list built by the frontend "
+            "(intro, bank, GitHub, CV, outro). "
+            "The server stores it and serves one question per answer. "
+            "null = use the fixed stub questions."
+        ),
     )
 
 
@@ -166,7 +210,8 @@ class SessionStartResponse(BaseModel):
     total_questions: int
     question: Question
     audio_url: Optional[str] = Field(
-        None, description="Interviewer voice for this question. null means: use browser speechSynthesis."
+        None,
+        description="Interviewer voice for this question. null means use browser speechSynthesis.",
     )
 
 
@@ -180,8 +225,13 @@ class SpeechMetrics(BaseModel):
     word_count: int
     wpm: Optional[float] = None
     filler_count: int
-    fillers: dict[str, int] = Field(default_factory=dict, description='e.g. {"um": 2, "like": 1}.')
-    pause_count: int = Field(description="Pauses longer than 2 seconds.")
+    fillers: dict[str, int] = Field(
+        default_factory=dict,
+        description='e.g. {"um": 2, "like": 1}.',
+    )
+    pause_count: int = Field(
+        description="Pauses longer than 2 seconds."
+    )
     longest_pause_sec: float
     pauses: list[Pause] = Field(default_factory=list)
     grammar_errors_per_100_words: Optional[float] = None
@@ -191,7 +241,6 @@ class SpeechMetrics(BaseModel):
 
 class PostureSummary(BaseModel):
     """Sent by the frontend with each answer; also stored on the answer row."""
-
     upright_pct: Optional[float] = Field(None, ge=0, le=100)
     eye_contact_pct: Optional[float] = Field(None, ge=0, le=100)
     fidget_count: Optional[int] = Field(None, ge=0)
@@ -199,17 +248,30 @@ class PostureSummary(BaseModel):
 
 
 class AnswerScore(BaseModel):
-    """Rubric from FR-6.15. Same four criteria the results page already shows. Each is 0 to 5."""
-
+    """Rubric from FR-6.15. Each criterion is scored from 0 to 5."""
     content_correctness: int = Field(ge=0, le=5)
     relevance: int = Field(ge=0, le=5)
-    completeness: int = Field(ge=0, le=5, description="Covers the key points and goes beyond the bare definition.")
-    structure: Optional[int] = Field(
-        None, ge=0, le=5, description="STAR for behavioral questions. null = not applicable, left out of the average."
+    completeness: int = Field(
+        ge=0,
+        le=5,
+        description="Covers key points and goes beyond the bare definition.",
     )
-    overall: float = Field(ge=0, le=5, description="Average of the criteria that apply, one decimal.")
+    structure: Optional[int] = Field(
+        None,
+        ge=0,
+        le=5,
+        description="STAR for behavioral questions. null = not applicable.",
+    )
+    overall: float = Field(
+        ge=0,
+        le=5,
+        description="Average of applicable criteria, one decimal.",
+    )
     feedback: str
-    better_answer: Optional[str] = Field(None, description="A model answer shown on the results page.")
+    better_answer: Optional[str] = Field(
+        None,
+        description="A model answer shown on the results page.",
+    )
 
 
 class AnswerResponse(BaseModel):
@@ -222,13 +284,14 @@ class AnswerResponse(BaseModel):
     score: AnswerScore
     delivery_score: Optional[int] = Field(None, ge=0, le=100)
     delivery_feedback: Optional[str] = None
-    done: bool = Field(description="true when that was the last question: call /finish next.")
+    done: bool = Field(
+        description="true when that was the last question: call /finish next."
+    )
     next_question: Optional[Question] = None
     next_audio_url: Optional[str] = None
 
 
-# ---------- report: POST /session/{id}/finish, GET /reports/{id}  (Member 1)
-
+# ---------- report
 
 class ReportAnswer(BaseModel):
     question: Question
@@ -237,12 +300,11 @@ class ReportAnswer(BaseModel):
     speech_metrics: SpeechMetrics
     posture: Optional[PostureSummary] = None
     delivery_score: Optional[int] = None
-    delivery_feedback: Optional[str] = None  # plain-language delivery tip for this answer
+    delivery_feedback: Optional[str] = None
 
 
 class ReportDelivery(BaseModel):
-    """Whole-interview speech and posture numbers. Field names follow the existing results page."""
-
+    """Whole-interview speech and posture numbers."""
     words: int
     wpm: Optional[float] = None
     pace: Optional[str] = Field(None, description='"slow", "good" or "fast".')
@@ -267,18 +329,25 @@ class Report(BaseModel):
     overall: int = Field(ge=0, le=100)
     answers: list[ReportAnswer]
     delivery: ReportDelivery
-    tips: list[str] = Field(description="The 3 main tips, shown first on the results page.")
-    progress: list[int] = Field(
-        default_factory=list, description="Overall scores of this user's recent sessions, oldest first."
+    tips: list[str] = Field(
+        description="The 3 main tips, shown first on the results page."
     )
-    stub: bool = Field(False, description="true while the data is fixed demo JSON.")
+    progress: list[int] = Field(
+        default_factory=list,
+        description="Overall scores of this user's recent sessions, oldest first.",
+    )
+    stub: bool = Field(
+        False,
+        description="true while the data is fixed demo JSON.",
+    )
 
 
 # ---------- generic
-
 
 class Health(BaseModel):
     ok: bool
     service: str
     version: str
-    mode: str = Field(description='"stub" while endpoints return fixed JSON, "live" once real pieces are wired.')
+    mode: str = Field(
+        description='"stub" while endpoints return fixed JSON, "live" once real pieces are wired.'
+    )

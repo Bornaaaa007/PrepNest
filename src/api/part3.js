@@ -1,6 +1,5 @@
+
 // Mock API for Part 3: readiness check, AI mock interview, coins and streaks.
-// Same rule as the other api files: keep function names, swap bodies for fetch() calls later.
-// NOTE: Round 1 prototype. Interview scores are fixed demo values; there is no answer analysis in this build.
 import { updateUser } from './index';
 import { available, spend } from './quota';
 import { settleInvite } from './invites';
@@ -8,27 +7,21 @@ import { basics, levelFor } from '../data/basics';
 import { INTERVIEW_PLAN, bankRequestCount, buildQuestions, common, githubRequestCount, plannedTotal, verifyPlan } from '../data/interviewBank';
 import { isCloudId } from '../lib/supabase';
 import { supabase } from '../lib/supabase';
-import { candidateSkills, fetchBankQuestions, rememberAsked, toAppQuestion } from './interviewQuestions';
+import { candidateSkills, fetchBankQuestions, rememberAsked } from './interviewQuestions';
 
 import * as cloud from './cloud';
-//import { withBankQuestions } from './interviewQuestions';
 import { startBackendSession } from './backendSession';
 import { demoDecision, demoSessionParts } from './demoMode';
 import { fetchKeywordScores } from './scoring';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
-// ---- GitHub project questions (backend: src/backend/server.py).
-// Any failure returns [] so the interview still starts.
-
 const GITHUB_API = import.meta.env.VITE_GITHUB_API_URL;
 const githubSyncInflight = new Map();
 
 async function getGithubAccessToken() {
   const { data, error } = await supabase.auth.getSession();
-
   if (error) throw error;
-
   return data.session?.access_token || null;
 }
 
@@ -43,20 +36,15 @@ async function requestGithubSync(prep) {
       return null;
     }
 
-    const res = await fetch(
-      `${GITHUB_API.replace(/\/$/, '')}/github/sync`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          profile: prep.github,
-        }),
-        signal: AbortSignal.timeout(120000),
-      }
-    );
+    const res = await fetch(`${GITHUB_API.replace(/\/$/, '')}/github/sync`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ profile: prep.github }),
+      signal: AbortSignal.timeout(120000),
+    });
 
     if (!res.ok) {
       console.error('[github sync] Failed:', await res.text());
@@ -71,9 +59,7 @@ async function requestGithubSync(prep) {
 }
 
 export function prewarmGithub(prep) {
-  if (!GITHUB_API || !prep?.github) {
-    return Promise.resolve(null);
-  }
+  if (!GITHUB_API || !prep?.github) return Promise.resolve(null);
 
   const key = prep.github.trim().toLowerCase();
 
@@ -86,17 +72,17 @@ export function prewarmGithub(prep) {
   });
 
   githubSyncInflight.set(key, request);
-
   return request;
 }
 
 async function fetchSavedGithubQuestions(prep, count = 1) {
   if (!GITHUB_API) {
-    console.log('[github questions] SKIPPED: VITE_GITHUB_API_URL is not set in .env (restart npm run dev after editing it)');
+    console.log('[github questions] SKIPPED: VITE_GITHUB_API_URL is not set');
     return [];
   }
+
   if (!prep?.github) {
-    console.log('[github questions] SKIPPED: no GitHub link in your profile');
+    console.log('[github questions] SKIPPED: no GitHub link in profile');
     return [];
   }
 
@@ -104,10 +90,13 @@ async function fetchSavedGithubQuestions(prep, count = 1) {
     const token = await getGithubAccessToken();
 
     if (!token) {
-      console.log('[github questions] SKIPPED: no Supabase login session (sign out and in again)');
+      console.log('[github questions] SKIPPED: no Supabase login session');
       return [];
     }
 
+    // This calls PrepNest's backend, which should generate questions from
+    // repository data already saved during setup. It must not fetch GitHub
+    // repositories again at interview start.
     const res = await fetch(
       `${GITHUB_API.replace(/\/$/, '')}/interview-questions`,
       {
@@ -132,14 +121,14 @@ async function fetchSavedGithubQuestions(prep, count = 1) {
 
     const data = await res.json();
     const questions = data.questions || [];
-    console.log(`[github questions] got ${questions.length} of ${count}${questions.length ? '' : ': the server has no saved repos for this account (GitHub sync not done yet?)'}`);
+
+    console.log(`[github questions] got ${questions.length} of ${count}`);
     return questions;
   } catch (error) {
     console.error('[github questions] Error:', error);
     return [];
   }
 }
-
 
 const read = (k, f) => {
   try {
@@ -155,7 +144,7 @@ const fail = (code, message) => Object.assign(new Error(message), { code });
 const clamp = (n, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n));
 
 // =====================================================================
-// 1. Cross-field readiness check (FR-4.2 to FR-4.4)
+// 1. Cross-field readiness check
 // =====================================================================
 export function gradeBasics(domain, answers) {
   const qs = basics[domain];
@@ -196,16 +185,31 @@ const GRAMMAR_RULES = [
   [/(^|[.!?]\s+)i\s/, 'lower_i'],
 ];
 
-/** Parses a CV the demo way: derive editable fields from the user's profile. Real build: upload + parser service (FR-6.1). */
+/**
+ * Parses the actual CvProfile response from backend/app/schemas.py.
+ *
+ * Backend response fields:
+ * - skills: [{ name, confidence, sources }]
+ * - years_of_experience: number
+ * - projects: [{ name, summary, tech }]
+ * - education: string | null
+ * - detected_role: string | null
+ *
+ * - experience: [{ role, org }]
+ * - gap_years: number
+ * All parsed fields stay editable by the user before the interview starts.
+ */
 export async function parseCv(file, user, majorLabel) {
-  // Sends the file to the backend. If that fails, the fields stay empty for the user to fill in.
   const out = {
     fileName: file.name,
     education: majorLabel || '',
     skills: '',
     projects: '',
+    projectDetails: [],
+    yearsOfExperience: 0,
     gapYears: 0,
     experience: '',
+    detectedRole: '',
   };
 
   const api = import.meta.env.VITE_API_URL;
@@ -221,31 +225,56 @@ export async function parseCv(file, user, majorLabel) {
     const form = new FormData();
     form.append('file', file);
 
-    const res = await fetch(
-      `${api.replace(/\/$/, '')}/profile/cv`,
-      {
-        method: 'POST',
-        body: form,
-        signal: AbortSignal.timeout(20000),
-      }
-    );
+    const res = await fetch(`${api.replace(/\/$/, '')}/profile/cv`, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(20000),
+    });
 
     console.log('[cv] status', res.status);
 
-    if (!res.ok) return out;
+    if (!res.ok) {
+      console.error('[cv] Failed:', await res.text());
+      return out;
+    }
 
     const data = await res.json();
 
-    console.log('[cv] OK', data);
+    const skills = Array.isArray(data.skills) ? data.skills : [];
+    const projects = Array.isArray(data.projects) ? data.projects : [];
 
-    return {
+    const skillNames = skills
+      .map((skill) => typeof skill === 'string' ? skill : skill?.name)
+      .filter(Boolean);
+
+    const projectNames = projects
+      .map((project) => typeof project === 'string' ? project : project?.name)
+      .filter(Boolean);
+
+    const years = Number(data.years_of_experience);
+    const gap = Number(data.gap_years);
+
+    // Backend returns experience as [{ role, org }]. The setup form edits it as one text line.
+    const experience = (Array.isArray(data.experience) ? data.experience : [])
+      .map((e) => [e?.role, e?.org].filter(Boolean).join(' at '))
+      .filter(Boolean)[0] || '';
+
+    const parsed = {
       ...out,
-      skills: data.skills.map((s) => s.name).join(', '),
-      projects: data.projects.map((p) => p.name).join(', '),
-      projectDetails: data.projects,
+      education: data.education || out.education,
+      skills: skillNames.join(', '),
+      projects: projectNames.join(', '),
+      projectDetails: projects,
+      yearsOfExperience: Number.isFinite(years) ? years : 0,
+      gapYears: Number.isFinite(gap) ? gap : 0,
+      experience,
+      detectedRole: data.detected_role || '',
     };
-  } catch (e) {
-    console.log('[cv] FAILED', e);
+
+    console.log('[cv] parsed profile:', parsed);
+    return parsed;
+  } catch (error) {
+    console.error('[cv] FAILED', error);
     return out;
   }
 }
@@ -262,18 +291,22 @@ export async function createInterview(
 
   const track = user.prep?.track || 'tech';
 
-  // Offline demo mode (src/api/demoMode.js): no network at all, one recorded interview and its cached audio.
   const demo = await demoDecision();
+
   if (demo) {
     let parts;
-    try { parts = await demoSessionParts(demo.reason); }
-    catch (e) { throw fail('demo', 'The demo interview is not available on this device yet. Open PrepNest once with internet, then try again.'); }
+    try {
+      parts = await demoSessionParts(demo.reason);
+    } catch {
+      throw fail('demo', 'The demo interview is not available on this device yet. Open PrepNest once with internet, then try again.');
+    }
+
     return commitSession(user, {
       id: uid('i'),
       backendId: parts.sessionId,
       demo: true,
       userId: user.id,
-      lang: parts.lang, // the recording is English
+      lang: parts.lang,
       subtitles: true,
       minutes,
       audioOnly: !!audioOnly,
@@ -304,13 +337,13 @@ export async function createInterview(
     plannedTotal(minutes)
   );
 
-  // Fetch GitHub project questions (from saved repo digests) and bank questions in parallel.
+  // GitHub questions come from repository digests already saved by the backend.
+  // The bank questions are fetched independently.
   const [github, bankQuestions] = await Promise.all([
     fetchSavedGithubQuestions(user.prep, githubRequestCount(minutes)),
     fetchBankQuestions(user.prep, cv, bankRequestCount(minutes)),
   ]);
 
-  // Follow-up questions are not made here: the backend adds them live after a bank answer (services/followup.py).
   const questions = buildQuestions({
     track,
     cv,
@@ -325,17 +358,7 @@ export async function createInterview(
     questions.map((q) => `${q.id} (${q.kind})`)
   );
 
-  console.log(
-    '[cv] given to the interview:',
-    cv
-      ? {
-          file: cv.fileName,
-          projects: cv.projects,
-          skills: cv.skills,
-          gapYears: cv.gapYears,
-        }
-      : 'NOTHING (no CV)'
-  );
+  console.log('[cv] given to the interview:', cv || 'NOTHING (no CV)');
 
   verifyPlan(minutes, questions, {
     cv,
@@ -346,7 +369,6 @@ export async function createInterview(
 
   const allSkills = [...new Set(candidateSkills(user.prep, cv))];
 
-  // The backend stores this exact list and serves it back one question at a time (steps 6 and 7).
   const backend = await startBackendSession(user, {
     lang,
     audioOnly,
@@ -383,7 +405,6 @@ export async function createInterview(
   return commitSession(user, session);
 }
 
-/** Spends one interview from the user's balance (organization allowance first) and saves the session on this device. */
 async function commitSession(user, session) {
   const charge = spend(user, 'interview');
   session.funding = charge.source;
@@ -405,15 +426,12 @@ export async function saveInterview(s) {
   }
 }
 
-// Interview depth by experience level: more experienced candidates get more follow-ups and are expected to say more.
-// Numbers are a starting assumption to confirm with expert contributors.
 export const DEPTH = {
   fresher: { maxFollowups: 2, minWords: 15 },
   junior: { maxFollowups: 2, minWords: 20 },
   mid: { maxFollowups: 3, minWords: 25 },
 };
 
-/** FR-6.7: decides if a short answer should get a follow-up question. Limit and length depend on the level (FR-4.4). */
 export function needsFollowUp(session, text) {
   const words = countWords(text);
   const last = session.questions[session.index];
@@ -436,7 +454,6 @@ const countWords = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 const norm = (s) => s.toLowerCase();
 
 export function scoreAnswer(q, text) {
-  // No made-up numbers: real scores come from the backend (see finishInterview).
   if (!countWords(text)) {
     return { overall: 0, verdict: 'skipped', hints: ['skipped'] };
   }
@@ -484,8 +501,6 @@ function analyseDelivery(session, answers) {
   const pauses = answers.filter((a) => (a.delaySec || 0) > 6).length;
   const alerts = session.alerts.length;
 
-  // Posture is scored only if the detector really ran (postureOk) or the demo buttons raised alerts.
-  // Otherwise "not measured", never a fake 100%.
   const cam =
     session.camera && session.camera.seconds >= 15
       ? session.camera
@@ -511,7 +526,6 @@ function analyseDelivery(session, answers) {
 
   if (wpm) pace = wpm < 90 ? 'slow' : wpm > 180 ? 'fast' : 'good';
 
-  // Round 1 prototype: fixed demo values instead of grammar analysis
   const grammar = session.lang === 'en' && words > 10 ? 78 : null;
   const fluency = session.lang === 'en' && words > 10 ? 74 : null;
   const issues = [];
@@ -602,26 +616,20 @@ export async function finishInterview(session) {
     designation: session.designation,
     employer: session.employer,
     audioOnly: session.audioOnly,
-    backendId: session.backendId || null, // lets the results page find the server report on any device
+    backendId: session.backendId || null,
     overall,
     answers,
     delivery,
     tech: {
       total: techs.length,
-      correct: techs.filter(
-        (a) => a.scores.verdict === 'correct'
-      ).length,
-      acceptable: techs.filter(
-        (a) => a.scores.verdict === 'acceptable'
-      ).length,
+      correct: techs.filter((a) => a.scores.verdict === 'correct').length,
+      acceptable: techs.filter((a) => a.scores.verdict === 'acceptable').length,
     },
     rating: null,
     recording: !!session.allowRecording,
   };
 
   if (isCloudId(session.userId)) {
-    // If the network drops right at the end, keep the report on this device and retry later:
-    // never lose a finished interview.
     try {
       await cloud.saveReport(report);
     } catch {
@@ -675,7 +683,6 @@ export async function listInterviews(userId) {
   return read(`vm_interviews_${userId}`, []);
 }
 
-/** After POST /session/{id}/finish: store the backend's overall score on the saved report (cloud row, pending copy or local list). */
 export async function syncBackendScore(userId, id, overall) {
   if (!Number.isFinite(overall)) return;
   const patch = (list) => list.map((r) => (r.id === id ? { ...r, overall } : r));
@@ -684,7 +691,7 @@ export async function syncBackendScore(userId, id, overall) {
     try {
       await cloud.syncBackendScore(userId, id, overall);
     } catch {
-      // keep the locally computed score; the pending copy below is still patched
+      // Keep the locally computed score.
     }
     write(pendKey(userId), patch(read(pendKey(userId), [])));
     return;
@@ -722,7 +729,6 @@ export async function rateInterview(userId, id, rating) {
   );
 }
 
-/** FR-6.21: the user says the AI evaluation is inaccurate; it appears in the admin interview quality queue for expert review. */
 export async function flagInterview(userId, id, note) {
   if (isCloudId(userId)) {
     return cloud.flagReport(userId, id, note);
@@ -759,13 +765,8 @@ export async function deleteInterview(userId, id) {
   );
 }
 
-// In-memory only: the demo cannot store video in localStorage.
-// Real build: encrypted object storage with a retention period (FR-6.18).
 export const recordings = new Map();
 
-// =====================================================================
-// 3. Coins and daily streak (section 4.9). Rules below are what an admin would configure.
-// =====================================================================
 export const COIN_RULES = {
   baseDaily: 5,
   streakBonusPerDay: 1,
@@ -781,7 +782,6 @@ export const COIN_RULES = {
   redeemInterview: 250,
 };
 
-// Streaks are counted by Bangladesh time (UTC+6). The demo clock offset lets you test multi-day streaks.
 const offsetDays = () =>
   Number(localStorage.getItem('vm_clock_days') || 0);
 
@@ -835,7 +835,6 @@ function addTx(c, type, amount, label) {
 
 const save = (user, c) => updateUser(user.id, { coins: c });
 
-/** True if today's login reward is still available. */
 export const canClaim = (user) =>
   getRewards(user).lastClaim !== dayKey();
 
@@ -909,7 +908,6 @@ export async function chooseStreakReward(user, which) {
   });
 }
 
-/** once: a key so one-off rewards (profile setup) are only paid once. */
 export async function earnCoins(user, type, amount, label, once) {
   const c = getRewards(user);
 
@@ -957,7 +955,6 @@ export async function redeem(user, which) {
   });
 }
 
-/** Demo only: jump the streak to N so the 30-day reward can be tried without waiting a month. */
 export async function demoSetStreak(user, n) {
   const c = getRewards(user);
 

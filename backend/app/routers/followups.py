@@ -6,7 +6,7 @@ from fastapi import APIRouter, Header
 from pydantic import BaseModel, Field
 
 from ..logging_setup import get_logger
-from ..config import GEMINI_KEY, GEMINI_MODELS
+from ..config import GEMINI_API_KEY, GEMINI_MODELS
 from .github_questions import (
     db_user_id,
     get_account,
@@ -75,7 +75,7 @@ async def github_projects(authorization: str) -> list[ProjectInfo]:
 @router.post("/followups")
 async def followups(body: FollowupRequest, authorization: str = Header("")):
     """An empty list means: the frontend keeps its usual question list. This never breaks an interview."""
-    if not GEMINI_KEY or not body.bank_questions:
+    if not GEMINI_API_KEY or not body.bank_questions:
         return {"questions": []}
 
     # CV projects first, then GitHub repos the CV does not already list.
@@ -88,11 +88,11 @@ async def followups(body: FollowupRequest, authorization: str = Header("")):
 
     names = {p.name.strip().lower() for p in body.projects}
     async with httpx.AsyncClient(timeout=15) as client:
-        for model in MODELS:
+        for model in GEMINI_MODELS:
             try:
                 res = await client.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                    headers={"x-goog-api-key": GEMINI_KEY},
+                    f"https://generativelanguage.googleapis.com/v1beta/GEMINI_MODELS/{model}:generateContent",
+                    headers={"x-goog-api-key": GEMINI_API_KEY},
                     json={
                         "contents": [{"parts": [{"text": build_prompt(body)}]}],
                         "generationConfig": {"responseMimeType": "application/json"},
