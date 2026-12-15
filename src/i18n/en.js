@@ -69,6 +69,7 @@ export default {
   'soon.badge': 'Coming soon', 'soon.cta': 'Practice MCQs instead',
   'soon.interview.h': 'AI mock interview is coming soon', 'soon.interview.p': 'We are building the AI interviewer. Meanwhile, MCQ practice is ready for you.',
 
+  'p3.dash.role': 'Role', 'p4.an.need2': 'Complete at least 2 interviews to see your interview trend.',
   'dash.hi': 'Hello, {name}', 'dash.target': 'Your target', 'dash.change': 'Change', 'dash.start': 'Start practice',
   'dash.org': 'Sessions funded by {org}', 'dash.q.mcq': 'MCQ sessions left', 'dash.q.interview': 'Mock interviews left', 'dash.mistakes': 'Questions in your Mistake Notebook',
   'dash.resume': 'You have an unfinished session', 'dash.resume.cta': 'Resume session',
