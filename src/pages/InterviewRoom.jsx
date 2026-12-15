@@ -7,7 +7,7 @@ import { Badge, Button, Loading, Modal } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
-import { COIN_RULES, FILLERS_BN, FILLERS_EN, earnCoins, finishInterview, getInterview, recordings, saveInterview } from '../api/part3';
+import { COIN_RULES, FILLERS_BN, FILLERS_EN, earnCoins, finishInterview, getInterview, recordings, saveInterview, syncBackendScore } from '../api/part3';
 import { finishBackendSession, sendBackendAnswer } from '../api/backendSession';
 
 const SR = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
@@ -241,6 +241,8 @@ export default function InterviewRoom() {
       console.log(`[verify step 7] ${byBackend && answered === total ? 'PASS' : 'INFO'} | ${byBackend ? `backend said done=true after answer ${answered}/${total}, then /finish was called` : `interview ended before the backend said done (answered ${answered}/${total}: time ran out or End was pressed)`}`);
       let r = null;
       try { r = await finishBackendSession(sess.backendId); } catch (e) { console.log('[verify finish] ERROR', e); }
+      // History and analytics read the saved report, so give it the same score the results page shows.
+      if (r?.overall != null) await syncBackendScore(sess.userId, sess.id, r.overall);
       console.log(`[verify finish] ${r ? 'PASS' : 'FAIL'} | /finish ${r ? `returned a report with ${r.answers?.length} answers (overall ${r.overall})` : 'did not answer: the results page will show an error with a Retry button instead of a score'}`, r);
     } else console.log('[verify] no backend session for this interview: the whole interview ran on the local list (check the [session] start line above for the reason)');
     setUser(await earnCoins(userRef.current, 'interview', COIN_RULES.interviewSession, 'Mock interview completed'));

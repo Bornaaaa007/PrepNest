@@ -641,6 +641,7 @@ export async function finishInterview(session) {
     designation: session.designation,
     employer: session.employer,
     audioOnly: session.audioOnly,
+    backendId: session.backendId || null, // lets the results page find the server report on any device
     overall,
     answers,
     delivery,
@@ -711,6 +712,25 @@ export async function listInterviews(userId) {
   }
 
   return read(`vm_interviews_${userId}`, []);
+}
+
+/** After POST /session/{id}/finish: store the backend's overall score on the saved report (cloud row, pending copy or local list). */
+export async function syncBackendScore(userId, id, overall) {
+  if (!Number.isFinite(overall)) return;
+  const patch = (list) => list.map((r) => (r.id === id ? { ...r, overall } : r));
+
+  if (isCloudId(userId)) {
+    try {
+      await cloud.syncBackendScore(userId, id, overall);
+    } catch {
+      // keep the locally computed score; the pending copy below is still patched
+    }
+    write(pendKey(userId), patch(read(pendKey(userId), [])));
+    return;
+  }
+
+  const key = `vm_interviews_${userId}`;
+  write(key, patch(read(key, [])));
 }
 
 export async function getInterviewReport(userId, id) {
