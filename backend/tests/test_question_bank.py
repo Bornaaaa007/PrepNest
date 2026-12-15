@@ -13,7 +13,7 @@ def load_rows():
 
 
 def test_bank_has_all_questions():
-    assert len(load_rows()) == 483
+    assert len(load_rows()) == 577
 
 
 def test_bank_values_match_api_contract():
