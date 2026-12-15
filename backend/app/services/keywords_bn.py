@@ -241,6 +241,12 @@ def _fuzzy_token(tok: str, kw_tok: str) -> float:
             continue
         lat = romanize_bn(cand) if _BN_CHAR.search(cand) else cand
         lat_r = _ratio(lat, kw_tok)
+        if not _BN_CHAR.search(cand):
+            # A word typed in English is already spelled the way the keyword is, so only a small typo may match
+            # ("databse" -> database). The consonant-skeleton rule below is for Bangla spellings: on English words it
+            # matched "loves" to "leaves" and gave an off-topic answer a keyword.
+            best = max(best, lat_r if lat_r >= 0.9 else 0.0)
+            continue
         if s_tok == s_kw:
             score = 0.85 + 0.15 * lat_r
         else:

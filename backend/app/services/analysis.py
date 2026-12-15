@@ -73,7 +73,8 @@ async def analyze_answer(
 def answer_from_row(row: dict, session_id: str, questions: list[Question]) -> AnswerResponse:
     """Rebuild an AnswerResponse from a session_answers row (used when a session is restored after a restart)."""
     idx = row["question_index"]
-    q = questions[idx] if idx < len(questions) else Question.model_validate(row["question"])
+    # the stored question first: the order can change during an interview (difficulty progression)
+    q = Question.model_validate(row["question"]) if row.get("question") else questions[idx]
     return AnswerResponse(
         session_id=session_id,
         question_id=q.id,

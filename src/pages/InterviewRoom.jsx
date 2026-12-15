@@ -269,7 +269,7 @@ export default function InterviewRoom() {
     const q = sess.questions[sess.index];
     const answer = { qid: q.id, question: q, text: full, skipped: skipped || !full, speakSec: full ? Math.max(1, (now - started) / 1000) : 0, delaySec: full ? Math.round((started - askedEnd.current) / 1000) : 0 };
     // No local follow-up questions: the list is fixed by the interview plan (4 / 6 / 9 questions).
-    const questions = sess.questions;
+    let questions = sess.questions;
     let next = sess.index + 1;
     let backendId = sess.backendId;
     let backendDone = null;
@@ -304,6 +304,8 @@ export default function InterviewRoom() {
           const at = questions.findIndex((x) => x.id === r.next_question.id); // step 6: follow the backend's next_question
           row.matchesLocal = at === sess.index + 1;
           if (at >= 0) next = at;
+          // difficulty progression: the server may have reworded the "why this question" line (harder / easier after this answer)
+          if (at >= 0 && r.next_question.reason) questions = questions.map((x, i) => (i === at ? { ...x, reason: r.next_question.reason } : x));
           console.log(`[verify step 6] ${row.matchesLocal ? 'PASS' : 'FAIL'} | answer ${sess.index + 1}: backend next_question = ${r.next_question.id}${at < 0 ? ' (not in the local list, kept local order)' : ` -> asking list item ${at + 1}/${questions.length}`}`);
         } else console.log('[verify step 6] FAIL | backend sent neither next_question nor done=true');
       }
@@ -391,6 +393,7 @@ export default function InterviewRoom() {
           <Mascot state={mascot} />
           <Badge tone={phase === 'asking' ? 'amber' : ''}>{phase === 'asking' ? t('p3.room.speaking') : t('p3.room.yourturn')}</Badge>
           {s.subtitles ? <p className="caption">{q[s.lang]}</p> : <p className="caption muted">{t('p3.room.subsoff')}</p>}
+          {q.reason && <p className="caption muted" style={{ fontSize: '.85rem' }}>{t('p20.room.why')} {q.reason}</p>}
           {q.kind === 'followup' && <Badge>{t('p3.room.followup')}</Badge>}
           {q.kind === 'github' && <Badge>{s.lang === 'bn' ? 'আপনার GitHub থেকে' : 'From your GitHub'}: {q.github?.repo}</Badge>}
         </section>

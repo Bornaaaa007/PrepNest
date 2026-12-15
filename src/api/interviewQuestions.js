@@ -11,12 +11,14 @@ const ROLES = {
   'tech-net': 'IT',
   'bcs-tech': 'IT',
   'tech-ba': 'Data Analyst',
+  'tech-pm': 'Product Manager',
 };
 
 const LEVELS = {
   fresher: 'junior',
   junior: 'junior',
   mid: 'mid',
+  senior: 'senior',
 };
 
 const KINDS = {
@@ -56,6 +58,7 @@ export const toAppQuestion = (q) => ({
     bn: [],
   },
   reason: q.reason || '',
+  difficulty: q.difficulty, // 1 (easy) to 5 (hard), from the backend
 });
 
 // Bank question ids this browser has been asked, oldest first, so new interviews get different ones.
@@ -105,19 +108,9 @@ export async function fetchBankQuestions(prep, cv, count) {
     const questions = data.questions || [];
     console.log(`[bank] OK, got ${questions.length} questions`, questions);
 
-    const matched = questions.filter((q) =>
-      (q.reason || '').startsWith('Chosen because')
-    );
-
-    const unmatched = questions.filter(
-      (q) => !(q.reason || '').startsWith('Chosen because')
-    );
-
-    const shuffled = (list) =>
-      [...list].sort(() => Math.random() - 0.5);
-
-    return [...shuffled(matched), ...shuffled(unmatched)]
-      .map(toAppQuestion);
+    // Keep the backend's order: it already prefers questions that match the candidate's skills, and it sorts them
+    // from easy to hard. Shuffling here would break that difficulty progression.
+    return questions.map(toAppQuestion);
   } catch (error) {
     console.error('[question bank] Failed:', error);
     return [];

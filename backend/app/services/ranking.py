@@ -2,6 +2,15 @@
 
 Ranking v1: keep the questions for the candidate's role and level, then score each one by how well it matches the
 candidate's skills using TF-IDF and cosine similarity (written by hand, so no extra package is needed).
+
+Ranking v2 (Day 4):
+  * all 5 roles: the number of HR / situational slots depends on the role (Product Manager has few technical
+    questions in the bank, so it gets more situational ones), and a role + level group that is too small borrows
+    from the neighbouring level of the same role;
+  * difficulty progression: the chosen questions are ordered from easy to hard, and `next_target` / `pick_next`
+    choose the next question during the interview (harder after a good answer, easier after a weak one);
+  * every question carries a "why this question" line (`reason`): the skill match, then a short note on where it
+    sits in the progression.
 """
 import csv
 import math
@@ -61,6 +70,24 @@ MIN_MATCH = 0.08  # a skill "matches" a question when their similarity is at lea
 # come up now and then, not in every interview: at most one per interview, in about this share of interviews.
 SOFT_SKILL_PREFIX = "rec26_soft_"
 SOFT_SKILL_CHANCE = 0.3
+
+LEVEL_ORDER = ["junior", "mid", "senior"]
+CATEGORY_ORDER = {"HR": 0, "technical": 1, "situational": 2}  # tie-break when two questions are equally hard
+
+# (HR slots, situational slots) for an interview of 5 or more questions. Fewer questions use fewer slots.
+# The rest is technical. Product Manager has only 2 to 12 technical questions per level, so it asks more situational ones.
+ROLE_MIX = {"Developer": (1, 1), "IT": (1, 1), "AI/ML": (1, 1), "Data Analyst": (1, 1), "Product Manager": (1, 2)}
+
+# Adaptive difficulty: what the last answer's overall score (0 to 5) does to the next question's difficulty (1 to 5).
+GOOD_ANSWER = 3.5
+WEAK_ANSWER = 2.0
+
+STAGE_EASY = "Asked early: it is one of the easier questions in this interview."
+STAGE_HARD = "Asked later: it is one of the harder questions in this interview."
+ADAPT_UP = "Your last answer was strong, so this question is harder."
+ADAPT_DOWN = "Your last answer was weaker, so this question is a little easier."
+ADAPT_SAME = "Your last answer was fair, so this question stays at the same level."
+STAGES = (STAGE_EASY, STAGE_HARD, ADAPT_UP, ADAPT_DOWN, ADAPT_SAME)
 
 
 def stem(word: str) -> str:
@@ -145,6 +172,45 @@ def reason_for(row: dict, skills: list[str]) -> str:
     return f"Tests {row_skills(row)[0]}, relevant to a {level} {role} role."
 
 
+def with_stage(reason: str, stage: str) -> str:
+    """The reason with one progression sentence at the end (any earlier one is replaced)."""
+    for old in STAGES:
+        reason = reason.replace(" " + old, "")
+    return f"{reason} {stage}" if stage else reason
+
+
+def bank_row(question_id: str) -> dict | None:
+    """The bank row for a question id: "68" (ranking endpoint) or "bank_68" (frontend). None for any other id."""
+    raw = str(question_id).removeprefix("bank_")
+    return _by_id().get(raw)
+
+
+@lru_cache(maxsize=1)
+def _by_id() -> dict[str, dict]:
+    return {r["bank_question_id"]: r for r in load_bank()}
+
+
+def next_target(previous_difficulty: int, overall: float) -> tuple[int, str]:
+    """Difficulty (1 to 5) wanted for the next question, and the sentence that explains it to the candidate."""
+    if overall >= GOOD_ANSWER:
+        return min(5, previous_difficulty + 1), ADAPT_UP
+    if overall < WEAK_ANSWER:
+        return max(1, previous_difficulty - 1), ADAPT_DOWN
+    return previous_difficulty, ADAPT_SAME
+
+
+def pick_next(remaining: list[tuple[int, int]], target: int) -> int:
+    """remaining = [(position, difficulty), ...] in the planned order. Returns the position whose difficulty is
+    closest to the target; on a tie the earlier position (the better skill match) wins."""
+    return min(remaining, key=lambda pd: (abs(pd[1] - target), pd[0]))[0]
+
+
+def neighbour_levels(level: str) -> list[str]:
+    """The other levels, nearest first (mid -> junior, senior; senior -> mid, junior)."""
+    i = LEVEL_ORDER.index(level)
+    return sorted((l for l in LEVEL_ORDER if l != level), key=lambda l: abs(LEVEL_ORDER.index(l) - i))
+
+
 def is_soft_skill(row: dict) -> bool:
     return (row.get("question_key") or "").startswith(SOFT_SKILL_PREFIX)
 
@@ -168,6 +234,10 @@ def plan_questions(
     role: Role, level: Level, skills: list[str], num_questions: int, exclude_ids: list[str] | None = None
 ) -> QuestionPlan:
     pool = [r for r in load_bank() if r["role"] == role.value and r["level"] == level.value]
+    for other in neighbour_levels(level.value):  # a small role + level group borrows from the nearest level
+        if len(pool) >= num_questions:
+            break
+        pool += [r for r in load_bank() if r["role"] == role.value and r["level"] == other]
     random.shuffle(pool)
 
     # Leave out recently asked questions. If too few are left, reuse the ones asked longest ago.
@@ -191,14 +261,27 @@ def plan_questions(
     by_type = {t: [r for r in pool if r["category"] == t] for t in ("HR", "technical", "situational")}
     used: set[str] = set()
 
-    # One HR and one situational question when there is room, the rest technical.
-    hr = pick(by_type["HR"], 1 if num_questions >= 3 else 0, used)
-    situational = pick(by_type["situational"], 1 if num_questions >= 2 else 0, used)
+    # HR and situational questions when there is room (how many depends on the role), the rest technical.
+    hr_slots, situational_slots = ROLE_MIX.get(role.value, (1, 1))
+    hr = pick(by_type["HR"], hr_slots if num_questions >= 3 else 0, used)
+    if num_questions < 5:
+        situational_slots = 1 if num_questions >= 2 else 0
+    situational = pick(by_type["situational"], situational_slots, used)
     technical = pick(by_type["technical"], num_questions - len(hr) - len(situational), used)
 
     # Some role/level groups have few technical or no HR questions, so fill any gap.
     chosen = hr + technical + situational
     chosen += [r for r in pool + soft if r not in chosen][: num_questions - len(chosen)]
+
+    # Difficulty progression: easy first, harder later (equal difficulty keeps the skill-match order, HR before
+    # technical before situational).
+    chosen.sort(key=lambda r: (int(r["difficulty"]), CATEGORY_ORDER[r["category"]]))
+    easiest, hardest = (int(chosen[0]["difficulty"]), int(chosen[-1]["difficulty"])) if chosen else (0, 0)
+
+    def stage(row: dict) -> str:
+        if easiest == hardest:
+            return ""
+        return STAGE_EASY if int(row["difficulty"]) == easiest else STAGE_HARD if int(row["difficulty"]) == hardest else ""
 
     questions = [
         Question(
@@ -208,7 +291,7 @@ def plan_questions(
             skill=row_skills(row)[0],
             difficulty=int(row["difficulty"]),
             source="bank",
-            reason=reason_for(row, skills),
+            reason=with_stage(reason_for(row, skills), stage(row)),
             model_answer=row["model_answer"],
         )
         for row in chosen
