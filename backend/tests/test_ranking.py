@@ -23,7 +23,7 @@ def test_asked_questions_are_not_repeated():
 
 
 def test_still_fills_when_everything_was_asked():
-    everything = [str(i) for i in range(1, 484)]
+    everything = [str(i) for i in range(1, 578)]
     assert len(plan_questions(Role.ai_ml, Level.junior, [], 10, everything).questions) == 10
 
 # ---------- skill matching (TF-IDF)
