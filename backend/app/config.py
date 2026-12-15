@@ -66,3 +66,7 @@ QUOTA_PAID_PER_DAY = int(os.getenv("QUOTA_PAID_PER_DAY", "20"))
 QUOTA_EXEMPT_USER_IDS = {u.strip() for u in os.getenv("QUOTA_EXEMPT_USER_IDS", "demo-user").split(",") if u.strip()}
 # Proxies in front of the app that append to X-Forwarded-For (Render adds one). The client IP is that many entries from the right.
 TRUSTED_PROXY_HOPS = int(os.getenv("TRUSTED_PROXY_HOPS", "1"))
+
+# Gemini, used by the follow-up questions router
+GEMINI_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODELS = ["gemini-3.6-flash"]

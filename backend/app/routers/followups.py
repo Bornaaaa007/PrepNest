@@ -6,9 +6,8 @@ from fastapi import APIRouter, Header
 from pydantic import BaseModel, Field
 
 from ..logging_setup import get_logger
+from ..config import GEMINI_KEY, GEMINI_MODELS
 from .github_questions import (
-    GEMINI_KEY,
-    MODELS,
     db_user_id,
     get_account,
     has_db,
