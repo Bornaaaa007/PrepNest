@@ -132,7 +132,8 @@ class MergedProfile(BaseModel):
     projects: list[Project]
     experience: list[ExperienceEntry] = Field(default_factory=list)
     education: Optional[str] = None
-    gap_years: float = Field(default=0.0, ge=0)
+    # None means unknown (no CV, e.g. GitHub-only), which is different from a known gap of 0 years.
+    gap_years: Optional[float] = Field(default=None, ge=0)
     detected_role: Optional[Role] = None
 
 

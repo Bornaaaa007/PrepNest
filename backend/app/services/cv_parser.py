@@ -430,6 +430,10 @@ def skill_confidences(text: str) -> list[tuple[str, float]]:
     for entry in extract_skill_entries(text):
         key = entry.casefold()
 
+        # Aliases (Postgres, JS, ML...) are already counted under the real skill name.
+        if any(rx.fullmatch(entry.strip()) for rx in SKILL_PATTERNS.values()):
+            continue
+
         # Avoid duplicate entries where a known skill was already detected.
         if key not in found:
             found[key] = (entry, 0.7)

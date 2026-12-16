@@ -20,7 +20,7 @@ def fake_gemini(monkeypatch, status=200, items=None):
             json={"candidates": [{"content": {"parts": [{"text": text}]}}]},
         )
 
-    monkeypatch.setattr(followups, "GEMINI_KEY", "test-key")
+    monkeypatch.setattr(followups, "GEMINI_API_KEY", "test-key")
     monkeypatch.setattr(httpx.AsyncClient, "post", post)
 
 
@@ -29,7 +29,7 @@ def ask(body=BODY):
 
 
 def test_no_key_returns_empty(monkeypatch):
-    monkeypatch.setattr(followups, "GEMINI_KEY", "")
+    monkeypatch.setattr(followups, "GEMINI_API_KEY", "")
     assert ask().json() == {"questions": []}
 
 
