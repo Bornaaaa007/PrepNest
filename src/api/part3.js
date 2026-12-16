@@ -4,7 +4,7 @@ import { updateUser } from './index';
 import { available, spend } from './quota';
 import { settleInvite } from './invites';
 import { basics, levelFor } from '../data/basics';
-import { INTERVIEW_PLAN, bankRequestCount, buildQuestions, common, githubRequestCount, plannedTotal, verifyPlan } from '../data/interviewBank';
+import { INTERVIEW_PLAN, bankRequestCount, buildQuestions, common, githubRequestCount, plannedBase, plannedTotal, verifyPlan } from '../data/interviewBank';
 import { isCloudId } from '../lib/supabase';
 import { supabase } from '../lib/supabase';
 import { candidateSkills, fetchBankQuestions, rememberAsked } from './interviewQuestions';
@@ -281,7 +281,7 @@ export async function parseCv(file, user, majorLabel) {
 
 export async function createInterview(
   user,
-  { lang, subtitles, minutes, audioOnly, cv, allowRecording }
+  { lang, subtitles, minutes, audioOnly, cv, allowRecording, orgQuestions = null }
 ) {
   await delay(300);
 
@@ -291,7 +291,8 @@ export async function createInterview(
 
   const track = user.prep?.track || 'tech';
 
-  const demo = await demoDecision();
+  const ownSet = orgQuestions?.length ? orgQuestions : null; // the student chose their organization's questions
+  const demo = ownSet ? null : await demoDecision();
 
   if (demo) {
     let parts;
@@ -328,30 +329,37 @@ export async function createInterview(
     });
   }
 
-  console.log(
-    '[interview] building list | minutes =',
-    minutes,
-    '| plan =',
-    INTERVIEW_PLAN[minutes],
-    '| planned total =',
-    plannedTotal(minutes)
-  );
+  let questions;
+  if (ownSet) {
+    // Intro, then the organization's questions (shuffled). If the set is smaller than the plan, the interview is just shorter.
+    const need = Math.max(plannedBase(minutes) - 1, 1);
+    questions = [common.intro, ...[...ownSet].sort(() => Math.random() - 0.5).slice(0, need)];
+  } else {
+    console.log(
+      '[interview] building list | minutes =',
+      minutes,
+      '| plan =',
+      INTERVIEW_PLAN[minutes],
+      '| planned total =',
+      plannedTotal(minutes)
+    );
 
-  // GitHub questions come from repository digests already saved by the backend.
-  // The bank questions are fetched independently.
-  const [github, bankQuestions] = await Promise.all([
-    fetchSavedGithubQuestions(user.prep, githubRequestCount(minutes)),
-    fetchBankQuestions(user.prep, cv, bankRequestCount(minutes)),
-  ]);
+    // GitHub questions come from repository digests already saved by the backend.
+    // The bank questions are fetched independently.
+    const [github, bankQuestions] = await Promise.all([
+      fetchSavedGithubQuestions(user.prep, githubRequestCount(minutes)),
+      fetchBankQuestions(user.prep, cv, bankRequestCount(minutes)),
+    ]);
 
-  const questions = buildQuestions({
-    track,
-    cv,
-    level: user.prep?.level,
-    minutes,
-    github,
-    bankQuestions,
-  });
+    questions = buildQuestions({
+      track,
+      cv,
+      level: user.prep?.level,
+      minutes,
+      github,
+      bankQuestions,
+    });
+  }
 
   console.log(
     '[interview] questions:',
@@ -360,10 +368,12 @@ export async function createInterview(
 
   console.log('[cv] given to the interview:', cv || 'NOTHING (no CV)');
 
-  verifyPlan(minutes, questions, {
-    cv,
-    githubLink: user.prep?.github,
-  });
+  if (!ownSet) {
+    verifyPlan(minutes, questions, {
+      cv,
+      githubLink: user.prep?.github,
+    });
+  }
 
   rememberAsked(questions);
 

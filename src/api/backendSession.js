@@ -29,6 +29,8 @@ export const toBackendQuestion = (q, lang) => ({
   difficulty: 2,
   source: SOURCE(q),
   reason: q.reason || '',
+  // An organization's question brings its model answer and its keyword row, so the server can score it like one of ours.
+  ...(q.keywords ? { model_answer: (lang === 'bn' ? q.model?.bn : q.model?.en) || q.model?.en || '', keywords: q.keywords } : {}),
 });
 
 export async function startBackendSession(user, {

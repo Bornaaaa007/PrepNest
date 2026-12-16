@@ -16,7 +16,7 @@ from functools import lru_cache
 from typing import Optional
 
 from ..logging_setup import get_logger
-from ..schemas import AnswerScore, Question, QuestionSource
+from ..schemas import AnswerScore, KeywordRow, Question, QuestionSource
 
 log = get_logger("scoring")
 
@@ -43,6 +43,17 @@ def _bank_id(question: Question) -> Optional[int]:
         return None
 
 
+def keyword_row(kw: KeywordRow) -> dict:
+    """A scorer row built from keywords sent with a question (same shape as a row of interview_answer_keywords.csv)."""
+    from ..data import score_answer as sa
+
+    row = kw.model_dump()
+    row["_core"] = [sa._split(g, "~") for g in sa._split(kw.core_keywords, "|")]
+    row["_support"] = [sa._split(g, "~") for g in sa._split(kw.support_keywords, "|")]
+    row["_negative"] = sa._split(kw.negative_keywords, "|")
+    return row
+
+
 def _feedback(score: float, covered: list[str], missed: list[str], wrong: list[str]) -> str:
     parts = []
     if covered:
@@ -60,16 +71,21 @@ def rubric_score(question: Optional[Question], transcript: str) -> Optional[Answ
     if question is None or not (transcript or "").strip():
         return None
     qid = _bank_id(question)
-    rows = _rows()
-    if qid is None or rows is None or qid not in rows:
+    rows = _rows()  # also loads the Bangla spellings the scorer needs
+    if qid is not None and rows is not None and qid in rows:
+        row, label = rows[qid], qid  # the built-in keyword file wins
+    elif question.keywords is not None:
+        row, label = keyword_row(question.keywords), question.id  # organization question: keywords came with it
+        if not row["_core"]:
+            return None
+    else:
         return None
     from ..data import score_answer as sa
 
-    row = rows[qid]
     try:
         r = sa.score(transcript, row)
     except Exception as e:  # noqa: BLE001
-        log.warning("keyword scoring failed for q=%s: %s", qid, e)
+        log.warning("keyword scoring failed for q=%s: %s", label, e)
         return None
     required = max(1, int(row["required_core"]))
     content = round(r["score"] / 20)

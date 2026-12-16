@@ -5,12 +5,15 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from ..data import score_answer as sa
+from ..schemas import KeywordRow
+from ..services.scoring import keyword_row
 
 router = APIRouter(tags=["score"])
 
 
 class Answer(BaseModel):
-    question_id: int
+    question_id: int | str  # a bank id (int), or an organization question id (str) that comes with `keywords`
+    keywords: KeywordRow | None = None
     transcript: str = Field(max_length=10000)
 
 
@@ -31,8 +34,10 @@ def score_answers(body: ScoreRequest):
     rows = keyword_rows()
     results = []
     for a in body.answers:
-        row = rows.get(a.question_id)
-        if row is None:
+        row = rows.get(a.question_id) if isinstance(a.question_id, int) else None
+        if row is None and a.keywords is not None:
+            row = keyword_row(a.keywords)
+        if row is None or not row["_core"]:
             continue
         r = sa.score(a.transcript, row)
         results.append({

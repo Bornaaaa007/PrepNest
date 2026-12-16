@@ -153,6 +153,18 @@ class QuestionPlanRequest(BaseModel):
     )
 
 
+class KeywordRow(BaseModel):
+    """Scoring keywords supplied with a question that is not in the built-in keyword file (organization question sets).
+    Same syntax and meaning as the columns of interview_answer_keywords.csv: groups split by |, spellings inside a group by ~."""
+    core_keywords: str = Field(max_length=4000, description="Must-mention points, e.g. 'index~indexes | b tree~btree'.")
+    support_keywords: str = Field("", max_length=4000, description="Nice-to-have points. Same syntax.")
+    negative_keywords: str = Field("", max_length=4000, description="Wrong claims that lose points, split by |.")
+    required_core: int = Field(2, ge=1, le=10, description="How many core points a full answer needs.")
+    support_cap: int = Field(3, ge=0, le=10)
+    neg_penalty_each: int = Field(15, ge=0, le=100)
+    neg_penalty_cap: int = Field(40, ge=0, le=100)
+
+
 class Question(BaseModel):
     id: str
     text: str
@@ -164,6 +176,10 @@ class Question(BaseModel):
         description='The "explain why this question" line shown to the candidate.'
     )
     model_answer: Optional[str] = None
+    keywords: Optional[KeywordRow] = Field(
+        None,
+        description="Optional scoring keywords (organization question sets). Used when the question is not in the built-in keyword file.",
+    )
 
 
 class QuestionPlan(BaseModel):
