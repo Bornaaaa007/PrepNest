@@ -38,6 +38,13 @@ def kind_of(q: Question) -> str:
     return "general"
 
 
+SECONDARY_KINDS = {"intro", "cv", "github", "soft_skill"}  # scored with GEMINI_API_KEY_SECONDARY
+
+
+def key_for(q: Question) -> str:
+    return config.GEMINI_API_KEY_SECONDARY if kind_of(q) in SECONDARY_KINDS else config.GEMINI_API_KEY
+
+
 def build_prompt(q: Question, transcript: str, language: Language, role: str, level: str, guide: str) -> str:
     kind = kind_of(q)
     reply_language = "Bangla (technical terms may stay in English)" if language == Language.bn else "English"
@@ -84,7 +91,11 @@ def parse_reply(text: str) -> Optional[AnswerScore]:
 
 async def llm_score(q: Question, transcript: str, language: Language, role: str = "software", level: str = "junior",
                     guide: str = "") -> Optional[AnswerScore]:
-    if not config.JUDGE_ENABLED or not config.GEMINI_API_KEY or not transcript.strip():
+    if not config.JUDGE_ENABLED or not transcript.strip():
+        return None
+    api_key = key_for(q)
+    if not api_key:
+        log.warning("no Gemini key for q=%s kind=%s", q.id, kind_of(q))
         return None
     body = {
         "contents": [{"parts": [{"text": build_prompt(q, transcript, language, role, level, guide or q.model_answer or "")}]}],
@@ -95,7 +106,7 @@ async def llm_score(q: Question, transcript: str, language: Language, role: str 
             try:
                 res = await client.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                    headers={"x-goog-api-key": config.GEMINI_API_KEY}, json=body,
+                    headers={"x-goog-api-key": api_key}, json=body,
                 )
                 res.raise_for_status()
                 parts = res.json()["candidates"][0]["content"]["parts"]

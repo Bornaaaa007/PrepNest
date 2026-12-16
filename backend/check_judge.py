@@ -14,8 +14,8 @@ SAMPLES = {
 
 
 async def main():
-    if not config.GEMINI_API_KEY:
-        raise SystemExit("PROBLEM: GEMINI_API_KEY is missing from backend/.env")
+    if not config.GEMINI_API_KEY_SECONDARY:
+        raise SystemExit("PROBLEM: GEMINI_API_KEY_SECONDARY is missing from backend/.env")
     for name, text in SAMPLES.items():
         s = await llm_score(Q, text, Language.en, "Developer", "junior")
         print(name, "->", f"{s.overall}/5 | {s.feedback}" if s else "FAILED (see the warning above; try check_gemini.py)")

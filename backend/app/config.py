@@ -75,6 +75,8 @@ FOLLOWUP_ENABLED = os.getenv("FOLLOWUP_ENABLED", "true").strip().lower() in ("1"
 # The answer waits for this call, so keep it short: on a timeout the interview simply carries on without a follow-up.
 FOLLOWUP_TIMEOUT_SEC = float(os.getenv("FOLLOWUP_TIMEOUT_SEC", "8"))
 
-# ---- LLM scoring of intro, CV, GitHub, soft-skill and follow-up answers (services/judge.py). Uses GEMINI_API_KEY.
+# ---- LLM scoring of intro, CV, GitHub, soft-skill and follow-up answers (services/judge.py).
+# Intro, CV, GitHub and soft-skill scoring use GEMINI_API_KEY_SECONDARY. Any other judged answer uses GEMINI_API_KEY.
+GEMINI_API_KEY_SECONDARY = os.getenv("GEMINI_API_KEY_SECONDARY", "").strip()
 JUDGE_ENABLED = os.getenv("JUDGE_ENABLED", "true").strip().lower() in ("1", "true", "yes", "on")
 JUDGE_TIMEOUT_SEC = float(os.getenv("JUDGE_TIMEOUT_SEC", "15"))

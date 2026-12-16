@@ -247,6 +247,7 @@ export default function InterviewReport() {
           {server.answers.map((a, i) => {
             const mine = localOf(a.question.id);
             const has = !!a.transcript;
+            const graded = a.score.scored !== false;
             const better = a.score.better_answer || mine?.question?.model?.[r.lang]; // the server's model answer, else the question bank's
             const bars = [['content', a.score.content_correctness], ['relevance', a.score.relevance], ['completeness', a.score.completeness], ['structure', a.score.structure]]
               .filter(([, v]) => v != null); // structure is null when it does not apply: no fake score
@@ -254,7 +255,7 @@ export default function InterviewReport() {
               <div className="panel" key={`${a.question.id}${i}`}>
                 <div className="row between">
                   <strong>{i + 1}. {a.question.text}</strong>
-                  <Badge tone={has ? scoreTone(a.score.overall) : 'red'}>{has ? `${a.score.overall}/5` : mine?.skipped ? t('p3.verdict.skipped') : 'No answer'}</Badge>
+                  <Badge tone={has ? (graded ? scoreTone(a.score.overall) : 'amber') : 'red'}>{has ? (graded ? `${a.score.overall}/5` : 'Not scored') : mine?.skipped ? t('p3.verdict.skipped') : 'No answer'}</Badge>
                 </div>
                 {has ? (
                   <>
@@ -262,7 +263,7 @@ export default function InterviewReport() {
                       {isStub(a.transcript) && <><Badge tone="amber">Demo transcript</Badge>{' '}</>}{a.transcript}
                     </p>
                     <div className="grid two">
-                      {bars.map(([k, v]) => <Bar key={k} label={t(`p3.crit.${k}`)} value={Math.round(v * 20)} />)}
+                      {graded && bars.map(([k, v]) => <Bar key={k} label={t(`p3.crit.${k}`)} value={Math.round(v * 20)} />)}
                     </div>
                     {a.score.feedback && <p style={{ margin: '.6rem 0 0' }}>{a.score.feedback}</p>}
                     {a.delivery_feedback && <p className="muted" style={{ margin: '.4rem 0 0' }}>{a.delivery_feedback}</p>}
