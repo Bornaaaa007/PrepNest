@@ -144,8 +144,10 @@ async def answer(
             raise HTTPException(409, "This interview already has all its answers: call /finish.")
         index = sess.index
         question = sess.questions[index]
-        result = await analyze_answer(audio, skipped, question, language, posture)
-        if not skipped and not result.stub:  # only a real score steers the next question, never the fixed stub score
+        result = await analyze_answer(
+            audio, skipped, question, language, posture, role=sess.role.value, level=sess.level.value
+        )
+        if not skipped and not result.stub and result.score.scored:  # only a real score steers the next question, never the fixed stub score
             _adapt_next(sess, index, question, result.score.overall)
         if not skipped:  # a follow-up needs a real transcript to build on (checked in followup.should_ask)
             extra = await followup.maybe_followup(sess, question, result.transcript)

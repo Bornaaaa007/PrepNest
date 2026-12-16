@@ -289,6 +289,7 @@ class AnswerScore(BaseModel):
         None,
         description="A model answer shown on the results page.",
     )
+    scored: bool = Field(True, description="false = the answer could not be evaluated; it is left out of the overall score.")
 
 
 class AnswerResponse(BaseModel):

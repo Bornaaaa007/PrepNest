@@ -58,7 +58,7 @@ def fakes(monkeypatch):
         text = json.dumps(state["reply"])
         return httpx.Response(status, request=httpx.Request("POST", url), json={"candidates": [{"content": {"parts": [{"text": text}]}}]})
 
-    async def fake_analyze(audio, skipped, question, language, posture):
+    async def fake_analyze(audio, skipped, question, language, posture, **_):
         return analysis.Analysis(transcript="" if skipped else state.get("transcript", ANSWER), speech_metrics=analysis.stubs.stub_skipped_metrics(),
                                  score=analysis.stubs.stub_skipped_score(), delivery_score=None, delivery_feedback=None, stub=True)
 

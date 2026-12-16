@@ -16,7 +16,8 @@ from functools import lru_cache
 from typing import Optional
 
 from ..logging_setup import get_logger
-from ..schemas import AnswerScore, KeywordRow, Question, QuestionSource
+from ..schemas import AnswerScore, KeywordRow, Language, Question, QuestionSource
+from . import judge, ranking
 
 log = get_logger("scoring")
 
@@ -98,3 +99,36 @@ def rubric_score(question: Optional[Question], transcript: str) -> Optional[Answ
         overall=overall, feedback=_feedback(r["score"], r["core_found"], missed, r["negative_found"]),
         better_answer=question.model_answer,
     )
+
+
+UNSCORED = {
+    Language.en: "This answer could not be scored right now, so it is not counted in your overall score.",
+    Language.bn: "এই উত্তরটি এখন মূল্যায়ন করা যায়নি, তাই এটি মোট স্কোরে ধরা হয়নি।",
+}
+
+
+def _bank_info(question: Question) -> tuple[bool, str]:
+    """(is a soft-skill bank question, the bank's model answer and rubric)."""
+    qid = _bank_id(question)
+    if qid is None:
+        return False, ""
+    behavioral = ((_rows() or {}).get(qid) or {}).get("answer_type") == "behavioral"
+    row = ranking.bank_row(str(qid)) or {}
+    return behavioral, " ".join(filter(None, [row.get("model_answer"), row.get("rubric")]))
+
+
+async def evaluate(question: Optional[Question], transcript: str, language: Language,
+                   role: str = "software", level: str = "junior") -> AnswerScore:
+    """Keywords for technical bank and organization questions; Gemini for everything else."""
+    if question is not None:
+        behavioral, guide = _bank_info(question)
+        keyword = rubric_score(question, transcript)
+        if keyword is not None and not behavioral:
+            return keyword
+        judged = await judge.llm_score(question, transcript, language, role, level, guide)
+        if judged is not None:
+            return judged
+        if keyword is not None:  # soft-skill bank question and Gemini is down: keywords are better than nothing
+            return keyword
+    return AnswerScore(content_correctness=0, relevance=0, completeness=0, structure=None, overall=0,
+                       feedback=UNSCORED[language], scored=False)
