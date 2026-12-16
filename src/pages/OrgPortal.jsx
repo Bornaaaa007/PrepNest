@@ -10,6 +10,8 @@ import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { LogoField, OrgLogo } from '../components/OrgLogo';
 import { useI18n } from '../i18n';
+import { useOrgT } from '../i18n/orgsets';
+import OrgQuestionSets from './OrgQuestionSets';
 import { findRole, findSkill } from '../data/profile';
 
 const dateOf = (ts) => (ts ? new Date(ts).toLocaleDateString() : '-');
@@ -22,10 +24,11 @@ function downloadCsv(rows, name) {
   URL.revokeObjectURL(url);
 }
 
-const TABS = ['overview', 'plan', 'codes', 'students', 'analytics', 'billing', 'security'];
+const TABS = ['overview', 'plan', 'codes', 'students', 'analytics', 'questions', 'billing', 'security'];
 
 export default function OrgPortal() {
   const { t, tr } = useI18n();
+  const ot = useOrgT();
   const { user, setUser } = useAuth();
   const toast = useToast();
   const [tab, setTab] = useState('overview');
@@ -63,7 +66,7 @@ export default function OrgPortal() {
         <div className="row"><Badge>{t('p2.approved')}</Badge>{plan && <Badge tone={daysLeft < 8 ? 'amber' : ''}>{t('p4.org.expires', { n: Math.max(daysLeft, 0) })}</Badge>}</div>
       </div>
       <div className="row no-print" role="tablist">
-        {TABS.map((k) => <button key={k} role="tab" aria-selected={tab === k} className={`btn small ${tab === k ? '' : 'secondary'}`} onClick={() => setTab(k)}>{t(k === 'security' ? 'p6.org.security' : `p4.org.tab.${k}`)}</button>)}
+        {TABS.map((k) => <button key={k} role="tab" aria-selected={tab === k} className={`btn small ${tab === k ? '' : 'secondary'}`} onClick={() => setTab(k)}>{k === 'questions' ? ot('tab') : t(k === 'security' ? 'p6.org.security' : `p4.org.tab.${k}`)}</button>)}
       </div>
 
       {!plan && tab !== 'plan' && tab !== 'billing' && tab !== 'security' && <div className="panel rule row between"><span>{t('p4.org.noplan')}</span><Button size="small" onClick={() => setTab('plan')}>{t('p4.org.tab.plan')}</Button></div>}
@@ -75,6 +78,7 @@ export default function OrgPortal() {
       {tab === 'codes' && <CodesTab {...{ user, codes, plan, students, reload: load, t, toast }} />}
       {tab === 'students' && <StudentsTab {...{ user, students, codes, reload: load, t, tr, toast }} />}
       {tab === 'analytics' && <BatchTab {...{ students, batch, t }} />}
+      {tab === 'questions' && <OrgQuestionSets user={user} students={students} />}
       {tab === 'billing' && <BillingTable compact />}
       {tab === 'security' && <TwoFactorPanel />}
     </div>

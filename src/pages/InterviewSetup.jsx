@@ -10,6 +10,8 @@ import { findMajor } from '../data/catalog';
 import { available, orgAllowance } from '../api/quota';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
+import { useOrgT } from '../i18n/orgsets';
+import { orgIdOf, orgQuestions, toAppInterviewQuestion } from '../api/orgsets';
 
 const MAX_CV = 5 * 1024 * 1024;
 const CV_TYPES = [
@@ -21,6 +23,9 @@ export default function InterviewSetup() {
   const { t, tr, lang, msg } = useI18n();
   const { user, setUser } = useAuth();
   const nav = useNavigate();
+  const ot = useOrgT();
+  const ownQs = orgQuestions(orgIdOf(user), 'interview'); // interview questions uploaded by the student's organization
+  const [source, setSource] = useState('bank');
 
   const [s, setS] = useState({
     lang,
@@ -95,6 +100,7 @@ export default function InterviewSetup() {
         audioOnly: dev.audioOnly,
         cv,
         allowRecording: s.recording && !dev.audioOnly,
+        orgQuestions: ownQs.length && source === 'org' ? ownQs.map((q) => toAppInterviewQuestion(q, user.org?.name)) : null,
       });
 
       setUser(u);
@@ -141,6 +147,19 @@ export default function InterviewSetup() {
 
       <div className="panel">
         <h3>1. {t('p2.int.settings')}</h3>
+
+        {ownQs.length > 0 && (
+          <Field
+            label={ot('src')}
+            as="select"
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+            hint={source === 'org' ? ot('srcOrgHint') : undefined}
+          >
+            <option value="bank">{ot('srcBank')}</option>
+            <option value="org">{ot('srcOrg', { org: user.org?.name || '', n: ownQs.length })}</option>
+          </Field>
+        )}
 
         <Field
           label={t('p2.int.lang')}
