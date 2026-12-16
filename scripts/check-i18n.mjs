@@ -2,9 +2,9 @@
 // Also lists text that looks hard-coded in JSX. Run: npm run check:i18n
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('../src/', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../src/', import.meta.url));
 const dir = new URL('../src/i18n/', import.meta.url);
 const dicts = { en: {}, bn: {} };
 for (const file of readdirSync(dir)) {
@@ -12,7 +12,7 @@ for (const file of readdirSync(dir)) {
   if (lang) Object.assign(dicts[lang], (await import(new URL(file, dir))).default);
 }
 const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
-const code = walk(decodeURIComponent(root)).filter((f) => /\.jsx?$/.test(f) && !f.includes('/i18n/'));
+const code = walk(root).map((f) => f.replace(/\\/g, '/')).filter((f) => /\.jsx?$/.test(f) && !f.includes('/i18n/'));
 
 const problems = [];
 const vars = (s) => (String(s).match(/\{\w+\}/g) || []).sort().join();
