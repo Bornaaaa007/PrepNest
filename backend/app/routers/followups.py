@@ -91,7 +91,7 @@ async def followups(body: FollowupRequest, authorization: str = Header("")):
         for model in GEMINI_MODELS:
             try:
                 res = await client.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/GEMINI_MODELS/{model}:generateContent",
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                     headers={"x-goog-api-key": GEMINI_API_KEY},
                     json={
                         "contents": [{"parts": [{"text": build_prompt(body)}]}],
