@@ -75,6 +75,13 @@ When the network fails, the interview runs on **one pre-recorded session and cac
 
 **Demo Day check (2 minutes, do it on the demo laptop):** open the production URL once online, wait for the page to finish, reload once; then turn Wi-Fi off, open `/interview/setup`, tick the demo box and play the five questions to the report. Do this on the same browser profile you will use on stage.
 
+### Question ranking v2 and the answer test set (Day 4, Member 2)
+
+- **All 5 roles.** `ROLE_MIX` in `app/services/ranking.py` sets the HR / situational slots per role (Product Manager gets 2 situational, because the bank has only 2 to 12 technical PM questions per level). A role + level group smaller than the interview borrows from the nearest level of the same role. The frontend now maps all 5 roles (`tech-pm` is new) and the onboarding offers Data / Business Analyst and Product Manager.
+- **Difficulty progression.** `POST /questions/plan` returns the questions ordered easy to hard (HR before technical before situational at equal difficulty). During an interview, after a bank question with a real keyword score, `sessions._adapt_next` picks the next bank question: overall >= 3.5 harder (+1), < 2 easier (-1), otherwise the same. It only reorders the bank questions that are still waiting, so the total, the GitHub / CV / outro questions and every question being asked once never change. Stub scores and skipped answers never change the order.
+- **"Why this question".** `Question.reason` = the skill-match sentence (unchanged, still starts with "Chosen because" when a profile skill matched) + one progression sentence ("Asked early..." / "Asked later..." / "Your last answer was strong, so this question is harder."). The room shows it under the question.
+- **Answer test set.** `tests/data/answer_testset.csv` (20 answers: 5 good, 5 weak, 5 off-topic English, 5 Bangla) with the score range each must fall in. Run `python check_testset.py` for the table, or `pytest tests/test_answer_testset.py`. Findings and fixes are in the pull request description.
+
 ### Logs and errors
 
 - Every request is logged as one line (`POST /session/<id>/answer -> 200 143ms`) with a request id. The id is sent back in the `X-Request-ID` response header; send your own header to trace a call from the browser. Search the Render logs for the id to see everything that request did. `LOG_LEVEL` and `DB_TIMEOUT_SEC` are in `.env.example`.

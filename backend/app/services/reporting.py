@@ -56,8 +56,14 @@ def build_report(sess: Session, progress: list[int]) -> Report:
     fluency = max(0, round(100 - 6 * filler_rate - 5 * pauses)) if words else None
     delivery_score = round(mean(delivery_vals)) if delivery_vals else 0
 
-    quality = mean(a.score.overall for a in answered) * 20 if answered else 0
-    overall = round(QUALITY_WEIGHT * quality + (1 - QUALITY_WEIGHT) * delivery_score) if delivery_vals else round(quality)
+    scored = [a.score.overall for a in answered if a.score.scored]  # an unscored answer must not count as 0
+    quality = mean(scored) * 20 if scored else 0
+    if not delivery_vals:
+        overall = round(quality)
+    elif not scored:
+        overall = delivery_score
+    else:
+        overall = round(QUALITY_WEIGHT * quality + (1 - QUALITY_WEIGHT) * delivery_score)
     overall = max(0, min(100, overall))
 
     delivery = ReportDelivery(

@@ -26,11 +26,12 @@ from ..schemas import (
     Language,
     PostureSummary,
     Question,
+    QuestionSource,
     Report,
     SessionStartRequest,
     SessionStartResponse,
 )
-from . import ranking, tts
+from . import followup, ranking, tts
 from .analysis import analyze_answer
 from .reporting import build_report
 from .store import Session, now_iso, store
@@ -68,8 +69,50 @@ def _plan(body: SessionStartRequest) -> list[Question]:
         return []
 
 
+def _enrich(questions: list[Question]) -> list[Question]:
+    """The frontend sends bank questions with a fixed difficulty of 2 and no skill. Fill in the real ones from the bank."""
+    out = []
+    for q in questions:
+        row = ranking.bank_row(q.id) if q.source == QuestionSource.bank else None
+        if row is not None:
+            q = q.model_copy(update={"difficulty": int(row["difficulty"]), "skill": q.skill or ranking.row_skills(row)[0]})
+        out.append(q)
+    return out
+
+
+def _adapt_next(sess: Session, index: int, question: Question, overall: float) -> None:
+    """Difficulty progression: after a bank question, choose the next bank question by how the answer went.
+
+    Good answer (overall >= 3.5): the next one is harder. Weak (< 2): easier. Otherwise the same level. Only the
+    bank questions that are still waiting are reordered among their own slots, so the total, the GitHub / CV / outro
+    questions and their places never change, and every question is still asked exactly once. The frontend follows
+    `next_question.id`, so it asks the swapped question next.
+    """
+    nxt = index + 1
+    row = ranking.bank_row(question.id)
+    if row is None or nxt >= sess.total:
+        return
+    waiting = []
+    for pos in range(nxt, sess.total):
+        r = ranking.bank_row(sess.questions[pos].id) if sess.questions[pos].source == QuestionSource.bank else None
+        if r is not None:
+            waiting.append((pos, int(r["difficulty"])))
+    if not waiting or waiting[0][0] != nxt:  # the next slot is not a bank question: leave the order alone
+        return
+    target, sentence = ranking.next_target(int(row["difficulty"]), overall)
+    best = ranking.pick_next(waiting, target)
+    qs = sess.questions
+    qs[nxt], qs[best] = qs[best], qs[nxt]
+    qs[nxt] = qs[nxt].model_copy(update={"reason": ranking.with_stage(qs[nxt].reason, sentence)})
+    log.info(
+        "adapt id=%s answered q=%s difficulty=%s overall=%.1f -> target %d, next q=%s difficulty=%d%s",
+        sess.id[:8], question.id, row["difficulty"], overall, target, qs[nxt].id, qs[nxt].difficulty,
+        "" if best == nxt else f" (moved up from slot {best + 1})",
+    )
+
+
 async def start(body: SessionStartRequest, default_questions: list[Question]) -> SessionStartResponse:
-    questions = body.questions or _plan(body) or default_questions
+    questions = _enrich(body.questions) if body.questions else (_plan(body) or default_questions)
     sess = Session(
         id=str(uuid.uuid4()), user_id=body.user_id, role=body.role, level=body.level, language=body.language,
         questions=questions, minutes=body.minutes, mode=body.mode, subtitles=body.subtitles,
@@ -101,7 +144,17 @@ async def answer(
             raise HTTPException(409, "This interview already has all its answers: call /finish.")
         index = sess.index
         question = sess.questions[index]
-        result = await analyze_answer(audio, skipped, question, language, posture)
+        result = await analyze_answer(
+            audio, skipped, question, language, posture, role=sess.role.value, level=sess.level.value
+        )
+        if not skipped and not result.stub and result.score.scored:  # only a real score steers the next question, never the fixed stub score
+            _adapt_next(sess, index, question, result.score.overall)
+        if not skipped:  # a follow-up needs a real transcript to build on (checked in followup.should_ask)
+            extra = await followup.maybe_followup(sess, question, result.transcript)
+            if extra is not None:
+                sess.questions.insert(index + 1, extra)  # asked next; the planned questions move down one place
+                await store.save_plan(sess)
+                log.info("followup id=%s after q=%s -> %s: %s", sess.id[:8], question.id, extra.id, extra.text[:70])
         nxt = sess.questions[index + 1] if index + 1 < sess.total else None
         resp = AnswerResponse(
             session_id=sess.id, question_id=question.id, transcript=result.transcript, language=language,

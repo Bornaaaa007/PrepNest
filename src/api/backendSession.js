@@ -29,6 +29,9 @@ export const toBackendQuestion = (q, lang) => ({
   difficulty: 2,
   source: SOURCE(q),
   reason: q.reason || '',
+  // The model answer guides the server's LLM scoring (intro, CV, GitHub). An organization's question also brings keywords.
+  model_answer: (lang === 'bn' ? q.model?.bn : q.model?.en) || q.model?.en || null,
+  ...(q.keywords ? { keywords: q.keywords } : {}),
 });
 
 export async function startBackendSession(user, {

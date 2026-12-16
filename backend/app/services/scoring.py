@@ -16,7 +16,8 @@ from functools import lru_cache
 from typing import Optional
 
 from ..logging_setup import get_logger
-from ..schemas import AnswerScore, Question, QuestionSource
+from ..schemas import AnswerScore, KeywordRow, Language, Question, QuestionSource
+from . import judge, ranking
 
 log = get_logger("scoring")
 
@@ -43,6 +44,17 @@ def _bank_id(question: Question) -> Optional[int]:
         return None
 
 
+def keyword_row(kw: KeywordRow) -> dict:
+    """A scorer row built from keywords sent with a question (same shape as a row of interview_answer_keywords.csv)."""
+    from ..data import score_answer as sa
+
+    row = kw.model_dump()
+    row["_core"] = [sa._split(g, "~") for g in sa._split(kw.core_keywords, "|")]
+    row["_support"] = [sa._split(g, "~") for g in sa._split(kw.support_keywords, "|")]
+    row["_negative"] = sa._split(kw.negative_keywords, "|")
+    return row
+
+
 def _feedback(score: float, covered: list[str], missed: list[str], wrong: list[str]) -> str:
     parts = []
     if covered:
@@ -60,16 +72,21 @@ def rubric_score(question: Optional[Question], transcript: str) -> Optional[Answ
     if question is None or not (transcript or "").strip():
         return None
     qid = _bank_id(question)
-    rows = _rows()
-    if qid is None or rows is None or qid not in rows:
+    rows = _rows()  # also loads the Bangla spellings the scorer needs
+    if qid is not None and rows is not None and qid in rows:
+        row, label = rows[qid], qid  # the built-in keyword file wins
+    elif question.keywords is not None:
+        row, label = keyword_row(question.keywords), question.id  # organization question: keywords came with it
+        if not row["_core"]:
+            return None
+    else:
         return None
     from ..data import score_answer as sa
 
-    row = rows[qid]
     try:
         r = sa.score(transcript, row)
     except Exception as e:  # noqa: BLE001
-        log.warning("keyword scoring failed for q=%s: %s", qid, e)
+        log.warning("keyword scoring failed for q=%s: %s", label, e)
         return None
     required = max(1, int(row["required_core"]))
     content = round(r["score"] / 20)
@@ -82,3 +99,36 @@ def rubric_score(question: Optional[Question], transcript: str) -> Optional[Answ
         overall=overall, feedback=_feedback(r["score"], r["core_found"], missed, r["negative_found"]),
         better_answer=question.model_answer,
     )
+
+
+UNSCORED = {
+    Language.en: "This answer could not be scored right now, so it is not counted in your overall score.",
+    Language.bn: "এই উত্তরটি এখন মূল্যায়ন করা যায়নি, তাই এটি মোট স্কোরে ধরা হয়নি।",
+}
+
+
+def _bank_info(question: Question) -> tuple[bool, str]:
+    """(is a soft-skill bank question, the bank's model answer and rubric)."""
+    qid = _bank_id(question)
+    if qid is None:
+        return False, ""
+    behavioral = ((_rows() or {}).get(qid) or {}).get("answer_type") == "behavioral"
+    row = ranking.bank_row(str(qid)) or {}
+    return behavioral, " ".join(filter(None, [row.get("model_answer"), row.get("rubric")]))
+
+
+async def evaluate(question: Optional[Question], transcript: str, language: Language,
+                   role: str = "software", level: str = "junior") -> AnswerScore:
+    """Keywords for technical bank and organization questions; Gemini for everything else."""
+    if question is not None:
+        behavioral, guide = _bank_info(question)
+        keyword = rubric_score(question, transcript)
+        if keyword is not None and not behavioral:
+            return keyword
+        judged = await judge.llm_score(question, transcript, language, role, level, guide)
+        if judged is not None:
+            return judged
+        if keyword is not None:  # soft-skill bank question and Gemini is down: keywords are better than nothing
+            return keyword
+    return AnswerScore(content_correctness=0, relevance=0, completeness=0, structure=None, overall=0,
+                       feedback=UNSCORED[language], scored=False)

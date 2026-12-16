@@ -110,6 +110,17 @@ export async function saveReport(report) {
   if (error) throw error;
 }
 
+/** Replace the locally computed score with the backend's score, so history and analytics match the results page. */
+export async function syncBackendScore(userId, id, overall) {
+  const { data, error } = await supabase.from('interview_reports')
+    .select('report').eq('user_id', userId).eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!data) return;
+  const { error: upErr } = await supabase.from('interview_reports')
+    .update({ overall, report: { ...data.report, overall } }).eq('user_id', userId).eq('id', id);
+  if (upErr) throw upErr;
+}
+
 export async function listReports(userId) {
   const { data, error } = await supabase.from('interview_reports')
     .select('report, rating, flag').eq('user_id', userId).order('finished_at', { ascending: false }).limit(200);

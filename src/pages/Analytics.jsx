@@ -22,7 +22,9 @@ export default function Analytics() {
 
   const emp = findEmployer(user.prep.employer); const des = findDesignation(user.prep.employer, user.prep.designation);
   const need = p4.ANALYTICS_MIN;
-  const demoTools = (
+  // Fake demo history is only offered when VITE_SHOW_DEMO_TOOLS=true, or when the account already holds demo data (so it can be cleared).
+  const showDemo = import.meta.env.VITE_SHOW_DEMO_TOOLS === 'true' || a.hasDemo;
+  const demoTools = !showDemo ? null : (
     <div className="panel rule row between">
       <div><strong>{t('p4.an.demo')}</strong><p className="muted" style={{ margin: 0 }}>{t('p4.an.demo.p')}</p></div>
       <div className="row">
@@ -47,6 +49,10 @@ export default function Analytics() {
       <div className="panel">
         <h3>{t('p4.an.preview')}</h3>
         {a.trend.length ? <LineChart series={[{ name: t('p4.an.mcqtrend'), points: a.trend.map((p) => ({ label: dayLabel(p.at), y: p.pct })) }]} label={t('p4.an.mcqtrend')} /> : <p className="muted">{t('p4.an.preview.empty')}</p>}
+        <h3>{t('p4.an.inttrend')}</h3>
+        {a.interviewTrend.length >= 2
+          ? <LineChart series={[{ name: t('p4.an.inttrend'), color: '#d93a2f', points: a.interviewTrend.map((p) => ({ label: dayLabel(p.at), y: p.pct })) }]} label={t('p4.an.inttrend')} />
+          : <p className="muted">{t('p4.an.need2')}</p>}
         <div className="row"><Button to="/practice/setup">{t('dash.start')}</Button><Button to="/interview/setup" variant="secondary">{t('p3.dash.interview')}</Button></div>
       </div>
       {demoTools}

@@ -66,3 +66,17 @@ QUOTA_PAID_PER_DAY = int(os.getenv("QUOTA_PAID_PER_DAY", "20"))
 QUOTA_EXEMPT_USER_IDS = {u.strip() for u in os.getenv("QUOTA_EXEMPT_USER_IDS", "demo-user").split(",") if u.strip()}
 # Proxies in front of the app that append to X-Forwarded-For (Render adds one). The client IP is that many entries from the right.
 TRUSTED_PROXY_HOPS = int(os.getenv("TRUSTED_PROXY_HOPS", "1"))
+
+# ---- Follow-up question after an answer (15 and 20 minute interviews). See services/followup.py.
+# Gemini is only used when GEMINI_API_KEY is set. GEMINI_MODEL may list several models, comma separated (tried in order).
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODELS = [m.strip() for m in os.getenv("GEMINI_MODEL", "gemini-3.6-flash").split(",") if m.strip()]
+FOLLOWUP_ENABLED = os.getenv("FOLLOWUP_ENABLED", "true").strip().lower() in ("1", "true", "yes", "on")
+# The answer waits for this call, so keep it short: on a timeout the interview simply carries on without a follow-up.
+FOLLOWUP_TIMEOUT_SEC = float(os.getenv("FOLLOWUP_TIMEOUT_SEC", "8"))
+
+# ---- LLM scoring of intro, CV, GitHub, soft-skill and follow-up answers (services/judge.py).
+# Intro, CV, GitHub and soft-skill scoring use GEMINI_API_KEY_SECONDARY. Any other judged answer uses GEMINI_API_KEY.
+GEMINI_API_KEY_SECONDARY = os.getenv("GEMINI_API_KEY_SECONDARY", "").strip()
+JUDGE_ENABLED = os.getenv("JUDGE_ENABLED", "true").strip().lower() in ("1", "true", "yes", "on")
+JUDGE_TIMEOUT_SEC = float(os.getenv("JUDGE_TIMEOUT_SEC", "15"))

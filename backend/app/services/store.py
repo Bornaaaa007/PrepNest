@@ -171,6 +171,14 @@ class SessionStore:
         if not ok:
             sess.persisted = False  # later writes for this session would fail on the missing parent row
 
+    async def save_plan(self, sess: Session) -> None:
+        """The question list changed during the interview (a follow-up was added): keep the stored plan in step."""
+        if not sess.persisted:
+            return
+        await self._safe("plan", self.db.patch("interview_sessions", {"id": sess.id}, {
+            "question_plan": [q.model_dump(mode="json") for q in sess.questions], "total_questions": sess.total,
+        }))
+
     async def save_answer(self, sess: Session, index: int, resp: AnswerResponse, question: Question) -> None:
         if not sess.persisted:
             return

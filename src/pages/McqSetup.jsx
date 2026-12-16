@@ -8,10 +8,15 @@ import { available, orgAllowance } from '../api/quota';
 import { adjustedBy } from '../utils/mix';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
+import { useOrgT } from '../i18n/orgsets';
+import { orgIdOf, orgQuestions } from '../api/orgsets';
 
 export default function McqSetup() {
   const { t, msg } = useI18n();
   const { user, setUser } = useAuth();
+  const ot = useOrgT();
+  const ownCount = useMemo(() => orgQuestions(orgIdOf(user), 'mcq').length, [user]); // MCQs uploaded by the student's organization
+  const [source, setSource] = useState('bank');
   const nav = useNavigate();
   const track = 'tech'; // tech-only scope; accounts made earlier may still say bcs / bank
   const types = useMemo(() => offeredTypes(questions.filter((x) => x.tracks.includes(track))), [track]); // only types the bank has and a session can run
@@ -30,13 +35,14 @@ export default function McqSetup() {
   const [busy, setBusy] = useState(false);
   const [paywall, setPaywall] = useState(available(user, 'mcq') <= 0);
 
-  const matching = api.mcqPool({ track, mode, subject, lang, difficulty, type }).length;
+  const own = ownCount > 0 && source === 'org';
+  const matching = own ? ownCount : api.mcqPool({ track, mode, subject, lang, difficulty, type }).length;
   const adjusted = adjustedBy({ readiness: user.prep.readiness?.level, level: user.prep.level });
 
   const start = async () => {
     setBusy(true); setErr('');
     try {
-      const { session, user: u } = await api.createMcqSession(user, { track, mode, count: Number(count), subject, negative, lang, difficulty, type });
+      const { session, user: u } = await api.createMcqSession(user, { track, mode, count: Number(count), subject, negative, lang, difficulty, type, source: ownCount ? source : 'bank' });
       setUser(u);
       nav(`/practice/session/${session.id}`);
     } catch (e) { if (e.code === 'quota') setPaywall(true); else setErr(e.message); } finally { setBusy(false); }
@@ -57,7 +63,13 @@ export default function McqSetup() {
       </div>
 
       <div className="panel">
-        {mode === 'topic' && (
+        {ownCount > 0 && (
+          <Field label={ot('src')} as="select" value={source} onChange={(e) => setSource(e.target.value)}>
+            <option value="bank">{ot('srcBank')}</option>
+            <option value="org">{ot('srcOrg', { org: user.org?.name || '', n: ownCount })}</option>
+          </Field>
+        )}
+        {mode === 'topic' && !own && (
           <Field label={t('setup.topic')} as="select" value={subject} onChange={(e) => setSubject(e.target.value)}>
             {topics.map((x) => <option key={x.subject} value={x.subject}>{x.subject} ({x.count})</option>)}
           </Field>

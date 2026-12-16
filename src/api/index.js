@@ -12,6 +12,7 @@ import { pickQuestions } from '../utils/mix';
 import { ensureStaffSeed } from './admin';
 import { cloudEnabled, isCloudId } from '../lib/supabase';
 import * as cloud from './cloud';
+import { getOrgQuestion, orgIdOf, orgQuestions } from './orgsets';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const read = (k, fallback) => {
@@ -192,7 +193,7 @@ export const onCloudSignedOut = (cb) => (cloudEnabled ? cloud.onSignedOut(cb) : 
 
 // ---------- MCQ ----------
 const shuffle = (a) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
-export const getQuestion = (id) => bank.get(id);
+export const getQuestion = (id) => bank.get(id) || getOrgQuestion(id); // org_<orgId>_<n> ids come from an organization's uploaded sets
 
 /** Questions that match the setup choices. `difficulty` is 'auto' (default), 'easy', 'medium' or 'hard'. `type` is mcq / short / open (only mcq runs in sessions today). */
 export function mcqPool({ track, mode, subject, lang, difficulty, type = 'mcq' }) {
@@ -202,9 +203,15 @@ export function mcqPool({ track, mode, subject, lang, difficulty, type = 'mcq' }
   if (difficulty && difficulty !== 'auto') pool = pool.filter((x) => x.difficulty === difficulty);
   return pool;
 }
-export async function createMcqSession(user, { track, mode, count, subject, negative, lang, difficulty = 'auto', type = 'mcq' }) {
+export async function createMcqSession(user, { track, mode, count, subject, negative, lang, difficulty = 'auto', type = 'mcq', source = 'bank' }) {
   await delay(200);
   if (available(user, 'mcq') <= 0) throw fail('quota', 'No free MCQ sessions left.');
+  if (source === 'org') { // the student's organization's own questions instead of the PrepNest bank
+    const own = orgQuestions(orgIdOf(user), 'mcq');
+    if (!own.length) throw fail('empty', 'Your organization has not uploaded any MCQ questions yet.');
+    const ids = shuffle(own).slice(0, count).map((x) => x.id);
+    return startSession(user, { ids, mode, negative: !!negative, label: user.org?.name || null, type: 'mcq' });
+  }
   const pool = mcqPool({ track, mode, subject, lang, difficulty, type });
   if (!pool.length) throw fail('empty', 'No questions match these choices. Try another language or topic.');
   // FR-5.1: sets follow the experience level. Questions tagged for another level are left out when enough remain.

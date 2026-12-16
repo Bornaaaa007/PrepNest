@@ -1,4 +1,5 @@
-"""Checks the CV parser: aliases, confidence, years of experience, projects, education, role."""
+
+"""Checks CV parsing: skills, experience, education gaps, projects and role."""
 import io
 from datetime import date
 
@@ -25,7 +26,7 @@ Python, React, SQL, Postgres, JS, ML, REST APIs
 
 
 def names(text):
-    return [n for n, _ in cv.skill_confidences(text)]
+    return [name for name, _ in cv.skill_confidences(text)]
 
 
 def test_aliases_map_to_the_real_skill_name():
@@ -37,8 +38,8 @@ def test_aliases_map_to_the_real_skill_name():
 
 def test_confidence_is_higher_for_skills_listed_and_used():
     conf = dict(cv.skill_confidences(CV))
-    assert conf["React"] > conf["Python"]  # React: Skills section + a project. Python: Skills section only
-    assert all(0 < c <= 0.95 for c in conf.values())
+    assert conf["React"] > conf["Python"]
+    assert all(0 < value <= 0.95 for value in conf.values())
 
 
 def test_a_skill_mentioned_once_is_not_overconfident():
@@ -48,23 +49,36 @@ def test_a_skill_mentioned_once_is_not_overconfident():
 def test_years_from_date_ranges_overlap_counts_once():
     today = date(2026, 12, 1)
     assert cv.years_from_dates("Jan 2024 - Jun 2024", today) == 0.5
-    assert cv.years_from_dates("2022 - Present", today) == (12 * 4 + 12) / 12  # Jan 2022 .. Dec 2026
-    both = cv.years_from_dates("Jan 2023 - Dec 2023\nJun 2023 - Dec 2024", today)
-    assert both == 2.0  # Jan 2023 .. Dec 2024, not 3 years
+    assert cv.years_from_dates("2022 - Present", today) == 5.0
+
+    both = cv.years_from_dates(
+        "Jan 2023 - Dec 2023\nJun 2023 - Dec 2024",
+        today,
+    )
+    assert both == 2.0
 
 
 def test_education_dates_are_not_counted_as_experience():
-    text = "Education\nBSc in CSE 2018 - 2022\nExperience\nDeveloper, ABC Jan 2023 - Dec 2023"
+    text = (
+        "Education\nBSc in CSE 2018 - 2022\n"
+        "Experience\nDeveloper, ABC Jan 2023 - Dec 2023"
+    )
     assert cv.find_years(text) == 1.0
 
 
 def test_stated_years_are_used_when_there_are_no_dates():
-    assert cv.find_years("Backend developer with 3 years of experience in Python") == 3.0
+    assert cv.find_years(
+        "Backend developer with 3 years of experience in Python"
+    ) == 3.0
     assert cv.find_years("Fresh graduate") == 0.0
 
 
 def test_projects_have_summary_and_tech():
-    projects = {p["name"]: p for p in cv.find_project_details(CV)}
+    projects = {
+        project["name"]: project
+        for project in cv.find_project_details(CV)
+    }
+
     assert set(projects) == {"PrepNest", "Library Manager"}
     assert "AI mock interview platform" in projects["PrepNest"]["summary"]
     assert {"FastAPI", "React"} <= set(projects["PrepNest"]["tech"])
@@ -73,30 +87,69 @@ def test_projects_have_summary_and_tech():
 
 def test_find_projects_still_returns_names_and_falls_back_to_roles():
     assert cv.find_projects(CV) == ["PrepNest", "Library Manager"]
-    assert cv.find_projects("Organizing Secretary\nGeneral Member") == ["Organizing Secretary", "General Member"]
+    assert cv.find_projects(
+        "Organizing Secretary\nGeneral Member"
+    ) == ["Organizing Secretary", "General Member"]
 
 
 def test_education_and_role():
     assert cv.find_education(CV).startswith("BSc in Computer Science")
-    assert cv.detect_role(["Python", "SQL", "Pandas", "Excel"]) == Role.data_analyst
-    assert cv.detect_role(["Python", "PyTorch", "Machine learning"]) == Role.ai_ml
-    assert cv.detect_role(["React", "Node.js", "Git"]) == Role.developer
+    assert cv.detect_role(
+        ["Python", "SQL", "Pandas", "Excel"]
+    ) == Role.data_analyst
+    assert cv.detect_role(
+        ["Python", "PyTorch", "Machine learning"]
+    ) == Role.ai_ml
+    assert cv.detect_role(
+        ["React", "Node.js", "Git"]
+    ) == Role.developer
     assert cv.detect_role([]) is None
+
+
+def test_experience_parser_returns_role_and_organization():
+    experience = cv.find_experience(CV)
+
+    assert experience
+    assert any(
+        entry.role == "Software Engineer Intern"
+        and entry.org == "ABC Ltd"
+        for entry in experience
+    )
+
+
+def test_education_gap_parser_returns_a_non_negative_value():
+    gap = cv.find_education_gap(CV)
+
+    assert gap is None or gap >= 0
 
 
 def test_cv_endpoint_returns_the_full_profile():
     doc = Document()
     for line in CV.splitlines():
         doc.add_paragraph(line)
+
     buf = io.BytesIO()
     doc.save(buf)
-    r = TestClient(app).post("/profile/cv", files={"file": ("cv.docx", buf.getvalue())})
-    assert r.status_code == 200, r.text
-    profile = CvProfile(**r.json())
-    skills = {s.name: s.confidence for s in profile.skills}
-    assert skills["React"] > skills["Python"] > 0.5  # React: listed and used in a project
-    assert "PostgreSQL" in skills and "JavaScript" in skills  # from the aliases Postgres and JS
+
+    response = TestClient(app).post(
+        "/profile/cv",
+        files={"file": ("cv.docx", buf.getvalue())},
+    )
+
+    assert response.status_code == 200, response.text
+
+    profile = CvProfile(**response.json())
+    skills = {skill.name: skill.confidence for skill in profile.skills}
+
+    assert skills["React"] > skills["Python"] > 0.5
+    assert "PostgreSQL" in skills
+    assert "JavaScript" in skills
     assert profile.years_of_experience > 1
-    assert [p.name for p in profile.projects] == ["PrepNest", "Library Manager"]
+    assert [project.name for project in profile.projects] == [
+        "PrepNest",
+        "Library Manager",
+    ]
     assert profile.education.startswith("BSc")
     assert profile.detected_role == Role.developer
+    assert profile.experience
+    assert profile.gap_years is None or profile.gap_years >= 0

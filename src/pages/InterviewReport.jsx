@@ -49,7 +49,9 @@ export default function InterviewReport() {
   const rReady = !!r;
   useEffect(() => {
     if (!rReady || sess === undefined) return undefined;
-    if (!sess?.backendId) {
+    // The saved report carries backendId (works on any device); the local session is the fallback for older reports.
+    const backendId = r?.backendId || sess?.backendId;
+    if (!backendId) {
       console.log('[verify step 8] SKIP | this interview has no backend session, so there is no server report (it ran on the local list)');
       setSrvState('none');
       return undefined;
@@ -57,7 +59,7 @@ export default function InterviewReport() {
     let live = true;
     setSrvState('loading');
     (async () => {
-      const rep = await getBackendReport(sess.backendId);
+      const rep = await getBackendReport(backendId);
       if (!live) return;
       if (!rep) {
         console.log('[verify step 8] FAIL | GET /reports/{id} gave no report (see the [session] report lines above)');
@@ -67,12 +69,12 @@ export default function InterviewReport() {
       const ids = rep.answers.map((a) => a.question.id);
       const asked = r.answers.map((a) => a.qid); // the questions actually answered; an early End covers fewer than the full list
       const problems = [];
-      if (rep.session_id !== sess.backendId) problems.push('report session_id differs from the interview');
+      if (rep.session_id !== backendId) problems.push('report session_id differs from the interview');
       if (ids.length !== asked.length) problems.push(`report has ${ids.length} answers, the interview gave ${asked.length}`);
       if (asked.some((q, i) => ids[i] !== q)) problems.push('report questions are not in the order they were asked');
       const withText = rep.answers.filter((a) => a.transcript).length; // information only: a skipped answer or an unrecognised clip has none
-      console.log(`[verify step 8] ${problems.length ? 'FAIL' : 'PASS'} | GET /reports/${sess.backendId.slice(0, 8)}: ${rep.answers.length} questions, ${withText} with a transcript, overall ${rep.overall}/100, stub=${rep.stub}${problems.length ? ' | ' + problems.join('; ') : ' | same session, same questions, same order'}`, rep);
-      if (rep.session_id !== sess.backendId) { setServer(null); setSrvMsg('The report belongs to a different interview, so it is not shown.'); setSrvState('error'); return; }
+      console.log(`[verify step 8] ${problems.length ? 'FAIL' : 'PASS'} | GET /reports/${backendId.slice(0, 8)}: ${rep.answers.length} questions, ${withText} with a transcript, overall ${rep.overall}/100, stub=${rep.stub}${problems.length ? ' | ' + problems.join('; ') : ' | same session, same questions, same order'}`, rep);
+      if (rep.session_id !== backendId) { setServer(null); setSrvMsg('The report belongs to a different interview, so it is not shown.'); setSrvState('error'); return; }
       setServer(rep); setWarn(problems); setSrvState('ok');
     })();
     return () => { live = false; };
@@ -245,6 +247,7 @@ export default function InterviewReport() {
           {server.answers.map((a, i) => {
             const mine = localOf(a.question.id);
             const has = !!a.transcript;
+            const graded = a.score.scored !== false;
             const better = a.score.better_answer || mine?.question?.model?.[r.lang]; // the server's model answer, else the question bank's
             const bars = [['content', a.score.content_correctness], ['relevance', a.score.relevance], ['completeness', a.score.completeness], ['structure', a.score.structure]]
               .filter(([, v]) => v != null); // structure is null when it does not apply: no fake score
@@ -252,7 +255,7 @@ export default function InterviewReport() {
               <div className="panel" key={`${a.question.id}${i}`}>
                 <div className="row between">
                   <strong>{i + 1}. {a.question.text}</strong>
-                  <Badge tone={has ? scoreTone(a.score.overall) : 'red'}>{has ? `${a.score.overall}/5` : mine?.skipped ? t('p3.verdict.skipped') : 'No answer'}</Badge>
+                  <Badge tone={has ? (graded ? scoreTone(a.score.overall) : 'amber') : 'red'}>{has ? (graded ? `${a.score.overall}/5` : 'Not scored') : mine?.skipped ? t('p3.verdict.skipped') : 'No answer'}</Badge>
                 </div>
                 {has ? (
                   <>
@@ -260,7 +263,7 @@ export default function InterviewReport() {
                       {isStub(a.transcript) && <><Badge tone="amber">Demo transcript</Badge>{' '}</>}{a.transcript}
                     </p>
                     <div className="grid two">
-                      {bars.map(([k, v]) => <Bar key={k} label={t(`p3.crit.${k}`)} value={Math.round(v * 20)} />)}
+                      {graded && bars.map(([k, v]) => <Bar key={k} label={t(`p3.crit.${k}`)} value={Math.round(v * 20)} />)}
                     </div>
                     {a.score.feedback && <p style={{ margin: '.6rem 0 0' }}>{a.score.feedback}</p>}
                     {a.delivery_feedback && <p className="muted" style={{ margin: '.4rem 0 0' }}>{a.delivery_feedback}</p>}

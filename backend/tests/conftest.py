@@ -9,6 +9,7 @@ from app.services import limits, stt
 @pytest.fixture(autouse=True)
 def _no_network(monkeypatch):
     monkeypatch.setattr(config, "STT_ENABLED", False)
+    monkeypatch.setattr(config, "JUDGE_ENABLED", False)  # never call Gemini from tests
     monkeypatch.setattr(config, "STT_URL", "")
     monkeypatch.setattr(config, "LANGUAGETOOL_URL", "")
     monkeypatch.setattr(stt, "_client", None)

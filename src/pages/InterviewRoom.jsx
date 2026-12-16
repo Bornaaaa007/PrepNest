@@ -7,8 +7,9 @@ import { Badge, Button, Loading, Modal } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
-import { COIN_RULES, FILLERS_BN, FILLERS_EN, earnCoins, finishInterview, getInterview, recordings, saveInterview } from '../api/part3';
+import { COIN_RULES, FILLERS_BN, FILLERS_EN, earnCoins, finishInterview, getInterview, recordings, saveInterview, syncBackendScore } from '../api/part3';
 import { finishBackendSession, sendBackendAnswer } from '../api/backendSession';
+import { plannedTotal } from '../data/interviewBank';
 
 const SR = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 const ALERT_GAP_MS = 20000; // FR-6.14: alerts are rate-limited
@@ -241,6 +242,8 @@ export default function InterviewRoom() {
       console.log(`[verify step 7] ${byBackend && answered === total ? 'PASS' : 'INFO'} | ${byBackend ? `backend said done=true after answer ${answered}/${total}, then /finish was called` : `interview ended before the backend said done (answered ${answered}/${total}: time ran out or End was pressed)`}`);
       let r = null;
       try { r = await finishBackendSession(sess.backendId); } catch (e) { console.log('[verify finish] ERROR', e); }
+      // History and analytics read the saved report, so give it the same score the results page shows.
+      if (r?.overall != null) await syncBackendScore(sess.userId, sess.id, r.overall);
       console.log(`[verify finish] ${r ? 'PASS' : 'FAIL'} | /finish ${r ? `returned a report with ${r.answers?.length} answers (overall ${r.overall})` : 'did not answer: the results page will show an error with a Retry button instead of a score'}`, r);
     } else console.log('[verify] no backend session for this interview: the whole interview ran on the local list (check the [session] start line above for the reason)');
     setUser(await earnCoins(userRef.current, 'interview', COIN_RULES.interviewSession, 'Mock interview completed'));
@@ -269,7 +272,7 @@ export default function InterviewRoom() {
     const q = sess.questions[sess.index];
     const answer = { qid: q.id, question: q, text: full, skipped: skipped || !full, speakSec: full ? Math.max(1, (now - started) / 1000) : 0, delaySec: full ? Math.round((started - askedEnd.current) / 1000) : 0 };
     // No local follow-up questions: the list is fixed by the interview plan (4 / 6 / 9 questions).
-    const questions = sess.questions;
+    let questions = sess.questions;
     let next = sess.index + 1;
     let backendId = sess.backendId;
     let backendDone = null;
@@ -301,9 +304,16 @@ export default function InterviewRoom() {
           row.matchesLocal = sess.index + 1 >= questions.length;
           console.log(`[verify step 7] ${row.matchesLocal ? 'PASS' : 'FAIL'} | backend done=true after answer ${sess.index + 1}/${questions.length}${row.matchesLocal ? '' : ' (the local list still had more questions)'}`);
         } else if (r.next_question) {
-          const at = questions.findIndex((x) => x.id === r.next_question.id); // step 6: follow the backend's next_question
+          let at = questions.findIndex((x) => x.id === r.next_question.id); // step 6: follow the backend's next_question
+          if (at < 0 && r.next_question.source === 'ai') { // a follow-up the server just made from this answer: ask it next
+            const fq = r.next_question;
+            questions = [...questions.slice(0, sess.index + 1), { id: fq.id, kind: 'followup', en: fq.text, bn: fq.text, reason: fq.reason, model: { en: fq.model_answer || '', bn: fq.model_answer || '' }, keys: { en: [], bn: [] } }, ...questions.slice(sess.index + 1)];
+            at = sess.index + 1;
+          }
           row.matchesLocal = at === sess.index + 1;
           if (at >= 0) next = at;
+          // difficulty progression: the server may have reworded the "why this question" line (harder / easier after this answer)
+          if (at >= 0 && r.next_question.reason) questions = questions.map((x, i) => (i === at ? { ...x, reason: r.next_question.reason } : x));
           console.log(`[verify step 6] ${row.matchesLocal ? 'PASS' : 'FAIL'} | answer ${sess.index + 1}: backend next_question = ${r.next_question.id}${at < 0 ? ' (not in the local list, kept local order)' : ` -> asking list item ${at + 1}/${questions.length}`}`);
         } else console.log('[verify step 6] FAIL | backend sent neither next_question nor done=true');
       }
@@ -347,7 +357,8 @@ export default function InterviewRoom() {
 
   const q = s.questions[s.index];
   const remaining = s.minutes * 60 - s.elapsed;
-  const mainCount = s.questions.length;
+  // Total shown to the candidate: the planned questions plus the follow-ups the server will add (not for the offline demo or a local-only run).
+  const mainCount = s.demo || !s.backendId ? s.questions.length : Math.max(s.questions.length, plannedTotal(s.minutes));
   const showBox = s.subtitles || speechOff;
   const live = (() => {
     const n = words(textRef.current);
@@ -391,6 +402,7 @@ export default function InterviewRoom() {
           <Mascot state={mascot} />
           <Badge tone={phase === 'asking' ? 'amber' : ''}>{phase === 'asking' ? t('p3.room.speaking') : t('p3.room.yourturn')}</Badge>
           {s.subtitles ? <p className="caption">{q[s.lang]}</p> : <p className="caption muted">{t('p3.room.subsoff')}</p>}
+          {q.reason && <p className="caption muted" style={{ fontSize: '.85rem' }}>{t('p20.room.why')} {q.reason}</p>}
           {q.kind === 'followup' && <Badge>{t('p3.room.followup')}</Badge>}
           {q.kind === 'github' && <Badge>{s.lang === 'bn' ? 'আপনার GitHub থেকে' : 'From your GitHub'}: {q.github?.repo}</Badge>}
         </section>
