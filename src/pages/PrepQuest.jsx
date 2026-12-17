@@ -29,21 +29,28 @@ function Compiler({ onRun, onSolved }) {
   return problems ? <Editor problems={problems} onRun={onRun} onSolved={onSolved} /> : <Loading />;
 }
 
-// Accuracy = share of tests passed in each compiler run (last 20 runs).
-function Stats({ solved, runs }) {
+// Accuracy = problems solved / problems attempted in the compiler. The graph follows it run by run.
+function Stats({ solved, codeIds, history }) {
   const { tr } = useI18n();
-  const sum = runs.reduce((a, r) => [a[0] + r[0], a[1] + r[1]], [0, 0]);
-  const pts = runs.map((r, i) => `${runs.length === 1 ? 150 : (i * 300) / (runs.length - 1)},${55 - (r[0] / r[1]) * 50}`);
+  const runs = history.filter((r) => typeof r[0] === 'string'); // skips the old per-test entries
+  const inRuns = new Set(runs.map((r) => r[0]));
+  const tried = new Set([...codeIds].filter((id) => !inRuns.has(id)));
+  const right = new Set(tried);
+  const values = runs.map(([id, ok]) => { tried.add(id); if (ok) right.add(id); return right.size / tried.size; }).slice(-20);
+  codeIds.forEach((id) => { tried.add(id); right.add(id); });
+  const pts = values.map((v, i) => `${values.length === 1 ? 150 : (i * 300) / (values.length - 1)},${55 - v * 50}`);
   return (
     <div className="pq-stats">
       <div><b>{solved}</b><span>{tr({ en: 'problems solved', bn: 'সমাধান করা প্রশ্ন' })}</span></div>
-      <div><b>{sum[1] ? `${Math.round((sum[0] / sum[1]) * 100)}%` : '–'}</b><span>{tr({ en: 'accuracy', bn: 'নির্ভুলতা' })}</span></div>
-      {runs.length ? (
-        <svg viewBox="-4 0 308 60" role="img" aria-label={tr({ en: 'Accuracy by run', bn: 'প্রতি রানে নির্ভুলতা' })}>
-          <polyline points={pts.join(' ')} fill="none" stroke="currentColor" strokeWidth="2" />
-          {pts.map((p, i) => <circle key={i} cx={p.split(',')[0]} cy={p.split(',')[1]} r="3" fill="currentColor" />)}
-        </svg>
-      ) : <span>{tr({ en: 'Run code to start the graph', bn: 'গ্রাফ শুরু করতে কোড চালান' })}</span>}
+      <div><b>{tried.size ? `${Math.round((right.size / tried.size) * 100)}%` : '–'}</b><span>{tr({ en: 'accuracy', bn: 'নির্ভুলতা' })}</span></div>
+      <div>
+        {pts.length ? (
+          <svg viewBox="-4 0 308 60" role="img" aria-label={tr({ en: 'Accuracy by run', bn: 'প্রতি রানে নির্ভুলতা' })}>
+            <polyline points={pts.join(' ')} fill="none" stroke="currentColor" strokeWidth="2" />
+            {pts.map((p, i) => <circle key={i} cx={p.split(',')[0]} cy={p.split(',')[1]} r="3" fill="currentColor" />)}
+          </svg>
+        ) : <span>{tr({ en: 'Run code to start the graph', bn: 'গ্রাফ শুরু করতে কোড চালান' })}</span>}
+      </div>
     </div>
   );
 }
@@ -61,10 +68,10 @@ export default function PrepQuest() {
   const [role, setRole] = useState(() => { const r = backendRole(user?.prep); return ROLES.includes(r) ? r : ''; });
   const [hideSolved, setHideSolved] = useState(false);
 
-  const [codeSolved, setCodeSolved] = useState(0);
+  const [codeIds, setCodeIds] = useState(() => new Set());
   const [runs, setRuns] = useState(() => readRuns(user?.id));
-  const onRun = useCallback((passed, total) => setRuns((old) => {
-    const next = [...old, [passed, total]].slice(-20);
+  const onRun = useCallback((id, ok) => setRuns((old) => {
+    const next = [...old, [id, ok]].slice(-200);
     try { localStorage.setItem(`pn_runs_${user?.id}`, JSON.stringify(next)); } catch { /* storage blocked */ }
     return next;
   }), [user?.id]);
@@ -117,7 +124,7 @@ export default function PrepQuest() {
         <h1 className="pq-title">{t('p19.title')}</h1>
         <p className="muted" style={{ margin: '.5rem 0 0' }}>{t('p19.sub')}</p>
       </div>
-      <Stats solved={overall.solved + codeSolved} runs={runs} />
+      <Stats solved={overall.solved + codeIds.size} codeIds={codeIds} history={runs} />
 
       {failed && <div className="panel" role="alert">{t('p19.loadFail')}</div>}
 
@@ -179,7 +186,7 @@ export default function PrepQuest() {
 
       {deviceOnly && <p className="muted" style={{ fontSize: '.85rem' }}>{t('p19.device')}</p>}
 
-      <Compiler onRun={onRun} onSolved={setCodeSolved} />
+      <Compiler onRun={onRun} onSolved={setCodeIds} />
     </div>
   );
 }
@@ -198,7 +205,7 @@ function Editor({ problems, onRun, onSolved }) {
   const [note, setNote] = useState('');
   useEffect(() => { loadSolved().then(setSolved, (e) => setNote(e.message)); }, []);
   const solvedIds = new Set(solved.map((r) => r.problem_id));
-  useEffect(() => { onSolved(new Set(solved.map((r) => r.problem_id)).size); }, [solved, onSolved]);
+  useEffect(() => { onSolved(new Set(solved.map((r) => r.problem_id))); }, [solved, onSolved]);
   const keep = (row) => setSolved((list) => [row, ...list.filter((r) => r.problem_id !== row.problem_id || r.language !== row.language)]);
   const openSolved = (row) => {
     const p = problems.find((q) => q.id === row.problem_id);
@@ -219,7 +226,7 @@ function Editor({ problems, onRun, onSolved }) {
     setBusy(true); setOut(null);
     const result = await runTests(lang, code, problem).catch((e) => ({ error: e.message }));
     if (id === job.current) { setOut(result); setBusy(false); }
-    if (result.results?.length) onRun(result.results.filter((r) => r.pass).length, result.results.length);
+    if (result.results?.length) onRun(problem.id, result.results.every((r) => r.pass));
     if (result.results?.length && result.results.every((r) => r.pass)) {
       saveSolved(problem.id, lang, code).then((row) => { keep(row); setNote(''); }, (e) => setNote(e.message));
     }

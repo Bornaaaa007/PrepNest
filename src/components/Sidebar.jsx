@@ -54,7 +54,7 @@ export default function SidebarShell({ links, actions, account, home = '/', bell
         {/* tapping the current page also closes the drawer */}
         <nav className="side-nav" aria-label={t('p7.ui.menu')} onClick={(e) => e.target.closest('a') && setOpen(false)}>
           {links.map((l) => (
-            <NavLink key={l.to} to={l.to} end={l.end} className="side-link"><NavIcon name={l.icon} /><span>{l.label}</span></NavLink>
+            <NavLink key={l.to} to={l.to} end={l.end} className="side-link">{l.icon && <NavIcon name={l.icon} />}<span>{l.label}</span></NavLink>
           ))}
           {bell && desktop && <NotificationBell withLabel />}
         </nav>
