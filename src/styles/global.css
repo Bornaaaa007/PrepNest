@@ -336,3 +336,31 @@ table.table { width: 100%; border-collapse: collapse; background: var(--white); 
 .chips { display: flex; flex-wrap: wrap; gap: .35rem; }
 .chip { font-size: var(--step--1); padding: .15rem .6rem; border-radius: 999px; background: #fbe0dd; color: #b3261e; font-weight: 600; }
 .chip.revise { background: #fdf0cf; color: #8a5a00; }
+
+/* Signed-in button effects */
+body.fx .btn { position: relative; isolation: isolate; transition: all .2s; }
+body.fx .btn:not([disabled]):hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,0,0,.2); }
+body.fx .btn:not([disabled]):active { transform: translateY(-1px); box-shadow: 0 5px 10px rgba(0,0,0,.2); }
+body.fx .btn::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit; z-index: -1; transition: all .4s; }
+body.fx .btn.secondary::after, body.fx .btn.ghost::after { background: var(--green-200); opacity: .35; visibility: hidden; }
+body.fx .btn.secondary:hover::after, body.fx .btn.ghost:hover::after { visibility: visible; }
+body.fx .btn:not([disabled]):hover::after { transform: scaleX(1.4) scaleY(1.6); opacity: 0; }
+:where(body.fx button, body.fx .btn, body.fx .side-link) { position: relative; }
+body.fx :is(button, .btn, .side-link)::before { content: ''; position: absolute; inset: 0; border-block: 3px solid currentColor; opacity: 0; pointer-events: none; }
+body.fx :is(button, .btn, .side-link):not([disabled]) { animation: fx-pop .7s ease-out .3s 1; }
+@keyframes fx-pop { 50% { translate: 0 -2px; scale: 1.04; } }
+body.fx .side-link { isolation: isolate; transition: all .2s; }
+body.fx .side-link:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,0,0,.2); }
+body.fx .side-link:active { transform: translateY(-1px); box-shadow: 0 5px 10px rgba(0,0,0,.2); }
+body.fx .side-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--green-200); opacity: 0; z-index: -1; pointer-events: none; }
+body.fx .side-link:hover::after { animation: fx-fade .4s ease-out; }
+@keyframes fx-fade { from { opacity: .35; } to { opacity: 0; transform: scaleX(1.4) scaleY(1.6); } }
+@media (prefers-reduced-motion: reduce) { body.fx .btn, body.fx .btn::after { transition: none; } }
+
+/* PrepQuest */
+.pq-star { color: #f5c518; }
+.pq-title { margin: 0; font-size: var(--step-3); text-shadow: 2px 3px 6px rgba(120,130,140,.6); }
+.pq-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem; padding: 1rem 1.25rem; background: #dcefe6; color: var(--green-950); border-radius: var(--r-sm); }
+.pq-stats b { display: block; font-size: var(--step-3); line-height: 1.1; }
+.pq-stats svg { flex: 1; min-width: 180px; height: 60px; }
+.pq-lock { display: flex; align-items: center; gap: .4rem; margin: 0; font-weight: 700; }
