@@ -2,7 +2,7 @@
 export default {
   'p19.nav.prepquest': 'PrepQuest',
   'p19.title': 'PrepQuest',
-  'p19.sub': 'Practice problems often asked in tech interviews. Solve them on LeetCode or Codeforces, then tick them here.',
+  'p19.sub': 'Your personal code module for complete preparation.',
   'p19.easy': 'Easy',
   'p19.medium': 'Medium',
   'p19.hard': 'Hard',

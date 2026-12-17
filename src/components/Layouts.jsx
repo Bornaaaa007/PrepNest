@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import PageOutlet from './PageOutlet';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -13,11 +14,28 @@ function Shell({ children }) {
   const { user, signOut } = useAuth();
   const nav = useNavigate();
   const role = user?.role;
+  const signedIn = !!user;
+  // Button effects for signed-in users: pop and hover in global.css, click lines here.
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    const click = (e) => {
+      const b = e.target.closest('button, .btn, .side-link');
+      if (!b || b.disabled) return;
+      b.animate([
+        { opacity: 0, transform: 'scaleX(.1)' },
+        { opacity: 1, transform: 'scaleX(1)', offset: 0.5 },
+        { opacity: 0, transform: 'scaleX(1)' },
+      ], { duration: 600, pseudoElement: '::before' });
+      b.animate([{ scale: 1 }, { scale: 0.95 }, { scale: 1 }], 250);
+    };
+    document.body.classList.add('fx');
+    document.addEventListener('click', click, true);
+    return () => { document.body.classList.remove('fx'); document.removeEventListener('click', click, true); };
+  }, [signedIn]);
   const home = role === 'org' ? '/org' : '/dashboard';
   const learner = [
     { to: '/practice/mistakes', label: t('nav.mistakes'), icon: 'book' },
-    { to: '/prepquest', label: t('p19.nav.prepquest'), icon: 'list' },
-    { to: '/code', label: tr({ en: 'Code practice', bn: 'কোড প্র্যাকটিস' }), icon: 'grid' },
+    { to: '/prepquest', label: <><span className="pq-star" aria-hidden="true">★</span> {t('p19.nav.prepquest')}</> },
     { to: '/analytics', label: t('p4.nav.analytics'), icon: 'chart' },
     { to: '/rewards', label: t('p3.nav.rewards'), icon: 'coin' },
     { to: '/certificates', label: t('p8.nav.cert'), icon: 'award' },
