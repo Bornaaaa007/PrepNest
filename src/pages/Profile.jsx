@@ -6,6 +6,8 @@ import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import { findRole, findSkill } from '../data/profile';
+import { findMajor } from '../data/catalog';
+import { isStudent } from '../api/viva';
 
 export default function Profile() {
   const { t, tr, lang, setLang } = useI18n();
@@ -51,7 +53,18 @@ export default function Profile() {
 
       <div className="panel">
         <h3>{t('p11.prof.h')}</h3>
-        {user.prep?.targetRole ? (
+        {isStudent(user) && user.prep ? (
+          <>
+            <div className="row">
+              <strong>{t('p22.prof.summary')}</strong>
+              {user.prep.education?.[0]?.degree && <Badge>{t(`p11.deg.${user.prep.education[0].degree}`)}</Badge>}
+            </div>
+            <p className="muted" style={{ marginBottom: 0 }}>
+              {t('p11.prof.edu')}: {[tr(findMajor(user.prep.major)), user.prep.education?.[0]?.institution].filter(Boolean).join(' · ') || '-'}
+            </p>
+            {user.prep.courses?.length > 0 && <p className="muted" style={{ marginBottom: 0 }}>{t('p22.prof.courses')}: {user.prep.courses.length}</p>}
+          </>
+        ) : user.prep?.targetRole ? (
           <>
             <div className="row">
               <strong>{tr(findRole(user.prep.targetRole))}</strong>
