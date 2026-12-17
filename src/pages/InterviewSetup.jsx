@@ -29,6 +29,7 @@ export default function InterviewSetup() {
   const [source, setSource] = useState('bank');
   const student = isStudent(user); // chosen at sign-up: students take course vivas, job candidates take job interviews
   const viva = student && vivaAvailable();
+  console.log('viva check', { role: user?.role, kind: user?.kind, available: vivaAvailable() });
   const [courses, setCourses] = useState(null);
   const [course, setCourse] = useState('');
   const [courseErr, setCourseErr] = useState(false);
