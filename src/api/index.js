@@ -65,7 +65,7 @@ export async function validateReferral(code) {
   if (hit.status !== 'ok') return { valid: false, reason: hit.status, org: hit.org };
   return { valid: true, org: hit.org };
 }
-export async function signupPersonal({ name, contact, password, referral, invite }) {
+export async function signupPersonal({ name, contact, password, referral, invite, kind }) {
   await delay();
   const users = read('vm_users', []);
   const key = normalize(contact);
@@ -77,7 +77,7 @@ export async function signupPersonal({ name, contact, password, referral, invite
   }
   const invitedBy = invite ? findInviter(invite)?.id : undefined;
   const user = {
-    id: uid('u'), role: 'personal', key, name, contact, password: hash(password),
+    id: uid('u'), role: 'personal', kind: kind === 'student' ? 'student' : 'candidate', key, name, contact, password: hash(password),
     lang: localStorage.getItem('vm_lang') || 'en', prep: null, org,
     quota: { mcq: FREE_MCQ, interview: FREE_INTERVIEW }, createdAt: Date.now(), ...(invitedBy ? { invitedBy } : {}),
   };

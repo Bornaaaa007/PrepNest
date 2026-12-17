@@ -5,6 +5,9 @@ import { listInterviews } from './part3';
 const API = import.meta.env.VITE_API_URL;
 const url = (p) => `${String(API).replace(/\/$/, '')}${p}`;
 
+/** A student (chosen at sign-up) takes course vivas; every other personal account, including older ones with no choice saved, is a job candidate. */
+export const isStudent = (user) => user?.role === 'personal' && user?.kind === 'student';
+
 /** A viva needs the backend session (scoring and the weak-topic report happen there). */
 export const vivaAvailable = () => import.meta.env.VITE_USE_BACKEND_SESSION === 'true' && !!API;
 
