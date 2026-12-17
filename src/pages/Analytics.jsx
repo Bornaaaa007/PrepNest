@@ -7,6 +7,7 @@ import { useToast } from '../components/Toast';
 import { findDesignation, findEmployer } from '../data/catalog';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
+import { isStudent } from '../api/viva';
 
 const dayLabel = (ts) => new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
@@ -66,7 +67,7 @@ export default function Analytics() {
   return (
     <div className="page container stack">
       <div className="row between">
-        <div><h1 style={{ fontSize: 'var(--step-3)', margin: 0 }}>{t('p4.an.h')}</h1><p className="muted" style={{ margin: 0 }}>{tr(emp)} · {tr(des)}</p></div>
+        <div><h1 style={{ fontSize: 'var(--step-3)', margin: 0 }}>{t('p4.an.h')}</h1>{!isStudent(user) && <p className="muted" style={{ margin: 0 }}>{tr(emp)} · {tr(des)}</p>}</div>
         <Button variant="secondary" onClick={() => window.print()}>{t('p4.an.print')}</Button>
       </div>
 
