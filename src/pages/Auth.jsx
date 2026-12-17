@@ -99,7 +99,7 @@ export function SignupPersonal() {
   const [params] = useSearchParams();
   const invite = params.get('invite') || '';
   const inviter = invite ? findInviter(invite) : null;
-  const [f, setF] = useState({ name: '', contact: '', password: '', referral: '', kind: 'candidate' });
+  const [f, setF] = useState({ name: '', contact: '', password: '', referral: '', kind: new URLSearchParams(window.location.search).get('kind') === 'student' ? 'student' : 'candidate' });
   const [ref, setRef] = useState(null); // {valid, reason, org}
   const [seen, setSeen] = useState(false);
   const [errs, setErrs] = useState({});

@@ -8,6 +8,8 @@ import { findDesignation, findEmployer } from '../data/catalog';
 import { available, orgAllowance } from '../api/quota';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
+import { isStudent } from '../api/viva';
+import '../styles/home.css';
 
 export default function Dashboard() {
   const { t, tr } = useI18n();
@@ -29,15 +31,18 @@ export default function Dashboard() {
   const des = findDesignation(user.prep.employer, user.prep.designation);
   const out = available(user, 'mcq') <= 0;
   const pool = orgAllowance(user);
+  const student = isStudent(user);
+  const speak = student ? tr({ en: 'Course viva', bn: 'কোর্স ভাইভা' }) : t('p3.dash.interview');
+  const trend = real.slice(0, 8).reverse().map((r) => Math.round((r.correct / r.total) * 100));
 
   return (
     <div className="page container stack">
       <div className="row between">
         <div>
           <h1 style={{ fontSize: 'var(--step-3)', marginBottom: '.2rem' }}>{t('dash.hi', { name: user.name.split(' ')[0] })}</h1>
-          <p className="muted" style={{ margin: 0 }}>{t('dash.target')}: <strong>{tr(emp)} · {tr(des)}</strong> <Link to="/onboarding">{t('dash.change')}</Link></p>
+          <p className="muted" style={{ margin: 0 }}>{!student && <>{t('dash.target')}: <strong>{tr(emp)} · {tr(des)}</strong> <Link to="/onboarding">{t('dash.change')}</Link></>}</p>
         </div>
-        <div className="row"><Button to="/practice/setup" disabled={out}>{t('dash.start')}</Button><Button to="/interview/setup" variant="secondary">{t('p3.dash.interview')}</Button></div>
+        <div className="row"><Button to="/practice/setup" disabled={out}>{t('dash.start')}</Button><Button to="/interview/setup" variant="secondary">{speak}</Button></div>
       </div>
 
       {active && (
@@ -47,29 +52,20 @@ export default function Dashboard() {
         </div>
       )}
 
-      {user.org && <Badge>{t('dash.org', { org: user.org.name })}</Badge>}
-      {pool && <p className="muted" style={{ margin: 0 }}>{t('p6.pool.left', { m: pool.mcq, i: pool.interview, d: new Date(pool.expiresAt).toLocaleDateString() })}</p>}
-      {user.prep.readiness && user.prep.readiness.level !== 'skipped' && <p style={{ margin: 0 }}><Badge tone={{ ready: '', needs: 'amber', not: 'red' }[user.prep.readiness.level]}>{t(`p3.rd.level.${user.prep.readiness.level}`)}</Badge> <span className="muted">{t('p3.dash.readiness')}</span></p>}
-      <RewardCard />
-
-      <div className="grid three">
+      <div className="kpis">
         <div className={`stat ${out ? 'warn' : ''}`}><b>{available(user, 'mcq')}</b>{t('dash.q.mcq')}</div>
         <div className="stat"><b>{available(user, 'interview')}</b>{t('dash.q.interview')}</div>
         <div className="stat"><b>{mistakes}</b><Link to="/practice/mistakes">{t('dash.mistakes')}</Link></div>
+        <div className="stat"><b>{trend.length ? `${Math.round(trend.reduce((a, b) => a + b, 0) / trend.length)}%` : '-'}</b>{tr({ en: 'Recent MCQ accuracy', bn: 'সাম্প্রতিক এমসিকিউ নির্ভুলতা' })}</div>
       </div>
       {out && <div className="panel rule"><strong>{t('dash.out')}</strong> <Link to="/pricing">{t('nav.pricing')}</Link></div>}
 
-      <div className="panel row between"><div><strong>{t('p4.dash.analytics')}</strong><div className="muted">{t('p4.dash.analytics.p')}</div></div><Button to="/analytics" variant="secondary" size="small">{t('p4.nav.analytics')}</Button></div>
-
+      <div className="dashgrid">
+      <div className="stack">
       <div className="panel">
-        <h3>{t('dash.unlock.h')}</h3>
-        <p className="muted">{t('dash.unlock.p')}</p>
-        <div className="grid two">
-          <div><div className="row between"><span>{t('dash.unlock.mcq')}</span><b>{Math.min(real.length, api.UNLOCK_MCQ)}/{api.UNLOCK_MCQ}</b></div><ProgressBar value={Math.min(real.length, api.UNLOCK_MCQ)} max={api.UNLOCK_MCQ} label={t('dash.unlock.mcq')} /></div>
-          <div><div className="row between"><span>{t('dash.unlock.int')}</span><b>{Math.min(interviews.length, api.UNLOCK_INTERVIEW)}/{api.UNLOCK_INTERVIEW}</b></div><ProgressBar value={Math.min(interviews.length, api.UNLOCK_INTERVIEW)} max={api.UNLOCK_INTERVIEW} label={t('dash.unlock.int')} /></div>
-        </div>
+        <h3>{tr({ en: 'MCQ accuracy, last sessions', bn: 'সাম্প্রতিক সেশনের নির্ভুলতা' })}</h3>
+        {trend.length ? <div className="trend" role="img" aria-label={trend.map((v) => `${v}%`).join(', ')}>{trend.map((v, n) => <i key={n} title={`${v}%`} style={{ height: `${Math.max(v, 3)}%` }} />)}</div> : <p className="muted">{t('dash.empty.p')}</p>}
       </div>
-
       <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.dash.interviews')}</h2>
       {interviews.length === 0 ? (
         <EmptyState title={t('p3.dash.int.empty')} text={t('p3.dash.int.empty.p')} action={<Button to="/interview/setup" disabled={available(user, 'interview') <= 0}>{t('p3.dash.interview')}</Button>} />
@@ -103,6 +99,26 @@ export default function Dashboard() {
           </table>
         </div>
       )}
+      </div>
+      <aside className="stack">
+      <div className="panel">
+        <h3>{t('dash.unlock.h')}</h3>
+        <p className="muted">{t('dash.unlock.p')}</p>
+        <div className="stack">
+          <div><div className="row between"><span>{t('dash.unlock.mcq')}</span><b>{Math.min(real.length, api.UNLOCK_MCQ)}/{api.UNLOCK_MCQ}</b></div><ProgressBar value={Math.min(real.length, api.UNLOCK_MCQ)} max={api.UNLOCK_MCQ} label={t('dash.unlock.mcq')} /></div>
+          <div><div className="row between"><span>{t('dash.unlock.int')}</span><b>{Math.min(interviews.length, api.UNLOCK_INTERVIEW)}/{api.UNLOCK_INTERVIEW}</b></div><ProgressBar value={Math.min(interviews.length, api.UNLOCK_INTERVIEW)} max={api.UNLOCK_INTERVIEW} label={t('dash.unlock.int')} /></div>
+        </div>
+      </div>
+
+      <RewardCard />
+
+      {user.org && <Badge>{t('dash.org', { org: user.org.name })}</Badge>}
+      {pool && <p className="muted" style={{ margin: 0 }}>{t('p6.pool.left', { m: pool.mcq, i: pool.interview, d: new Date(pool.expiresAt).toLocaleDateString() })}</p>}
+      {user.prep.readiness && user.prep.readiness.level !== 'skipped' && <p style={{ margin: 0 }}><Badge tone={{ ready: '', needs: 'amber', not: 'red' }[user.prep.readiness.level]}>{t(`p3.rd.level.${user.prep.readiness.level}`)}</Badge> <span className="muted">{t('p3.dash.readiness')}</span></p>}
+      <div className="panel row between"><div><strong>{t('p4.dash.analytics')}</strong><div className="muted">{t('p4.dash.analytics.p')}</div></div><Button to="/analytics" variant="secondary" size="small">{t('p4.nav.analytics')}</Button></div>
+
+      </aside>
+      </div>
     </div>
   );
 }

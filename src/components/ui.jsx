@@ -106,18 +106,46 @@ export function Logo({ to = '/' }) {
   const { t } = useI18n();
   return (
     <Link to={to} className="logo" aria-label={t('p7.ui.home')}>
-      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0c3b2e" /><path d="M6 6v14h10v-8h6v14" fill="none" stroke="#f4f7f5" strokeWidth="3" strokeLinecap="square" /><circle cx="22" cy="26" r="2.5" fill="#e0453a" /></svg>
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0c3b2e" /><path d="M6 6v14h10v-8h6v14" fill="none" stroke="#f4f7f5" strokeWidth="3" strokeLinecap="square" /><circle cx="22" cy="26" r="2.5" fill="#e8a933" /></svg>
       PrepNest
     </Link>
   );
 }
 
 export function MazeArt() {
+  const way = 'M50 50H150V110H110V170H170V230H230V110H290V230H230V290H290V310';
+  const still = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return (
-    <svg className="maze" viewBox="0 0 360 360" role="img" aria-label="A maze with a path leading to a door">
+    <svg className="maze" viewBox="0 0 360 360" role="img" aria-label="A maze with a glowing path leading to a door">
+      <defs>
+        <linearGradient id="mzBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#176a52" /><stop offset="1" stopColor="#082a20" /></linearGradient>
+        <radialGradient id="mzLight" cx=".28" cy=".18" r=".75"><stop offset="0" stopColor="#6fd3ab" stopOpacity=".32" /><stop offset="1" stopColor="#6fd3ab" stopOpacity="0" /></radialGradient>
+        <linearGradient id="mzGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffdc82" /><stop offset="1" stopColor="#e8a933" /></linearGradient>
+        <pattern id="mzDots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#fff" opacity=".09" /></pattern>
+        <filter id="mzBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5" /></filter>
+      </defs>
+      <rect width="360" height="360" rx="38" fill="url(#mzBg)" />
+      <rect width="360" height="360" rx="38" fill="url(#mzDots)" />
+      <rect width="360" height="360" rx="38" fill="url(#mzLight)" />
       <path className="wall" d="M20 20H340V340H20Z M20 80H120 M180 20V80 M240 80H340 M80 80V200 M80 140H180 M140 140V260 M20 200H80 M200 80V200 M200 200H280 M260 140V260 M260 260H340 M80 260H200 M200 260V340 M80 320H140 M140 320V340 M300 80V200" />
-      <path className="way" d="M50 50H150V110H110V170H170V230H230V110H290V230H230V290H290V310" />
-      <rect className="door" x="270" y="312" width="40" height="28" rx="3" />
+      <path className="way glow" d={way} />
+      <path className="way" d={way} />
+      <circle cx="50" cy="50" r="10" fill="#082a20" stroke="#6fd3ab" strokeWidth="3" />
+      <circle cx="50" cy="50" r="3.500" fill="#6fd3ab" />
+      <g className="door">
+        <ellipse cx="290" cy="326" rx="34" ry="24" fill="#e8a933" opacity=".45" filter="url(#mzBlur)" />
+        <path d="M272 342V322a18 18 0 0 1 36 0v20z" fill="url(#mzGold)" />
+        <circle cx="290" cy="325" r="3.600" fill="#082a20" /><rect x="288.600" y="327" width="2.800" height="8" rx="1.400" fill="#082a20" />
+      </g>
+      {!still && (
+        <g opacity="0">
+          <set attributeName="opacity" to="1" begin="3.4s" fill="freeze" />
+          <circle r="10" fill="#fff" stroke="#e8a933" strokeWidth="3.500" />
+          <rect x="-6" y="-3.500" width="12" height="7" rx="3.500" fill="#082a20" />
+          <circle cx="-2.200" cy="0" r="1.200" fill="#6fd3ab" /><circle cx="2.200" cy="0" r="1.200" fill="#6fd3ab" />
+          <animateMotion path={way} begin="3.4s" dur="6s" repeatCount="indefinite" />
+        </g>
+      )}
     </svg>
   );
 }

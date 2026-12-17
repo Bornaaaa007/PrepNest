@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { useI18n } from '../i18n';
 import RichText from './RichText';
+import { Button } from './ui';
 
 /** Self-contained question card with instant feedback. Used on the landing and samples pages. */
 export default function SampleQuestion({ q }) {
-  const { t } = useI18n();
+  const { t, tr } = useI18n();
   const [picked, setPicked] = useState(null);
   const done = picked !== null;
   return (
-    <div className="panel">
-      <div className="row" style={{ marginBottom: '.6rem' }}>
-        <span className="badge">{q.subject}</span><span className="badge amber">{q.difficulty}</span>
+    <div className="sq">
+      <div className="sq-top">
+        <div className="sq-tags"><span className="badge">{q.subject}</span><span className="badge amber">{q.difficulty}</span></div>
+        <span className="sq-live">{tr({ en: 'Live demo', bn: 'লাইভ ডেমো' })}</span>
       </div>
       <div className={`qtext ${q.lang}`}><RichText>{q.text}</RichText></div>
       {q.options.map((o, i) => (
@@ -24,6 +26,7 @@ export default function SampleQuestion({ q }) {
           <strong>{picked === q.answer ? t('mcq.correct') : t('mcq.wrong')}</strong> <RichText>{q.explanation}</RichText>
         </div>
       )}
+      {done && <div className="sq-next"><Button to="/join" size="small">{tr({ en: 'Practice more, free', bn: 'আরও অনুশীলন করুন, বিনামূল্যে' })}</Button></div>}
     </div>
   );
 }
