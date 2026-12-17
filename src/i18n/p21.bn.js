@@ -1,8 +1,11 @@
 // Course viva (student): setup and the weak-topic report. Merged in i18n/index.jsx.
 export default {
-  'p21.type': 'ইন্টারভিউয়ের ধরন',
-  'p21.type.job': 'চাকরির ইন্টারভিউ',
-  'p21.type.viva': 'কোর্স ভাইভা',
+  'p21.kind': 'আমি একজন',
+  'p21.kind.candidate': 'চাকরিপ্রার্থী',
+  'p21.kind.student': 'শিক্ষার্থী',
+  'p21.kind.candidate.hint': 'আপনি চাকরির ইন্টারভিউ অনুশীলন করবেন।',
+  'p21.kind.student.hint': 'আপনি কোর্স ভাইভা (পুরো কোর্সের মৌখিক পরীক্ষা) অনুশীলন করবেন।',
+  'p21.needsServer': 'কোর্স ভাইভার জন্য PrepNest সার্ভার দরকার, যা এখন সংযুক্ত নেই। পরে আবার চেষ্টা করুন।',
   'p21.course': 'কোর্স',
   'p21.course.opt': '{name} ({n}টি প্রশ্ন)',
   'p21.course.loading': 'কোর্সগুলো লোড হচ্ছে...',

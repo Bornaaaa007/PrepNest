@@ -1,8 +1,11 @@
 // Course viva (student): setup and the weak-topic report. Merged in i18n/index.jsx.
 export default {
-  'p21.type': 'Interview type',
-  'p21.type.job': 'Job interview',
-  'p21.type.viva': 'Course viva',
+  'p21.kind': 'I am a',
+  'p21.kind.candidate': 'Job candidate',
+  'p21.kind.student': 'Student',
+  'p21.kind.candidate.hint': 'You practise job interviews.',
+  'p21.kind.student.hint': 'You practise course vivas (whole-course oral exams).',
+  'p21.needsServer': 'Course viva needs the PrepNest server, which is not connected right now. Please try again later.',
   'p21.course': 'Course',
   'p21.course.opt': '{name} ({n} questions)',
   'p21.course.loading': 'Loading courses...',
