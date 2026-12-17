@@ -1,5 +1,5 @@
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DeviceCheck from '../components/DeviceCheck';
 import useNetwork from '../components/useNetwork';
@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import { useOrgT } from '../i18n/orgsets';
 import { orgIdOf, orgQuestions, toAppInterviewQuestion } from '../api/orgsets';
+import { listCourses, planViva, recentVivaIds, toAppQuestion, vivaAvailable } from '../api/viva';
 
 const MAX_CV = 5 * 1024 * 1024;
 const CV_TYPES = [
@@ -26,6 +27,20 @@ export default function InterviewSetup() {
   const ot = useOrgT();
   const ownQs = orgQuestions(orgIdOf(user), 'interview'); // interview questions uploaded by the student's organization
   const [source, setSource] = useState('bank');
+  const canViva = user.role === 'student' && vivaAvailable(); // personal (student) accounts only, and only with the backend session on
+  const [kind, setKind] = useState('job'); // 'job' | 'viva'
+  const [courses, setCourses] = useState(null);
+  const [course, setCourse] = useState('');
+  const [courseErr, setCourseErr] = useState(false);
+  const viva = canViva && kind === 'viva';
+
+  useEffect(() => {
+    if (!viva || courses) return;
+    setCourseErr(false);
+    listCourses()
+      .then((list) => { setCourses(list); setCourse((c) => c || list[0]?.id || ''); })
+      .catch(() => setCourseErr(true));
+  }, [viva, courses]);
 
   const [s, setS] = useState({
     lang,
@@ -93,14 +108,24 @@ export default function InterviewSetup() {
     setErr('');
 
     try {
+      let vivaArgs = {};
+      if (viva) {
+        const picked = courses.find((c) => c.id === course);
+        const plan = await planViva(course, s.minutes, await recentVivaIds(user.id, course)).catch(() => {
+          throw new Error(t('p21.start.err'));
+        });
+        vivaArgs = { course, courseName: picked?.name || plan.course_name, vivaQuestions: plan.questions.map(toAppQuestion) };
+      }
+
       const { session, user: u } = await createInterview(user, {
         lang: s.lang,
         subtitles: s.subtitles,
         minutes: s.minutes,
         audioOnly: dev.audioOnly,
-        cv,
+        cv: viva ? null : cv,
         allowRecording: s.recording && !dev.audioOnly,
-        orgQuestions: ownQs.length && source === 'org' ? ownQs.map((q) => toAppInterviewQuestion(q, user.org?.name)) : null,
+        ...vivaArgs,
+        orgQuestions: !viva && ownQs.length && source === 'org' ? ownQs.map((q) => toAppInterviewQuestion(q, user.org?.name)) : null,
       });
 
       setUser(u);
@@ -122,7 +147,8 @@ export default function InterviewSetup() {
     );
   }
 
-  const canStart = dev.ready && consent;
+  const canStart = dev.ready && consent && (!viva || (!!course && !!courses));
+  const n = viva ? { dev: 2, consent: 3 } : { dev: 3, consent: 4 };
 
   return (
     <div className="page narrow stack">
@@ -148,7 +174,29 @@ export default function InterviewSetup() {
       <div className="panel">
         <h3>1. {t('p2.int.settings')}</h3>
 
-        {ownQs.length > 0 && (
+        {canViva && (
+          <Field label={t('p21.type')} as="select" value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="job">{t('p21.type.job')}</option>
+            <option value="viva">{t('p21.type.viva')}</option>
+          </Field>
+        )}
+
+        {viva && (
+          <Field
+            label={t('p21.course')}
+            as="select"
+            value={course}
+            disabled={!courses}
+            onChange={(e) => setCourse(e.target.value)}
+            hint={courseErr ? t('p21.course.err') : courses ? t('p21.hint') : t('p21.course.loading')}
+          >
+            {(courses || []).map((c) => (
+              <option key={c.id} value={c.id}>{t('p21.course.opt', { name: c.name, n: c.question_count })}</option>
+            ))}
+          </Field>
+        )}
+
+        {!viva && ownQs.length > 0 && (
           <Field
             label={ot('src')}
             as="select"
@@ -193,7 +241,7 @@ export default function InterviewSetup() {
           <span>{t('p2.int.subs')}</span>
         </label>
 
-        <label className="check">
+        {!viva && <label className="check">
           <input
             type="checkbox"
             checked={demo}
@@ -203,9 +251,9 @@ export default function InterviewSetup() {
             }}
           />
           <span>{t('p20.demo.label')}</span>
-        </label>
+        </label>}
 
-        {(demo || network === 'offline') && (
+        {!viva && (demo || network === 'offline') && (
           <p className="muted" role="status" style={{ margin: 0 }}>
             {network === 'offline' && !demo
               ? t('p20.demo.offline')
@@ -214,7 +262,7 @@ export default function InterviewSetup() {
         )}
       </div>
 
-      <div className="panel">
+      {!viva && <div className="panel">
         <h3>2. {t('p2.cv')}</h3>
 
         <Field
@@ -284,15 +332,15 @@ export default function InterviewSetup() {
             />
           </div>
         )}
-      </div>
+      </div>}
 
       <div>
-        <h3>3. {t('p2.dev')}</h3>
+        <h3>{n.dev}. {t('p2.dev')}</h3>
         <DeviceCheck onChange={onDev} />
       </div>
 
       <div className="panel">
-        <h3>4. {t('p2.consent')}</h3>
+        <h3>{n.consent}. {t('p2.consent')}</h3>
 
         <p>{t('p3.consent.what')}</p>
 

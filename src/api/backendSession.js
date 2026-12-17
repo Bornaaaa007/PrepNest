@@ -25,7 +25,7 @@ export const toBackendQuestion = (q, lang) => ({
   id: q.id,
   text: (lang === 'bn' ? q.bn : q.en) || q.en || '',
   type: TYPE(q),
-  skill: null,
+  skill: q.topic || null,
   difficulty: 2,
   source: SOURCE(q),
   reason: q.reason || '',
@@ -41,6 +41,7 @@ export async function startBackendSession(user, {
   minutes,
   questions = [],
   skills = '',
+  course = null,
 }) {
   const off = why();
   if (off) {
@@ -48,7 +49,7 @@ export async function startBackendSession(user, {
     return null;
   }
 
-  const role = backendRole(user.prep);
+  const role = backendRole(user.prep) || (course ? 'Developer' : null); // the role only labels a viva; the questions come from the course
   if (!role) {
     log('start SKIPPED: no backend role for designation', JSON.stringify(user.prep?.designation));
     return null;
@@ -70,6 +71,7 @@ export async function startBackendSession(user, {
     minutes,
     skills: cvSkills,
     questions: questions.map((q) => toBackendQuestion(q, lang)),
+    ...(course ? { course } : {}),
   };
 
   log('start ->', url('/session/start'), `| minutes=${minutes} | skills=${payload.skills.length} | sending ${payload.questions.length} questions:`,

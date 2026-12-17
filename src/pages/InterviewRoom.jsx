@@ -10,6 +10,7 @@ import { useI18n } from '../i18n';
 import { COIN_RULES, FILLERS_BN, FILLERS_EN, earnCoins, finishInterview, getInterview, recordings, saveInterview, syncBackendScore } from '../api/part3';
 import { finishBackendSession, sendBackendAnswer } from '../api/backendSession';
 import { plannedTotal } from '../data/interviewBank';
+import QuestionText, { CodeBlock, spokenText } from '../components/QuestionText';
 
 const SR = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 const ALERT_GAP_MS = 20000; // FR-6.14: alerts are rate-limited
@@ -176,7 +177,7 @@ export default function InterviewRoom() {
     if (!keepText) { setText(''); setInterim(''); answerStart.current = null; camMark.current = cameraRef.current?.mark?.() ?? 0; }
     stopListening();
     setPhase('asking');
-    await speak(q[sess.lang], sess.lang, sess.voice?.[q.id]);
+    await speak(spokenText(q[sess.lang], t('p21.code.say')), sess.lang, sess.voice?.[q.id]); // code reading: voice reads the first line only
     if (token !== askToken.current) return; // skipped, paused or repeated meanwhile
     askedEnd.current = Date.now();
     setPhase('answering');
@@ -401,7 +402,12 @@ export default function InterviewRoom() {
         <section className="room-stage" aria-live="polite">
           <Mascot state={mascot} />
           <Badge tone={phase === 'asking' ? 'amber' : ''}>{phase === 'asking' ? t('p3.room.speaking') : t('p3.room.yourturn')}</Badge>
-          {s.subtitles ? <p className="caption">{q[s.lang]}</p> : <p className="caption muted">{t('p3.room.subsoff')}</p>}
+          {s.subtitles ? <QuestionText className="caption" as="p" text={q[s.lang]} /> : (
+            <>
+              <p className="caption muted">{t('p3.room.subsoff')}</p>
+              <CodeBlock text={q[s.lang]} />
+            </>
+          )}
           {q.reason && <p className="caption muted" style={{ fontSize: '.85rem' }}>{t('p20.room.why')} {q.reason}</p>}
           {q.kind === 'followup' && <Badge>{t('p3.room.followup')}</Badge>}
           {q.kind === 'github' && <Badge>{s.lang === 'bn' ? 'আপনার GitHub থেকে' : 'From your GitHub'}: {q.github?.repo}</Badge>}

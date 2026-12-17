@@ -7,6 +7,7 @@ import { findDesignation, findEmployer } from '../data/catalog';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import PracticeNext from '../components/PracticeNext';
+import QuestionText from '../components/QuestionText';
 
 const tone = { correct: '', acceptable: 'amber', weak: 'red', skipped: 'red' };
 const scoreTone = (n) => (n >= 4 ? '' : n >= 2.5 ? 'amber' : 'red'); // backend per-question score is 0 to 5
@@ -95,7 +96,7 @@ export default function InterviewReport() {
   const sendFlag = async () => { await flagInterview(user.id, id, flagNote); setR({ ...r, flag: { note: flagNote, at: Date.now() } }); };
   const rate = async (n) => { setRating(n); await rateInterview(user.id, id, n); };
   const dropVideo = () => { URL.revokeObjectURL(video); recordings.delete(id); setVideo(null); };
-  const meta = `${tr(emp)} · ${tr(des)} · ${r.lang === 'bn' ? 'বাংলা' : 'English'} · ${new Date(r.finishedAt).toLocaleString()}`;
+  const meta = `${r.course ? t('p21.label', { course: r.courseLabel || r.course }) : `${tr(emp)} · ${tr(des)}`} · ${r.lang === 'bn' ? 'বাংলা' : 'English'} · ${new Date(r.finishedAt).toLocaleString()}`;
   const overall = ok ? server.overall : r.overall;
 
   return (
@@ -243,6 +244,7 @@ export default function InterviewReport() {
       {/* ---------- answer by answer: server ---------- */}
       {ok && (
         <>
+          {server.viva && <VivaPanel viva={server.viva} t={t} />}
           <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.byanswer')}</h2>
           {server.answers.map((a, i) => {
             const mine = localOf(a.question.id);
@@ -254,7 +256,7 @@ export default function InterviewReport() {
             return (
               <div className="panel" key={`${a.question.id}${i}`}>
                 <div className="row between">
-                  <strong>{i + 1}. {a.question.text}</strong>
+                  <div><strong>{i + 1}.</strong> <QuestionText as="strong" text={a.question.text} /></div>
                   <Badge tone={has ? (graded ? scoreTone(a.score.overall) : 'amber') : 'red'}>{has ? (graded ? `${a.score.overall}/5` : 'Not scored') : mine?.skipped ? t('p3.verdict.skipped') : 'No answer'}</Badge>
                 </div>
                 {has ? (
@@ -280,7 +282,7 @@ export default function InterviewReport() {
             <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.transcript')}</h2>
             {server.answers.map((a, i) => (
               <div key={i} className="review-item">
-                <p style={{ margin: 0 }}><strong>{t('p3.rep.interviewer')}:</strong> {a.question.text}</p>
+                <p style={{ margin: 0 }}><strong>{t('p3.rep.interviewer')}:</strong> <QuestionText text={a.question.text} /></p>
                 <p style={{ margin: '.3rem 0 0' }}><strong>{t('p3.rep.you')}:</strong> {a.transcript || <em className="muted">{localOf(a.question.id)?.skipped ? t('p3.verdict.skipped') : 'No speech detected'}</em>}</p>
               </div>
             ))}
@@ -295,7 +297,7 @@ export default function InterviewReport() {
           {r.answers.map((a, i) => (
             <div className="panel" key={`${a.qid}${i}`}>
               <div className="row between">
-                <strong>{i + 1}. {a.question[r.lang]}</strong>
+                <div><strong>{i + 1}.</strong> <QuestionText as="strong" text={a.question[r.lang]} /></div>
                 <Badge tone={tone[a.scores.verdict]}>{t(`p3.verdict.${a.scores.verdict}`)}{a.scores.overall != null && a.scores.verdict !== 'skipped' ? ` · ${a.scores.overall}` : ''}</Badge>
               </div>
               {a.scores.verdict !== 'skipped' && (
@@ -317,7 +319,7 @@ export default function InterviewReport() {
             <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.transcript')}</h2>
             {r.answers.map((a, i) => (
               <div key={i} className="review-item">
-                <p style={{ margin: 0 }}><strong>{t('p3.rep.interviewer')}:</strong> {a.question[r.lang]}</p>
+                <p style={{ margin: 0 }}><strong>{t('p3.rep.interviewer')}:</strong> <QuestionText text={a.question[r.lang]} /></p>
                 <p style={{ margin: '.3rem 0 0' }}><strong>{t('p3.rep.you')}:</strong> {a.text || <em className="muted">{t('p3.verdict.skipped')}</em>}</p>
               </div>
             ))}
@@ -351,6 +353,41 @@ export default function InterviewReport() {
       </div>
 
       <div className="row"><Button to="/interview/setup">{t('p3.rep.again')}</Button><Button variant="secondary" to="/dashboard">{t('nav.dashboard')}</Button></div>
+    </div>
+  );
+}
+const STATUS_TONE = { weak: 'red', revise: 'amber', strong: '' };
+
+/** Course viva: one row per topic (weakest first) with a score bar, a badge, and the points the student missed. */
+function VivaPanel({ viva, t }) {
+  return (
+    <div className="panel stack">
+      <div>
+        <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p21.rep.title')}</h2>
+        <p className="muted" style={{ margin: 0 }}>{t('p21.rep.sub')}</p>
+      </div>
+      {viva.weakest && viva.topics[0]?.status !== 'strong' && <p style={{ margin: 0, fontWeight: 600 }}>{t('p21.rep.weakest', { topic: viva.weakest })}</p>}
+      <div>
+        {viva.topics.map((x) => (
+          <div className="topic-row" key={x.topic}>
+            <div className="row between">
+              <strong>{x.topic}</strong>
+              <span className="row" style={{ gap: '.6rem' }}>
+                <span className="muted">{t('p21.rep.asked', { n: x.asked })} · {x.score}/100</span>
+                <Badge tone={STATUS_TONE[x.status]}>{t(`p21.status.${x.status}`)}</Badge>
+              </span>
+            </div>
+            <div className={`topic-bar ${x.status}`} role="img" aria-label={`${x.topic}: ${x.score}/100`}><i style={{ width: `${x.score}%` }} /></div>
+            {x.status !== 'strong' && x.missed_points.length > 0 && (
+              <div className="chips" aria-label={t('p21.rep.missed')}>
+                {x.missed_points.map((m) => <span key={m} className={`chip ${x.status}`}>{m}</span>)}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {viva.not_covered.length > 0 && <p className="muted" style={{ margin: 0 }}>{t('p21.rep.notcovered', { list: viva.not_covered.join(', ') })}</p>}
+      <div><Button to="/interview/setup">{t('p21.rep.cta', { course: viva.course_name })}</Button></div>
     </div>
   );
 }
