@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import random
+import re
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
@@ -27,23 +28,42 @@ DEFAULT_COUNT = 8
 MAX_CODE = 2
 WEAK_BELOW, STRONG_FROM = 40, 70
 
-# id -> (CSV course name, topics). Topic names are also the labels in the report; the CSV may only use these.
-_COURSES: list[tuple[str, str, list[str]]] = [
-    ("c", "Structured Programming (C)", ["Basics and data types", "Control flow", "Functions and recursion", "Pointers and arrays", "Strings", "Structures and unions", "Memory management", "Preprocessor", "File handling", "Operators and bitwise"]),
-    ("oop", "Object Oriented Programming", ["Classes and objects", "Constructors and object lifecycle", "Encapsulation and access control", "Inheritance", "Polymorphism", "Abstraction and interfaces", "Exception handling", "Design principles and patterns"]),
-    ("ds", "Data Structures", ["Arrays and linked lists", "Stacks and queues", "Trees and BST", "Heaps and priority queues", "Hashing", "Graphs", "Complexity basics"]),
-    ("algo", "Algorithms", ["Complexity analysis", "Sorting", "Searching", "Divide and conquer", "Greedy", "Dynamic programming", "Graph algorithms", "Recursion and backtracking"]),
-    ("dbms", "Database Management Systems", ["ER model and design", "Relational model and keys", "SQL", "Normalization", "Transactions and ACID", "Concurrency control", "Indexing and storage", "NoSQL and distributed databases"]),
-    ("os", "Operating Systems", ["Processes and threads", "CPU scheduling", "Synchronization", "Deadlocks", "Memory management", "Virtual memory", "File systems", "System calls and I/O"]),
-    ("net", "Computer Networks", ["Network models (OSI, TCP/IP)", "Physical and data link", "IP addressing and subnetting", "Routing", "Transport layer (TCP, UDP)", "Application layer (HTTP, DNS, email)", "Network security"]),
-    ("se", "Software Engineering", ["Process models and SDLC", "Agile and Scrum", "Requirements engineering", "Design and UML", "Testing", "Version control and maintenance", "Project management and estimation"]),
-]
-COURSE_IDS = [c[0] for c in _COURSES]
-_BY_ID = {c[0]: c for c in _COURSES}
+# Courses and their topics are read from the CSV, so adding a course (or a topic) there is all it takes: no list to keep in code.
+# Courses keep the CSV's order of first appearance; a course's topics do too. The report's topic labels are the CSV's topic names.
+# These ids predate the CSV-driven list and are kept so saved viva history (which stores the id) still matches its course.
+_LEGACY_IDS = {
+    "Structured Programming (C)": "c", "Object Oriented Programming": "oop", "Data Structures": "ds", "Algorithms": "algo",
+    "Database Management Systems": "dbms", "Operating Systems": "os", "Computer Networks": "net", "Software Engineering": "se",
+}
+
+
+def _slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "course"
+
+
+@lru_cache(maxsize=1)
+def _catalog() -> dict[str, tuple[str, str, list[str]]]:
+    """{course id: (id, CSV course name, topics)} in CSV order."""
+    names: dict[str, list[str]] = {}
+    for r in load_rows().values():
+        topics = names.setdefault(r["course"].strip(), [])
+        if r["topic"] not in topics:
+            topics.append(r["topic"])
+    out: dict[str, tuple[str, str, list[str]]] = {}
+    for name, topics in names.items():
+        cid = _LEGACY_IDS.get(name) or _slug(name)
+        while cid in out:  # two different names slugging alike: keep both reachable
+            cid += "-2"
+        out[cid] = (cid, name, topics)
+    return out
+
+
+def course_ids() -> list[str]:
+    return list(_catalog())
 
 
 def course_info(course_id: str) -> Optional[tuple[str, str, list[str]]]:
-    return _BY_ID.get(course_id)
+    return _catalog().get(course_id)
 
 
 def _bank_int(raw: str) -> Optional[int]:
@@ -61,8 +81,8 @@ def load_rows() -> dict[int, dict]:
 
 
 def _course_rows(course_id: str) -> list[dict]:
-    name = _BY_ID[course_id][1]
-    return [r for r in load_rows().values() if r["course"] == name]
+    name = _catalog()[course_id][1]
+    return [r for r in load_rows().values() if r["course"].strip() == name]
 
 
 def is_code(row: dict) -> bool:
@@ -71,7 +91,7 @@ def is_code(row: dict) -> bool:
 
 def list_courses() -> list[VivaCourse]:
     out = []
-    for cid, name, topics in _COURSES:
+    for cid, name, topics in _catalog().values():
         rows = _course_rows(cid)
         out.append(VivaCourse(id=cid, name=name, topics=topics, question_count=len(rows), has_code_questions=any(is_code(r) for r in rows)))
     return out
@@ -91,7 +111,7 @@ def count_for(minutes: Optional[int]) -> int:
 
 def plan(course_id: str, n: int, exclude_ids: Iterable[str] = (), rng: Optional[random.Random] = None) -> list[Question]:
     rng = rng or random.Random()
-    _, name, _topics = _BY_ID[course_id]
+    _, name, _topics = _catalog()[course_id]
     rows = _course_rows(course_id)
     skip = {i for i in (_bank_int(x) for x in exclude_ids) if i is not None}
     pool = [r for r in rows if int(r["bank_question_id"]) not in skip]
@@ -149,7 +169,7 @@ def status_for(score: int) -> str:
 
 def summary(sess: Session) -> VivaSummary:
     course_id = sess.skill_profile.get("course")
-    info = _BY_ID.get(course_id)
+    info = course_info(course_id)
     name, all_topics = (info[1], info[2]) if info else (str(course_id), [])
     asked = sess.questions[: len(sess.answers)]  # questions never reached are not "weak"
     buckets: dict[str, list] = {}

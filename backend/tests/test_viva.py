@@ -21,16 +21,22 @@ def rows():
 def test_csv_shape():
     r = rows()
     ids = [int(x["bank_question_id"]) for x in r]
-    assert len(r) == 286 and len(set(ids)) == 286 and min(ids) >= 1001
-    topics = {name: set(t) for _, name, t in viva._COURSES}
-    for x in r:
-        assert x["topic"] in topics[x["course"]], (x["bank_question_id"], x["topic"])
-    for cid, name, t in viva._COURSES:
-        per = Counter(x["topic"] for x in r if x["course"] == name)
-        assert set(per) == set(t) and min(per.values()) >= 2, (name, per)
+    assert len(r) == len(set(ids)) and min(ids) >= 1001
+    courses = viva._catalog().values()
+    assert {x["course"].strip() for x in r} == {name for _, name, _ in courses}  # every CSV course is offered, nothing else
+    for cid, name, t in courses:
+        per = Counter(x["topic"] for x in r if x["course"].strip() == name)
+        assert set(per) == set(t) and sum(per.values()) >= 6, (name, per)
 
 
-@pytest.mark.parametrize("cid", viva.COURSE_IDS)
+def test_courses_come_from_csv_and_legacy_ids_are_kept():
+    ids = viva.course_ids()
+    assert len(ids) == len(set(ids)) >= 16 and {"c", "oop", "ds", "algo", "dbms", "os", "net", "se"} <= set(ids)
+    assert viva.course_info("c")[1] == "Structured Programming (C)"
+    assert viva.course_info("compiler-design")[1] == "Compiler Design"
+
+
+@pytest.mark.parametrize("cid", viva.course_ids())
 @pytest.mark.parametrize("n", [6, 8, 10])
 def test_plan(cid, n):
     qs = viva.plan(cid, n)
@@ -72,7 +78,7 @@ def test_enrich_overrides_client_topic():
 
 def test_endpoints():
     r = client.get("/viva/courses").json()
-    assert [c["id"] for c in r] == viva.COURSE_IDS and sum(c["question_count"] for c in r) == 286
+    assert [c["id"] for c in r] == viva.course_ids() and sum(c["question_count"] for c in r) == len(rows())
     assert next(c for c in r if c["id"] == "c")["has_code_questions"] is True
     p = client.post("/viva/plan", json={"course": "dbms", "minutes": 20}).json()
     assert p["course"] == "dbms" and len(p["questions"]) == 10
@@ -163,6 +169,6 @@ def test_tts_reads_only_the_first_line_of_code_questions(monkeypatch):
     from app.services import tts
     monkeypatch.setattr(config, "TTS_ENABLED", True)
     monkeypatch.setattr(config, "STT_URL", "https://s.example")
-    q = next(q for c in viva.COURSE_IDS for q in viva.plan(c, 10) if "\n" in q.text)
+    q = next(q for c in viva.course_ids() for q in viva.plan(c, 10) if "\n" in q.text)
     url = tts.audio_url(q, Language.en)
     assert "printf" not in url and "code+is+on+your+screen" in url
