@@ -27,7 +27,7 @@ export default function InterviewSetup() {
   const ot = useOrgT();
   const ownQs = orgQuestions(orgIdOf(user), 'interview'); // interview questions uploaded by the student's organization
   const [source, setSource] = useState('bank');
-  const canViva = user.role === 'student' && vivaAvailable(); // personal (student) accounts only, and only with the backend session on
+  const canViva = user.role === 'personal' && vivaAvailable(); // personal (student) accounts only, and only with the backend session on
   const [kind, setKind] = useState('job'); // 'job' | 'viva'
   const [courses, setCourses] = useState(null);
   const [course, setCourse] = useState('');
