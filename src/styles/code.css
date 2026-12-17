@@ -1,0 +1,6 @@
+.code-box { display: flex; height: 360px; background: var(--green-950); border-radius: var(--r-md); overflow: hidden; }
+.code-box pre, .code-box textarea { margin: 0; padding: .8rem; font: 14px/1.6 ui-monospace, Consolas, monospace; }
+.code-box pre { overflow: hidden; text-align: right; color: var(--green-500); user-select: none; }
+.code-box textarea { flex: 1; min-width: 0; resize: none; border: 0; background: transparent; color: #fff; white-space: pre; tab-size: 2; }
+.code-result { overflow-wrap: anywhere; }
+.code-log { padding: .8rem; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: auto; }

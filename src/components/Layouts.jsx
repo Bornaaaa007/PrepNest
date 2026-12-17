@@ -9,7 +9,7 @@ import NavIcon from './NavIcon';
 
 /** Left sidebar for visitors, learners and organizations. */
 function Shell({ children }) {
-  const { t } = useI18n();
+  const { t, tr } = useI18n();
   const { user, signOut } = useAuth();
   const nav = useNavigate();
   const role = user?.role;
@@ -17,6 +17,7 @@ function Shell({ children }) {
   const learner = [
     { to: '/practice/mistakes', label: t('nav.mistakes'), icon: 'book' },
     { to: '/prepquest', label: t('p19.nav.prepquest'), icon: 'list' },
+    { to: '/code', label: tr({ en: 'Code practice', bn: 'কোড প্র্যাকটিস' }), icon: 'grid' },
     { to: '/analytics', label: t('p4.nav.analytics'), icon: 'chart' },
     { to: '/rewards', label: t('p3.nav.rewards'), icon: 'coin' },
     { to: '/certificates', label: t('p8.nav.cert'), icon: 'award' },
