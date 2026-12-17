@@ -106,7 +106,7 @@ def test_answer_validation():
 def test_score_uses_spec_rubric_and_scale():
     r = client.post("/session/x/answer", files={"audio": AUDIO})
     score = r.json()["score"]
-    assert set(score) == {"content_correctness", "relevance", "completeness", "structure", "overall", "feedback", "better_answer", "scored"}
+    assert set(score) == {"content_correctness", "relevance", "completeness", "structure", "overall", "feedback", "better_answer", "scored", "missed_points"}
     assert all(0 <= score[k] <= 5 for k in ("content_correctness", "relevance", "completeness", "structure", "overall"))
     assert "wpm" in r.json()["speech_metrics"]
 

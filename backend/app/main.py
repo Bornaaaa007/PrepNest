@@ -19,6 +19,7 @@ from .routers import (
     score,
     followups,
     session,
+    viva,
 )
 from .schemas import Health
 from .services import speech, stt
@@ -68,6 +69,7 @@ app.include_router(reports.router)
 app.include_router(score.router)
 app.include_router(followups.router)
 app.include_router(prepquest.router)
+app.include_router(viva.router)
 # GitHub project interview questions (converted from src/backend/server.py)
 app.include_router(github_questions.router)
 

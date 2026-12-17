@@ -209,6 +209,10 @@ class SessionStartRequest(BaseModel):
         le=60,
         description="Chosen interview length (10, 15 or 20). Logged and stored.",
     )
+    course: Optional[str] = Field(
+        None,
+        description="Course viva: the course id from GET /viva/courses. Set = this session is a viva (no follow-ups, weak-topic report).",
+    )
     questions: Optional[list[Question]] = Field(
         None,
         min_length=1,
@@ -290,6 +294,10 @@ class AnswerScore(BaseModel):
         description="A model answer shown on the results page.",
     )
     scored: bool = Field(True, description="false = the answer could not be evaluated; it is left out of the overall score.")
+    missed_points: list[str] = Field(
+        default_factory=list,
+        description="Core keyword points the answer did not mention (first spelling of each). Used by the course viva weak-topic report.",
+    )
 
 
 class AnswerResponse(BaseModel):
@@ -307,6 +315,47 @@ class AnswerResponse(BaseModel):
     )
     next_question: Optional[Question] = None
     next_audio_url: Optional[str] = None
+
+
+# ---------- course viva: GET /viva/courses, POST /viva/plan, Report.viva
+
+class VivaCourse(BaseModel):
+    id: str
+    name: str
+    topics: list[str]
+    question_count: int
+    has_code_questions: bool
+
+
+class VivaPlanRequest(BaseModel):
+    course: str
+    minutes: Optional[int] = Field(None, ge=1, le=60, description="10, 15 or 20 gives 6, 8 or 10 questions (default 8).")
+    exclude_ids: list[str] = Field(default_factory=list, max_length=500, description="Question ids to avoid (from recent vivas).")
+
+
+class VivaPlan(BaseModel):
+    course: str
+    course_name: str
+    questions: list[Question]
+
+
+class VivaTopicResult(BaseModel):
+    topic: str
+    asked: int
+    answered: int = Field(description="Asked questions that were not skipped.")
+    score: int = Field(ge=0, le=100)
+    status: str = Field(description='"weak" (< 40), "revise" (40 to 69) or "strong" (70 and above).')
+    missed_points: list[str] = Field(default_factory=list, description="Most frequent first, at most 6.")
+    question_ids: list[str] = Field(default_factory=list)
+
+
+class VivaSummary(BaseModel):
+    course: str
+    course_name: str
+    topics: list[VivaTopicResult] = Field(description="Weakest first.")
+    not_covered: list[str] = Field(default_factory=list, description="Course topics with no question this time.")
+    strongest: Optional[str] = None
+    weakest: Optional[str] = None
 
 
 # ---------- report
@@ -358,6 +407,7 @@ class Report(BaseModel):
         False,
         description="true while the data is fixed demo JSON.",
     )
+    viva: Optional[VivaSummary] = Field(None, description="Course viva sessions only: the weak-topic report.")
 
 
 # ---------- generic

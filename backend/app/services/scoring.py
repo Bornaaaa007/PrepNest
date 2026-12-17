@@ -17,7 +17,7 @@ from typing import Optional
 
 from ..logging_setup import get_logger
 from ..schemas import AnswerScore, KeywordRow, Language, Question, QuestionSource
-from . import judge, ranking
+from . import judge, ranking, viva
 
 log = get_logger("scoring")
 
@@ -28,7 +28,9 @@ def _rows() -> Optional[dict]:
         from ..data import score_answer as sa
 
         sa.load_aliases()
-        return sa.load_keywords()
+        rows = sa.load_keywords()
+        rows.update(sa.load_keywords(viva.CSV_PATH))  # course viva questions: ids 1001 and up never clash with the bank's
+        return rows
     except Exception as e:  # noqa: BLE001  (missing csv etc. must never break an interview)
         log.warning("keyword scorer unavailable, using stub scores: %s", e)
         return None
@@ -97,7 +99,7 @@ def rubric_score(question: Optional[Question], transcript: str) -> Optional[Answ
     return AnswerScore(
         content_correctness=content, relevance=relevance, completeness=completeness, structure=None,
         overall=overall, feedback=_feedback(r["score"], r["core_found"], missed, r["negative_found"]),
-        better_answer=question.model_answer,
+        better_answer=question.model_answer, missed_points=missed[:5],
     )
 
 
@@ -113,7 +115,7 @@ def _bank_info(question: Question) -> tuple[bool, str]:
     if qid is None:
         return False, ""
     behavioral = ((_rows() or {}).get(qid) or {}).get("answer_type") == "behavioral"
-    row = ranking.bank_row(str(qid)) or {}
+    row = ranking.bank_row(str(qid)) or viva.load_rows().get(qid) or {}
     return behavioral, " ".join(filter(None, [row.get("model_answer"), row.get("rubric")]))
 
 
