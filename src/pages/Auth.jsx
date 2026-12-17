@@ -99,7 +99,7 @@ export function SignupPersonal() {
   const [params] = useSearchParams();
   const invite = params.get('invite') || '';
   const inviter = invite ? findInviter(invite) : null;
-  const [f, setF] = useState({ name: '', contact: '', password: '', referral: '' });
+  const [f, setF] = useState({ name: '', contact: '', password: '', referral: '', kind: 'candidate' });
   const [ref, setRef] = useState(null); // {valid, reason, org}
   const [seen, setSeen] = useState(false);
   const [errs, setErrs] = useState({});
@@ -156,6 +156,10 @@ export function SignupPersonal() {
     <form onSubmit={submit} noValidate>
       <h1 style={{ fontSize: 'var(--step-3)' }}>{t('auth.personal.h')}</h1>
       {invite && <p className="panel rule">{inviter ? t('p8.inv.from', { name: inviter.name.split(' ')[0] }) : t('p8.inv.invalid')}</p>}
+      <Field label={t('p21.kind')} as="select" value={f.kind} onChange={set('kind')} hint={t(`p21.kind.${f.kind}.hint`)}>
+        <option value="candidate">{t('p21.kind.candidate')}</option>
+        <option value="student">{t('p21.kind.student')}</option>
+      </Field>
       <Field label={t('auth.name')} value={f.name} onChange={set('name')} error={errs.name} autoComplete="name" />
       <Field label={t('auth.contact')} hint={t('auth.contact.hint')} value={f.contact} onChange={set('contact')} error={errs.contact} autoComplete="username" />
       <Field label={t('auth.password')} hint={t('auth.password.hint')} type="password" value={f.password} onChange={set('password')} error={errs.password} autoComplete="new-password" />

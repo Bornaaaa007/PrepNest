@@ -12,7 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import { useOrgT } from '../i18n/orgsets';
 import { orgIdOf, orgQuestions, toAppInterviewQuestion } from '../api/orgsets';
-import { listCourses, planViva, recentVivaIds, toAppQuestion, vivaAvailable } from '../api/viva';
+import { isStudent, listCourses, planViva, recentVivaIds, toAppQuestion, vivaAvailable } from '../api/viva';
 
 const MAX_CV = 5 * 1024 * 1024;
 const CV_TYPES = [
@@ -27,12 +27,11 @@ export default function InterviewSetup() {
   const ot = useOrgT();
   const ownQs = orgQuestions(orgIdOf(user), 'interview'); // interview questions uploaded by the student's organization
   const [source, setSource] = useState('bank');
-  const canViva = user.role === 'personal' && vivaAvailable(); // personal (student) accounts only, and only with the backend session on
-  const [kind, setKind] = useState('job'); // 'job' | 'viva'
+  const student = isStudent(user); // chosen at sign-up: students take course vivas, job candidates take job interviews
+  const viva = student && vivaAvailable();
   const [courses, setCourses] = useState(null);
   const [course, setCourse] = useState('');
   const [courseErr, setCourseErr] = useState(false);
-  const viva = canViva && kind === 'viva';
 
   useEffect(() => {
     if (!viva || courses) return;
@@ -147,7 +146,7 @@ export default function InterviewSetup() {
     );
   }
 
-  const canStart = dev.ready && consent && (!viva || (!!course && !!courses));
+  const canStart = dev.ready && consent && !(student && !viva) && (!viva || (!!course && !!courses));
   const n = viva ? { dev: 2, consent: 3 } : { dev: 3, consent: 4 };
 
   return (
@@ -173,13 +172,6 @@ export default function InterviewSetup() {
 
       <div className="panel">
         <h3>1. {t('p2.int.settings')}</h3>
-
-        {canViva && (
-          <Field label={t('p21.type')} as="select" value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="job">{t('p21.type.job')}</option>
-            <option value="viva">{t('p21.type.viva')}</option>
-          </Field>
-        )}
 
         {viva && (
           <Field
@@ -369,6 +361,8 @@ export default function InterviewSetup() {
           <span>{t('p2.consent.p')}</span>
         </label>
       </div>
+
+      {student && !viva && <p role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{t('p21.needsServer')}</p>}
 
       {err && (
         <p
