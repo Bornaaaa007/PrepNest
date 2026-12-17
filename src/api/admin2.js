@@ -68,7 +68,8 @@ function seed() {
   }));
   return { v: 1, catalog, config: defaultConfig(), orders, interviews, orderState: {}, reviews: {} };
 }
-function load() { let s = read(KEY, null); if (!s) { s = seed(); save(s); } return s; }
+function load() { let s = read(KEY, null); if (!s) { s = seed(); save(s); }
+  if (!s.config.plans.some((p) => p.id === 'st-1')) { const d = defaultConfig(); s.config.plans = d.plans; s.config.orgPlans = d.orgPlans; save(s); } return s; }
 const save = (s) => { write(KEY, s); window.dispatchEvent(new Event('vm:content')); };
 export async function resetAdmin2Demo() { localStorage.removeItem(KEY); load(); }
 

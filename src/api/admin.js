@@ -122,7 +122,7 @@ export async function adjustQuota(actor, id, { mcq, interview }, reason = '') {
   const s = load();
   const du = s.users.find((u) => u.id === id);
   if (du) du.quota = { mcq, interview };
-  else { const all = realUsers(); const u = all.find((x) => x.id === id); if (!u) throw fail('missing', 'User not found.'); u.quota = { mcq, interview }; write('vm_users', all); }
+  else { const all = realUsers(); const u = all.find((x) => x.id === id); if (!u) throw fail('missing', 'User not found.'); u.quota = { ...u.quota, mcq, interview }; write('vm_users', all); }
   logAudit(s, actor, 'user.quota', id, `MCQ ${mcq}, interview ${interview}${reason ? ` - ${reason}` : ''}`); save(s);
 }
 

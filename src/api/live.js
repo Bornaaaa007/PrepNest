@@ -49,8 +49,8 @@ export function applyLive() {
   swap(majors, catalog?.majors || base.majors);
   swap(employers, (catalog?.employers || base.employers).filter((e) => e.track === 'tech')); // BCS / bank employers are retired (still resolvable through findEmployer)
 
-  swap(PLANS, config?.plans || base.PLANS);
-  swap(ORG_PLANS, config?.orgPlans || base.ORG_PLANS);
+  swap(PLANS, config?.plans?.some((p) => base.PLANS.some((x) => x.id === p.id)) ? config.plans : base.PLANS); // ignores saved plans from the old price list
+  swap(ORG_PLANS, config?.orgPlans?.some((p) => base.ORG_PLANS.some((x) => x.id === p.id)) ? config.orgPlans : base.ORG_PLANS); // ignores saved plans from the old price list
   Object.assign(TOPUP, base.TOPUP, config?.topup);
   Object.assign(COIN_RULES, base.COIN_RULES, config?.coins);
   const q = { ...base.quotas, ...config?.quotas };

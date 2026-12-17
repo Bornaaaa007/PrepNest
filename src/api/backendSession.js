@@ -1,6 +1,7 @@
 // Talks to the FastAPI session endpoints (backend/app). Every function fails soft: null means "use the local flow".
 // Every step logs to the browser console with the prefix [session]. Filter the Console tab by "session" to follow it.
 import { backendRole, backendLevel } from './interviewQuestions';
+import { supabase } from '../lib/supabase';
 import { demoAnswer, demoReport, isDemoId } from './demoMode';
 
 const API = import.meta.env.VITE_API_URL;
@@ -80,7 +81,7 @@ export async function startBackendSession(user, {
   try {
     const res = await fetch(url('/session/start'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await supabase?.auth.getSession())?.data.session?.access_token || ''}` },
       signal: AbortSignal.timeout(15000),
       body: JSON.stringify(payload),
     });

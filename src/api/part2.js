@@ -1,5 +1,7 @@
 // Mock API for Part 2 (payments, organization portal). Same rules as api/index.js:
 // keep the function names, swap the bodies for fetch() calls when the backend exists.
+import { isCloudId } from '../lib/supabase';
+import { serverPurchase } from './wallet';
 import { getUser, updateUser, listResults } from './index';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
@@ -8,27 +10,51 @@ const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 const uid = (p) => `${p}_${Math.random().toString(36).slice(2, 9)}`;
 const fail = (code, message) => Object.assign(new Error(message), { code });
 
-// ---------- plans (PLACEHOLDER prices: admins should set these in the real system) ----------
+// ---------- plans ----------
+// aud = who can buy it. interview 1 = one mock interview; mcq 4 = 4 sets of 10 questions.
 export const PLANS = [
-  { id: 'pack-starter', en: 'Starter pack', bn: 'স্টার্টার প্যাক', mcq: 5, interview: 1, price: 100 },
-  { id: 'pack-prep', en: 'Prep pack', bn: 'প্রস্তুতি প্যাক', mcq: 15, interview: 3, price: 250 },
-  { id: 'monthly', en: 'Monthly plan', bn: 'মাসিক প্ল্যান', mcq: 40, interview: 8, price: 500 },
+  { id: 'st-1', aud: 'student', en: 'Single course', bn: 'একটি কোর্স', courses: 1, mcq: 0, interview: 0, price: 40 },
+  { id: 'st-5', aud: 'student', en: '5 courses', bn: '৫টি কোর্স', courses: 5, mcq: 0, interview: 0, price: 150 },
+  { id: 'st-8', aud: 'student', en: '8 courses', bn: '৮টি কোর্স', courses: 8, mcq: 0, interview: 0, price: 250 },
+  { id: 'iv-single', aud: 'candidate', en: 'Single pack', bn: 'সিঙ্গেল প্যাক', mcq: 4, interview: 1, coding: 3, price: 50 },
+  { id: 'iv-week', aud: 'candidate', en: 'Weekly', bn: 'সাপ্তাহিক', mcq: 0, unlimited: true, days: 7, interview: 5, coding: 5, price: 220 },
+  { id: 'iv-month', aud: 'candidate', en: 'Monthly', bn: 'মাসিক', mcq: 0, unlimited: true, days: 30, interview: 12, coding: 10, price: 520 },
 ];
+export const audienceOf = (user) => (user?.kind === 'student' ? 'student' : 'candidate');
+
+/** What a paid order adds to the buyer's account. */
+export function grantPatch(user, o) {
+  const p = PLANS.find((x) => x.id === o.planId) || {};
+  return {
+    quota: { ...user.quota, mcq: (user.quota?.mcq || 0) + (o.mcq || 0), interview: (user.quota?.interview || 0) + (o.interview || 0), coding: (user.quota?.coding || 0) + (p.coding || 0) },
+    bought: { mcq: (user.bought?.mcq || 0) + (o.mcq || 0), interview: (user.bought?.interview || 0) + (o.interview || 0), coding: (user.bought?.coding || 0) + (p.coding || 0) },
+    orders: [{ ...o, status: 'paid' }, ...(user.orders || [])],
+    courseCredits: (user.courseCredits || 0) + (p.courses || 0),
+    ...(p.unlimited ? { mcqUnlimitedUntil: Math.max(user.mcqUnlimitedUntil || 0, Date.now()) + p.days * 864e5 } : {}),
+  };
+}
 export const METHODS = ['bkash', 'nagad', 'rocket', 'card', 'bank'];
 
 /** Demo rules: an account/card number ending in 0000 is declined. Bank transfer stays "pending". */
 export async function payForPlan(user, planId, method, { account = '' } = {}) {
   await delay(1200);
   const plan = PLANS.find((p) => p.id === planId);
-  if (!plan) throw fail('plan', 'Plan not found.');
+  if (!plan || plan.aud !== audienceOf(user)) throw fail('plan', 'Plan not found.');
+  if (isCloudId(user.id)) { // the server sets the price and adds the balance
+    const o = await serverPurchase(planId, method, account);
+    const order = { ...o, mcq: plan.mcq, interview: plan.interview };
+    write('vm_orders', [order, ...read('vm_orders', [])]); // local copy for the billing page
+    if (o.status === 'failed') throw fail('declined', 'declined');
+    return { order, user: await getUser(user.id) };
+  }
   if (account.endsWith('0000')) { // failed attempts are kept so they show in the billing history (FR-10.4)
     write('vm_orders', [{ id: uid('ord'), userId: user.id, planId, method, amount: plan.price, status: 'failed', at: Date.now() }, ...read('vm_orders', [])]);
     throw fail('declined', 'declined');
   }
   const pending = method === 'bank';
-  const order = { id: uid('ord'), userId: user.id, planId, method, amount: plan.price, mcq: plan.mcq, interview: plan.interview, status: pending ? 'pending' : 'paid', at: Date.now(), expiresAt: planId === 'monthly' ? Date.now() + 30 * 864e5 : null };
+  const order = { id: uid('ord'), userId: user.id, planId, method, amount: plan.price, mcq: plan.mcq, interview: plan.interview, status: pending ? 'pending' : 'paid', at: Date.now(), expiresAt: plan.days ? Date.now() + plan.days * 864e5 : null };
   write('vm_orders', [order, ...read('vm_orders', [])]);
-  const updated = pending ? user : await updateUser(user.id, { quota: { mcq: user.quota.mcq + plan.mcq, interview: user.quota.interview + plan.interview } });
+  const updated = pending ? user : await updateUser(user.id, grantPatch(user, order));
   return { order, user: updated };
 }
 export async function listOrders(userId) { return read('vm_orders', []).filter((o) => o.userId === userId); }

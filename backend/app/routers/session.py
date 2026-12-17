@@ -6,10 +6,11 @@ answer (transcript, metrics, score) in services/analysis.py. This file only vali
 import json
 from typing import Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import ValidationError
 
 from .. import config, stubs
+from ..services.paid import require_pass
 from ..logging_setup import get_logger
 from ..schemas import (
     AnswerResponse,
@@ -34,7 +35,7 @@ def _stub_fallback_allowed() -> bool:
 
 
 @router.post("/start", response_model=SessionStartResponse)
-async def start_session(body: SessionStartRequest, request: Request):
+async def start_session(body: SessionStartRequest, request: Request, _: None = Depends(require_pass)):
     """Create a session, save it (database rows when configured) and return the first question.
 
     The question list comes from the frontend (`questions`); without it the fixed stub questions are used.

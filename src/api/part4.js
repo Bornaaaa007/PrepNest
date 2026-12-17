@@ -2,7 +2,9 @@
 // Same rule as the other api files: keep function names, swap bodies for fetch() calls later.
 import { getUser, updateUser, listResults, getQuestion, getMistakes } from './index';
 import { listInterviews, getRewards, canClaim } from './part3';
-import { listOrders, PLANS } from './part2';
+import { isCloudId } from '../lib/supabase';
+import { serverPurchase } from './wallet';
+import { listOrders, PLANS, grantPatch } from './part2';
 import { questions } from '../data/questions';
 import { available } from './quota';
 
@@ -257,17 +259,17 @@ export async function confirmBankOrder(orderId) {
   write('vm_orders', orders.map((x) => (x.id === orderId ? { ...x, status: 'paid', paidAt: Date.now() } : x)));
   const u = await getUser(o.userId);
   if (u.role === 'org') return u;
-  return updateUser(u.id, { quota: { mcq: u.quota.mcq + (o.mcq || 0), interview: u.quota.interview + (o.interview || 0) } });
+  return updateUser(u.id, grantPatch(u, o));
 }
 
 // =====================================================================
 // 4. Organization portal v2 (FR-8.8 to FR-8.13, FR-2.3, FR-2.7, FR-10.5)
 // =====================================================================
-// PLACEHOLDER prices: admins will set these in the real system.
+// Viva packs: interviews = vivas per student. 90-day validity.
 export const ORG_PLANS = [
-  { id: 'org-50', en: 'Batch 50', bn: 'ব্যাচ ৫০', seats: 50, interviews: 10, mcq: 30, days: 90, price: 15000 },
-  { id: 'org-100', en: 'Center 100', bn: 'সেন্টার ১০০', seats: 100, interviews: 10, mcq: 30, days: 90, price: 28000 },
-  { id: 'org-250', en: 'Campus 250', bn: 'ক্যাম্পাস ২৫০', seats: 250, interviews: 12, mcq: 40, days: 180, price: 60000 },
+  { id: 'viva-1', en: '1 viva', bn: '১টি ভাইভা', seats: 50, interviews: 1, mcq: 0, days: 90, price: 3000 },
+  { id: 'viva-5', en: '5 vivas', bn: '৫টি ভাইভা', seats: 50, interviews: 5, mcq: 0, days: 90, price: 12000 },
+  { id: 'viva-10', en: '10 vivas', bn: '১০টি ভাইভা', seats: 50, interviews: 10, mcq: 0, days: 90, price: 22000 },
 ];
 export const TOPUP = { seat: 250, interview: 40, mcq: 12 }; // Tk per extra seat / interview / MCQ session
 
@@ -276,6 +278,7 @@ export const getOrgPlan = (orgId) => read(`vm_orgplan_${orgId}`, null);
 export async function buyOrgPlan(orgUser, planId, method) {
   await delay(1100);
   const p = ORG_PLANS.find((x) => x.id === planId); if (!p) throw fail('plan', 'Plan not found.');
+  if (isCloudId(orgUser.id) && (await serverPurchase(planId, method, '')).status === 'failed') throw fail('declined', 'declined');
   const pending = method === 'bank';
   const order = { id: uid('ord'), userId: orgUser.id, planId, method, amount: p.price, status: pending ? 'pending' : 'paid', at: Date.now(), org: true };
   write('vm_orders', [order, ...read('vm_orders', [])]);
@@ -284,6 +287,7 @@ export async function buyOrgPlan(orgUser, planId, method) {
     const now = Date.now();
     write(`vm_orgplan_${orgUser.id}`, { planId, seats: p.seats + (prev?.extraSeats || 0), baseSeats: p.seats, extraSeats: prev?.extraSeats || 0, interviewsPer: p.interviews, mcqPer: p.mcq, startedAt: now, expiresAt: now + p.days * DAY });
   }
+  await updateUser(orgUser.id, { orders: [order, ...(orgUser.orders || [])], ...(pending ? {} : { orgPlan: getOrgPlan(orgUser.id) }) });
   return { order };
 }
 /** Mid-plan top up (FR-10.5): extra seats and/or extra sessions per student. */

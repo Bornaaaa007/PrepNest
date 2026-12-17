@@ -2,6 +2,8 @@
 // index.js and part3.js call into this file for cloud accounts; demo accounts keep using localStorage.
 import { supabase } from '../lib/supabase';
 
+import { walletFields } from './wallet';
+
 const fail = (code, message) => Object.assign(new Error(message), { code });
 const isEmail = (s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(s).trim());
 
@@ -42,7 +44,7 @@ function mapAuthError(error) {
 export async function getProfile(id) {
   const { data, error } = await supabase.from('profiles').select('*').eq('id', id).maybeSingle();
   if (error) throw error;
-  return toUser(data);
+  return data ? { ...toUser(data), ...(await walletFields()) } : null;
 }
 
 export async function signUp(contact, password, profile) {
@@ -85,7 +87,7 @@ export async function updateProfile(patch) {
   const { data, error } = await supabase.rpc('update_my_profile', { patch });
   if (error) throw error;
   if (!data) throw fail('missing', 'Account not found.');
-  return toUser(data);
+  return { ...toUser(data), ...(await walletFields()) };
 }
 
 export async function deleteAccount() {

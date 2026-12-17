@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as api from '../api';
 import { listInterviews } from '../api/part3';
+import Usage from '../components/Usage';
 import RewardCard from '../components/RewardCard';
 import { Badge, Button, EmptyState, Loading, ProgressBar } from '../components/ui';
 import { findDesignation, findEmployer } from '../data/catalog';
@@ -42,7 +43,7 @@ export default function Dashboard() {
           <h1 style={{ fontSize: 'var(--step-3)', marginBottom: '.2rem' }}>{t('dash.hi', { name: user.name.split(' ')[0] })}</h1>
           <p className="muted" style={{ margin: 0 }}>{!student && <>{t('dash.target')}: <strong>{tr(emp)} · {tr(des)}</strong> <Link to="/onboarding">{t('dash.change')}</Link></>}</p>
         </div>
-        <div className="row"><Button to="/practice/setup" disabled={out}>{t('dash.start')}</Button><Button to="/interview/setup" variant="secondary">{speak}</Button></div>
+        <div className="row"><Button to={out ? '/pricing' : '/practice/setup'}>{t('dash.start')}</Button><Button to="/interview/setup" variant="secondary">{speak}</Button></div>
       </div>
 
       {active && (
@@ -51,6 +52,8 @@ export default function Dashboard() {
           <Button to={`/practice/session/${active.id}`} size="small">{t('dash.resume.cta')}</Button>
         </div>
       )}
+
+      <Usage user={user} />
 
       <div className="kpis">
         <div className={`stat ${out ? 'warn' : ''}`}><b>{available(user, 'mcq')}</b>{t('dash.q.mcq')}</div>
@@ -68,7 +71,7 @@ export default function Dashboard() {
       </div>
       <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.dash.interviews')}</h2>
       {interviews.length === 0 ? (
-        <EmptyState title={t('p3.dash.int.empty')} text={t('p3.dash.int.empty.p')} action={<Button to="/interview/setup" disabled={available(user, 'interview') <= 0}>{t('p3.dash.interview')}</Button>} />
+        <EmptyState title={t('p3.dash.int.empty')} text={t('p3.dash.int.empty.p')} action={<Button to="/interview/setup">{t('p3.dash.interview')}</Button>} />
       ) : (
         <div className="scroll-x"><table className="table">
           <thead><tr><th>{t('res.date')}</th><th>{t('p3.dash.role')}</th><th>{t('p3.rep.lang')}</th><th>{t('res.score')}</th><th>{t('p3.rep.tech')}</th><th /></tr></thead>
