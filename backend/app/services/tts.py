@@ -23,6 +23,7 @@ from ..logging_setup import get_logger
 from ..schemas import Language, Question
 
 log = get_logger("tts")
+CODE_NOTE = {Language.en: "The code is on your screen.", Language.bn: "কোডটি আপনার স্ক্রিনে আছে।"}
 MAX_CHARS = 600  # same limit as the speech service
 
 
@@ -30,6 +31,8 @@ def audio_url(question: Optional[Question], language: Language) -> Optional[str]
     if question is None or not (config.TTS_ENABLED and config.STT_URL):
         return None
     text = question.text.strip()
+    if "\n" in text:  # code reading: the code is on the screen, the voice only reads the first line
+        text = f"{text.splitlines()[0].strip()} {CODE_NOTE.get(language, CODE_NOTE[Language.en])}"
     if not text or len(text) > MAX_CHARS:
         return None
     return f"{config.STT_URL}/tts?{urlencode({'lang': language.value, 'text': text})}"

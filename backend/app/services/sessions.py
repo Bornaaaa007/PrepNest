@@ -31,7 +31,7 @@ from ..schemas import (
     SessionStartRequest,
     SessionStartResponse,
 )
-from . import followup, ranking, tts
+from . import followup, ranking, tts, viva
 from .analysis import analyze_answer
 from .reporting import build_report
 from .store import Session, now_iso, store
@@ -112,11 +112,19 @@ def _adapt_next(sess: Session, index: int, question: Question, overall: float) -
 
 
 async def start(body: SessionStartRequest, default_questions: list[Question]) -> SessionStartResponse:
-    questions = _enrich(body.questions) if body.questions else (_plan(body) or default_questions)
+    if body.course is not None and viva.course_info(body.course) is None:
+        raise HTTPException(422, "Unknown course.")
+    if body.course is not None:
+        if body.questions:
+            questions = [viva.enrich(q) for q in body.questions]
+        else:
+            questions = viva.plan(body.course, viva.count_for(body.minutes))
+    else:
+        questions = _enrich(body.questions) if body.questions else (_plan(body) or default_questions)
     sess = Session(
         id=str(uuid.uuid4()), user_id=body.user_id, role=body.role, level=body.level, language=body.language,
         questions=questions, minutes=body.minutes, mode=body.mode, subtitles=body.subtitles,
-        use_github_questions=body.use_github_questions, skill_profile={"skills": body.skills},
+        use_github_questions=body.use_github_questions, skill_profile={"skills": body.skills, **({"course": body.course} if body.course else {})},
     )
     store.put(sess)
     await store.save_started(sess)
@@ -147,9 +155,10 @@ async def answer(
         result = await analyze_answer(
             audio, skipped, question, language, posture, role=sess.role.value, level=sess.level.value
         )
-        if not skipped and not result.stub and result.score.scored:  # only a real score steers the next question, never the fixed stub score
+        is_viva = viva.is_viva(sess)  # a viva is a fixed whole-course list: no difficulty steering, no follow-ups
+        if not is_viva and not skipped and not result.stub and result.score.scored:  # only a real score steers the next question, never the fixed stub score
             _adapt_next(sess, index, question, result.score.overall)
-        if not skipped:  # a follow-up needs a real transcript to build on (checked in followup.should_ask)
+        if not skipped and not is_viva:  # a follow-up needs a real transcript to build on (checked in followup.should_ask)
             extra = await followup.maybe_followup(sess, question, result.transcript)
             if extra is not None:
                 sess.questions.insert(index + 1, extra)  # asked next; the planned questions move down one place

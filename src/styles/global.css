@@ -323,3 +323,16 @@ table.table { width: 100%; border-collapse: collapse; background: var(--white); 
 .cam-chip.good { background: #d9f0e6; color: #14604a; }
 .cam-chip.normal { background: #fdf0cf; color: #8a5a00; }
 .cam-chip.bad { background: #fbe0dd; color: #b3261e; }
+
+/* Course viva: code-reading questions and the weak-topic report */
+.code-block { margin: .6rem 0; padding: .8rem 1rem; background: #10261d; color: #e8f5ee; border-radius: var(--r-sm); font: 500 .95rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-x: auto; white-space: pre; text-align: left; max-width: 100%; }
+.code-block code { font: inherit; white-space: pre; }
+.topic-row { display: grid; gap: .35rem; padding: .7rem 0; border-top: 1px solid var(--line); }
+.topic-row:first-of-type { border-top: 0; }
+.topic-bar { height: .55rem; background: var(--line); border-radius: 999px; overflow: hidden; }
+.topic-bar > i { display: block; height: 100%; background: var(--green-900); border-radius: 999px; }
+.topic-bar.weak > i { background: var(--red); }
+.topic-bar.revise > i { background: #d99a00; }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.chip { font-size: var(--step--1); padding: .15rem .6rem; border-radius: 999px; background: #fbe0dd; color: #b3261e; font-weight: 600; }
+.chip.revise { background: #fdf0cf; color: #8a5a00; }

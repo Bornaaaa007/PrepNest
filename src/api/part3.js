@@ -281,7 +281,7 @@ export async function parseCv(file, user, majorLabel) {
 
 export async function createInterview(
   user,
-  { lang, subtitles, minutes, audioOnly, cv, allowRecording, orgQuestions = null }
+  { lang, subtitles, minutes, audioOnly, cv, allowRecording, orgQuestions = null, course = null, courseName = '', vivaQuestions = null }
 ) {
   await delay(300);
 
@@ -292,7 +292,8 @@ export async function createInterview(
   const track = user.prep?.track || 'tech';
 
   const ownSet = orgQuestions?.length ? orgQuestions : null; // the student chose their organization's questions
-  const demo = ownSet ? null : await demoDecision();
+  const viva = course && vivaQuestions?.length ? vivaQuestions : null; // a course viva: the backend planned the questions
+  const demo = ownSet || viva ? null : await demoDecision();
 
   if (demo) {
     let parts;
@@ -330,7 +331,9 @@ export async function createInterview(
   }
 
   let questions;
-  if (ownSet) {
+  if (viva) {
+    questions = viva; // no intro and no CV or GitHub questions: the whole list is the course
+  } else if (ownSet) {
     // Intro, then the organization's questions (shuffled). If the set is smaller than the plan, the interview is just shorter.
     const need = Math.max(plannedBase(minutes) - 1, 1);
     questions = [common.intro, ...[...ownSet].sort(() => Math.random() - 0.5).slice(0, need)];
@@ -368,14 +371,14 @@ export async function createInterview(
 
   console.log('[cv] given to the interview:', cv || 'NOTHING (no CV)');
 
-  if (!ownSet) {
+  if (!ownSet && !viva) {
     verifyPlan(minutes, questions, {
       cv,
       githubLink: user.prep?.github,
     });
   }
 
-  rememberAsked(questions);
+  if (!viva) rememberAsked(questions);
 
   const allSkills = [...new Set(candidateSkills(user.prep, cv))];
 
@@ -386,7 +389,13 @@ export async function createInterview(
     minutes,
     questions,
     skills: allSkills,
+    course: viva ? course : null,
   });
+
+  if (viva && !backend?.session_id) {
+    // A viva is scored on the server; the local flow cannot score it, so do not start one.
+    throw fail('viva', 'Could not start the viva: the server did not answer. Please try again.');
+  }
 
   const session = {
     id: uid('i'),
@@ -410,6 +419,7 @@ export async function createInterview(
     elapsed: 0,
     status: 'active',
     createdAt: Date.now(),
+    ...(viva ? { course, courseLabel: courseName } : {}),
   };
 
   return commitSession(user, session);
@@ -637,6 +647,7 @@ export async function finishInterview(session) {
     },
     rating: null,
     recording: !!session.allowRecording,
+    ...(session.course ? { course: session.course, courseLabel: session.courseLabel } : {}),
   };
 
   if (isCloudId(session.userId)) {

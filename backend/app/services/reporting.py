@@ -16,6 +16,7 @@ from statistics import mean
 from typing import Optional
 
 from ..schemas import Report, ReportAnswer, ReportDelivery
+from . import viva
 from .delivery import pace_label, pace_range, posture_score
 from .store import Session, now_iso
 
@@ -71,11 +72,12 @@ def build_report(sess: Session, progress: list[int]) -> Report:
         grammar=round(mean(grammar_vals)) if grammar_vals else None, fluency=fluency,
         posture=round(mean(posture_vals)) if posture_vals else None, delivery_score=delivery_score,
     )
+    summary = viva.summary(sess) if viva.is_viva(sess) else None
     return Report(
         report_id=sess.id, session_id=sess.id, user_id=sess.user_id, role=sess.role, level=sess.level,
         language=sess.language, created_at=sess.started_at, finished_at=sess.finished_at or now_iso(),
-        overall=overall, answers=rows, delivery=delivery, tips=_tips(sess, delivery, filler_rate), progress=[*progress, overall][-5:],
-        stub=sess.stub,
+        overall=overall, answers=rows, delivery=delivery, tips=_tips(sess, delivery, filler_rate, summary), progress=[*progress, overall][-5:],
+        stub=sess.stub, viva=summary,
     )
 
 
@@ -92,6 +94,7 @@ TIPS = {
         "star": "Use the STAR steps (situation, task, action, result) for every behavioral answer.",
         "example": "Add one concrete example from your own project to each technical answer.",
         "summary": "Start each answer with a one-sentence summary, then give the detail.",
+        "viva": "Revise {topic} first: {points}.",
         "practise": "Practise out loud: a full mock interview every few days builds the habit fast.",
     },
     "bn": {
@@ -105,12 +108,13 @@ TIPS = {
         "star": "আচরণগত (behavioral) প্রশ্নে STAR ধাপ মেনে বলুন: situation, task, action, result।",
         "example": "প্রতিটা technical উত্তরে নিজের প্রজেক্ট থেকে একটা বাস্তব উদাহরণ দিন।",
         "summary": "প্রতিটা উত্তর এক বাক্যের সারাংশ দিয়ে শুরু করুন, তারপর বিস্তারিত বলুন।",
+        "viva": "আগে {topic} ঝালিয়ে নিন: {points}।",
         "practise": "জোরে জোরে অনুশীলন করুন: কয়েক দিন পরপর একটা পুরো mock interview দিলে অভ্যাস দ্রুত তৈরি হয়।",
     },
 }
 
 
-def _tips(sess: Session, d: ReportDelivery, filler_rate: float) -> list[str]:
+def _tips(sess: Session, d: ReportDelivery, filler_rate: float, viva_summary=None) -> list[str]:
     t = TIPS.get(sess.language.value, TIPS["en"])
     skipped = sum(1 for a in sess.answers if a.speech_metrics.word_count == 0)
     unanswered = sess.total - len(sess.answers)
@@ -129,9 +133,15 @@ def _tips(sess: Session, d: ReportDelivery, filler_rate: float) -> list[str]:
     if d.grammar is not None and d.grammar < 80:
         candidates.append((45, t["grammar"]))
     weak = [a for a in sess.answers if a.score.structure is not None and a.score.structure <= 3]
-    if weak:
+    if weak and viva_summary is None:
         candidates.append((40, t["star"]))
-    candidates.append((10, t["example"]))
+    if viva_summary is not None:  # a viva has no projects to give an example from: point at the weakest topic instead
+        worst = viva_summary.topics[0] if viva_summary.topics else None
+        if worst is not None and worst.status != "strong":
+            points = ", ".join(worst.missed_points[:2]) or worst.topic
+            candidates.append((90, t["viva"].format(topic=worst.topic, points=points)))
+    else:
+        candidates.append((10, t["example"]))
     candidates.append((9, t["summary"]))
     candidates.append((8, t["practise"]))
     return [tip for _, tip in sorted(candidates, key=lambda c: -c[0])[:3]]
