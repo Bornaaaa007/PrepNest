@@ -1,13 +1,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import DeviceCheck from '../components/DeviceCheck';
 import useNetwork from '../components/useNetwork';
 import { demoSwitchedOn, setDemoSwitch } from '../api/demoMode';
 import { Badge, Button, Field } from '../components/ui';
 import { createInterview, parseCv } from '../api/part3';
 import { findMajor } from '../data/catalog';
-import { available, orgAllowance } from '../api/quota';
+import { available, canViva, courseLeft, orgAllowance } from '../api/quota';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import { useOrgT } from '../i18n/orgsets';
@@ -29,6 +29,7 @@ export default function InterviewSetup() {
   const [source, setSource] = useState('bank');
   const student = isStudent(user); // chosen at sign-up: students take course vivas, job candidates take job interviews
   const viva = student && vivaAvailable();
+  console.log('viva check', { role: user?.role, kind: user?.kind, available: vivaAvailable() });
   const [courses, setCourses] = useState(null);
   const [course, setCourse] = useState('');
   const [courseErr, setCourseErr] = useState(false);
@@ -109,6 +110,7 @@ export default function InterviewSetup() {
     try {
       let vivaArgs = {};
       if (viva) {
+        if (!canViva(user, course)) { nav('/pricing'); return; }
         const picked = courses.find((c) => c.id === course);
         const plan = await planViva(course, s.minutes, await recentVivaIds(user.id, course)).catch(() => {
           throw new Error(t('p21.start.err'));
@@ -135,16 +137,7 @@ export default function InterviewSetup() {
     }
   };
 
-  if (available(user, 'interview') <= 0) {
-    return (
-      <div className="page narrow">
-        <div className="empty">
-          <h2>{t('p2.int.out')}</h2>
-          <Button to="/pricing">{t('nav.pricing')}</Button>
-        </div>
-      </div>
-    );
-  }
+  if (available(user, 'interview') <= 0 && !(student && (courseLeft(user) > 0 || user.courses?.length))) return <Navigate to="/pricing" replace />;
 
   const canStart = dev.ready && consent && !(student && !viva) && (!viva || (!!course && !!courses));
   const n = viva ? { dev: 2, consent: 3 } : { dev: 3, consent: 4 };

@@ -3,12 +3,8 @@
 Moves to a real backend: **sign-up / login (Supabase Auth), user profiles, and finished interview reports** (including the camera feedback summary).
 Still on localStorage for now: MCQ results, organizations, admin, payments, quota rules.
 
-## 0. Add the phase 1 files to the project
-1. Unzip `phase1` into the project root (the folder with `package.json`). It adds files only; nothing is overwritten.
-2. Run the patch script. It edits three of your files in place and saves `.bak` copies:
-   `python apply_phase1.py`
-   If it prints FAILED, nothing in that file was changed; send me the file.
-3. `npm install @supabase/supabase-js`
+## 0. Phase 1 files
+The phase 1 code is already part of the project, so there is nothing to unzip or patch. Just install the dependencies with `npm install`.
 
 ## 1A. Run Supabase locally (you already ran `supabase init`)
 Needs Docker Desktop running.

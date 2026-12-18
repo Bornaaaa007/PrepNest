@@ -6,6 +6,9 @@ import { GuestOnly, RequireAuth, RequirePrep, RequireStaff } from './components/
 import Landing from './pages/Landing';
 import { ChooseAccount, Login, SignupPersonal, SignupOrg, Forgot } from './pages/Auth';
 import Onboarding from './pages/Onboarding';
+import OnboardingStudent from './pages/OnboardingStudent';
+import { isStudent } from './api/viva';
+import { useAuth } from './context/AuthContext';
 import Dashboard from './pages/Dashboard';
 import Profile from './pages/Profile';
 import McqSetup from './pages/McqSetup';
@@ -50,6 +53,12 @@ const Invoice = lazy(() => import('./pages/Billing').then((m) => ({ default: m.I
 const Billing = lazy(() => import('./pages/Billing'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 
+// Students get their own short onboarding; job candidates keep the full job-profile one.
+function OnboardingRoute() {
+  const { user } = useAuth();
+  return isStudent(user) ? <OnboardingStudent /> : <Onboarding />;
+}
+
 export default function App() {
   return (
     <Suspense fallback={<Loading />}>
@@ -65,7 +74,7 @@ export default function App() {
         <Route path="/reset-password" element={<ResetPassword />} />
 
         <Route element={<RequireAuth role="personal" />}>
-          <Route path="/onboarding" element={<Onboarding />} />
+          <Route path="/onboarding" element={<OnboardingRoute />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/readiness" element={<Readiness />} />
           <Route element={<RequirePrep />}>

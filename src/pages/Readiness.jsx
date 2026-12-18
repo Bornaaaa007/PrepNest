@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { isStudent } from '../api/viva';
 import { basics, basicsDomains } from '../data/basics';
 import { crossFieldDomain, findDesignation, findMajor } from '../data/catalog';
 import { gradeBasics } from '../api/part3';
@@ -19,7 +20,7 @@ export default function Readiness() {
   const [i, setI] = useState(0);
   const [answers, setAnswers] = useState({});
   const result = useMemo(() => (phase === 'result' ? gradeBasics(domain, answers) : null), [phase, domain, answers]);
-  if (!domain) return <Navigate to="/onboarding" replace />;
+  if (isStudent(user) || !domain) return <Navigate to={isStudent(user) ? '/dashboard' : '/onboarding'} replace />;
 
   const qs = basics[domain];
   const q = qs[i];

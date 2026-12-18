@@ -1,4 +1,3 @@
-
 """Checks CV parsing: skills, experience, education gaps, projects and role."""
 import io
 from datetime import date
@@ -66,11 +65,15 @@ def test_education_dates_are_not_counted_as_experience():
     assert cv.find_years(text) == 1.0
 
 
-def test_stated_years_are_used_when_there_are_no_dates():
-    assert cv.find_years(
-        "Backend developer with 3 years of experience in Python"
-    ) == 3.0
-    assert cv.find_years("Fresh graduate") == 0.0
+def test_years_use_oldest_start_to_newest_end_and_ignore_gaps():
+    today = date(2026, 12, 1)
+    text = (
+        "Experience\nDev, ABC Jan 2018 - Dec 2018\n"
+        "Dev, XYZ Jan 2022 - Dec 2022"
+    )
+    assert cv.find_years(text, today) == 5.0
+    assert cv.find_years("Fresh graduate", today) == 0.0
+    assert cv.find_years("3 years of experience in Python", today) == 0.0
 
 
 def test_projects_have_summary_and_tech():

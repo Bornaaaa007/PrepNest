@@ -1,4 +1,3 @@
-
 """Reads skills and project names from a PDF or DOCX CV (owner: Member 2). Rule based, no AI."""
 import io
 import re
@@ -62,10 +61,6 @@ ROLE_HINTS = {
     Role.it: {"Networking", "Linux", "AWS", "Azure", "Docker", "Kubernetes"},
 }
 
-PROJECT_HEADING = re.compile(
-    r"^(personal |academic |selected |key )?projects?( experience)?\s*:?$", re.I
-)
-
 # Accept headings such as:
 # Skills, Skill, Key Skills, Major Skills, Technical Skills,
 # Core Competencies, Programming Skills, Areas of Proficiency,
@@ -78,12 +73,56 @@ SKILL_HEADING = re.compile(
     re.I,
 )
 
-NEXT_HEADING = re.compile(
-    r"^(work experience|experience|employment|education|(technical )?skills|"
-    r"achievements|awards|certifications?|publications|research|activities|"
-    r"extracurricular.*|languages|interests|references|projects?)\s*:?$",
-    re.I,
-)
+# Common CV headings. A section runs from its heading until the NEXT heading in this list,
+# so Education stops where Experience (or any other common heading) starts.
+# Order matters: the first match wins (soft/additional skills before the broad skills pattern).
+COMMON_HEADINGS = {
+    "soft_skills": r"soft skills?(?:\s*(?:&|and)\s*\w+(?: \w+)?)?",
+    "additional_skills": r"(?:additional|other|extra) skills?",
+    "projects": (
+        r"(?:(?:personal|academic|selected|key|finished|completed|ongoing|currently working|current) )*"
+        r"projects?(?: experience)?"
+    ),
+    "certificates": r"(?:licenses? (?:&|and) )?(?:certificates?|certifications?)",
+    "participations": (
+        r"(?:participations?|competitions?|activities|"
+        r"(?:extra|co)-?curricular(?: activities)?)"
+    ),
+    "education": r"(?:education(?: background)?|academic (?:background|qualifications?)|educational qualifications?)",
+    "experience": r"(?:(?:work|professional|relevant) )?(?:experience|employment(?: history)?|work history)",
+    "intro": (
+        r"(?:about(?: me)?|summary|professional summary|profile|introduction|intro|"
+        r"(?:career )?objective|personal statement)"
+    ),
+    # not asked for, but they must still end the section above them
+    "other": r"(?:achievements|awards|publications|research|languages?|interests|hobbies|references)",
+}
+
+_HEADING_RX = {
+    key: re.compile(rf"^(?:{pattern})\s*:?$", re.I)
+    for key, pattern in COMMON_HEADINGS.items()
+}
+
+
+def find_heading(line: str) -> str | None:
+    """Section key when the whole line is a common CV heading, else None."""
+    line = " ".join(line.split())
+
+    if not line or len(line) > 60:
+        return None
+
+    for key in ("soft_skills", "additional_skills"):
+        if _HEADING_RX[key].match(line):
+            return key
+
+    if SKILL_HEADING.fullmatch(line):
+        return "skills"
+
+    return next(
+        (key for key, rx in _HEADING_RX.items() if rx.match(line)),
+        None,
+    )
+
 
 NOT_A_TITLE = re.compile(r"^(tech|technolog|tools|stack|github|link|live|demo|http|www)", re.I)
 
@@ -96,10 +135,61 @@ ROLE_TITLE = re.compile(
 BULLETS = ("•", "-", "–", "*", "▪", "●", "○", "◦", "\uf0b7")
 
 
+def _pdf_page_text(page) -> str:
+    """Page text in reading order. Two-column pages (sidebar CVs) are read column by column, top to bottom,
+    because the PDF stores their text in drawing order, not reading order. One-column pages use pypdf as is."""
+    chunks = []
+
+    def visit(text, cm, tm, font_dict, font_size):
+        if text.strip():
+            x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
+            y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+            chunks.append((x, y, text.strip()))
+
+    plain = page.extract_text(visitor_text=visit) or ""
+
+    try:
+        width = float(page.mediabox.width)
+        xs = sorted({round(x) for x, _, _ in chunks})
+        gap, split = max(
+            ((b - a, (a + b) / 2) for a, b in zip(xs, xs[1:])),
+            default=(0, 0),
+        )
+        left = [c for c in chunks if c[0] < split]
+        right = [c for c in chunks if c[0] >= split]
+
+        if gap < width * 0.15 or min(len(left), len(right)) < 8:
+            return plain
+
+        top_first = max(chunks, key=lambda c: c[1])
+        columns = (right, left) if top_first[0] >= split else (left, right)
+        lines = []
+
+        for column in columns:
+            row, row_y = [], None
+
+            for x, y, text in sorted(column, key=lambda c: (-c[1], c[0])):
+                if row_y is not None and abs(y - row_y) > 3:
+                    lines.append(" ".join(row))
+                    row = []
+
+                if not row:
+                    row_y = y
+
+                row.append(text)
+
+            if row:
+                lines.append(" ".join(row))
+
+        return "\n".join(lines)
+    except Exception:
+        return plain
+
+
 def extract_text(data: bytes, ext: str) -> str:
     """Plain text of the CV. Raises an exception if the file is damaged."""
     if ext == ".pdf":
-        return "\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages)
+        return "\n".join(_pdf_page_text(page) for page in PdfReader(io.BytesIO(data)).pages)
 
     doc = Document(io.BytesIO(data))
     lines = []
@@ -145,14 +235,16 @@ def find_project_details(text: str, limit: int = 3) -> list[dict]:
     for raw in text.splitlines():
         line = raw.strip()
 
-        if PROJECT_HEADING.match(line):
+        heading = find_heading(line)
+
+        if heading == "projects":
             inside = True
             continue
 
         if not inside or not line:
             continue
 
-        if NEXT_HEADING.match(line):
+        if heading:
             break
 
         is_body = (
@@ -204,40 +296,13 @@ def find_projects(text: str, limit: int = 3) -> list[str]:
 
 # ---------- sections, years, confidence, education, role
 
-SECTION_HEADINGS = {
-    "experience": re.compile(
-        r"^((work|professional) )?(experience|employment( history)?)\s*:?$", re.I
-    ),
-    "education": re.compile(
-        r"^(education( background)?|academic (background|qualifications?))\s*:?$", re.I
-    ),
-}
-
-
-def is_skill_heading(line: str) -> bool:
-    return bool(SKILL_HEADING.fullmatch(" ".join(line.split())))
-
-
 def split_sections(text: str) -> dict[str, str]:
-    """Split CV text into top, skills, experience, education, projects and other sections."""
+    """Split CV text by common headings. Each section ends where the next common heading starts."""
     sections: dict[str, list[str]] = {"top": []}
     current = "top"
 
     for raw in text.splitlines():
-        line = raw.strip()
-
-        if PROJECT_HEADING.match(line):
-            name = "projects"
-        elif is_skill_heading(line):
-            name = "skills"
-        else:
-            name = next(
-                (key for key, pattern in SECTION_HEADINGS.items() if pattern.match(line)),
-                None,
-            )
-
-        if not name and NEXT_HEADING.match(line):
-            name = "other"
+        name = find_heading(raw)
 
         if name:
             current = name
@@ -248,6 +313,13 @@ def split_sections(text: str) -> dict[str, str]:
     return {key: "\n".join(value) for key, value in sections.items()}
 
 
+def skills_text(sections: dict[str, str]) -> str:
+    """Key/technical skills plus soft and additional skills sections."""
+    return "\n".join(
+        sections.get(key, "") for key in ("skills", "soft_skills", "additional_skills")
+    )
+
+
 def extract_skill_entries(text: str) -> list[str]:
     """
     Extract every entry from the CV's Skills/Proficiency section.
@@ -256,8 +328,7 @@ def extract_skill_entries(text: str) -> list[str]:
     Supports bullets, separate lines, comma-separated lists,
     semicolon-separated lists and pipe-separated lists.
     """
-    sections = split_sections(text)
-    skills_section = sections.get("skills", "")
+    skills_section = skills_text(split_sections(text))
 
     if not skills_section.strip():
         return []
@@ -372,24 +443,39 @@ def years_from_dates(text: str, today: date | None = None) -> float:
     return total / 12
 
 
-def find_years(text: str) -> float:
-    """Years of work experience from dates or a stated duration."""
-    sections = split_sections(text)
+def find_years(text: str, today: date | None = None) -> float:
+    """Years of work experience: oldest start to newest end inside the Experience section only. Gaps are ignored."""
+    section = split_sections(text).get("experience", "")
+    today = today or date.today()
+    now = _month(today.year, today.month)
+    starts, ends = [], []
 
-    if sections.get("experience", "").strip():
-        scope = sections["experience"]
-    else:
-        scope = "\n".join(
-            value for key, value in sections.items()
-            if key not in ("education", "projects", "skills")
+    for match in DATE_RANGE.finditer(section):
+        start = _month(
+            int(match["y1"]),
+            MONTHS[match["m1"][:3].lower()] if match["m1"] else 1,
         )
 
-    stated = max(
-        (float(value) for value in STATED_YEARS.findall(text)),
-        default=0.0,
-    )
+        if match["now"]:
+            end = now
+        else:
+            end = _month(
+                int(match["y2"]),
+                MONTHS[match["m2"][:3].lower()] if match["m2"] else 12,
+            )
 
-    return round(min(max(years_from_dates(scope), stated), 40), 1)
+        end = min(end, now)
+
+        if end >= start:
+            starts.append(start)
+            ends.append(end)
+
+    if not starts:
+        return 0.0
+
+    months = max(ends) - min(starts) + 1
+
+    return round(min(months / 12, 40), 1)
 
 
 def skill_confidences(text: str) -> list[tuple[str, float]]:
@@ -401,7 +487,7 @@ def skill_confidences(text: str) -> list[tuple[str, float]]:
     included, even if it is not in the predefined vocabulary.
     """
     sections = split_sections(text)
-    skills_text = sections.get("skills", "")
+    skills_block = skills_text(sections)
     projects_text = sections.get("projects", "")
 
     found: dict[str, float] = {}
@@ -415,7 +501,7 @@ def skill_confidences(text: str) -> list[tuple[str, float]]:
 
         confidence = 0.5 + min(mentions - 1, 2) * 0.05
 
-        if rx.search(skills_text):
+        if rx.search(skills_block):
             confidence += 0.2
 
         if rx.search(projects_text):

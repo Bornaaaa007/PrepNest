@@ -1,3 +1,4 @@
+import PriceCards from '../components/PriceCards';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as p2 from '../api/part2';
 import * as p4 from '../api/part4';
@@ -131,16 +132,11 @@ function PlanTab({ user, plan, students, reload, t, tr, toast }) {
         </div>
       )}
       {methods}
-      <div className="grid three">
-        {p4.ORG_PLANS.filter((p) => p.active !== false).map((p) => (
-          <div className="panel" key={p.id}>
-            <h3>{tr(p)}</h3>
-            <p style={{ font: '800 1.8rem var(--font-head)', margin: '0 0 .4rem' }}>Tk {p.price.toLocaleString()}</p>
-            <p className="muted">{t('p4.org.plan.inc', { s: p.seats, i: p.interviews, m: p.mcq, d: p.days })}</p>
-            <Button variant={plan?.planId === p.id ? 'secondary' : 'primary'} block loading={busy} onClick={() => run(() => p4.buyOrgPlan(user, p.id, method), method === 'bank' ? t('p2.pending.h') : t('p2.ok.h'))}>{plan ? t('p4.org.renew') : t('p2.buy')}</Button>
-          </div>
-        ))}
-      </div>
+      <p className="muted">{tr({ en: 'Sandbox payment: no real money is taken.', bn: 'স্যান্ডবক্স পেমেন্ট: আসল টাকা কাটা হবে না।' })}</p>
+      <PriceCards
+        plans={p4.ORG_PLANS.filter((p) => p.active !== false)}
+        action={(p) => <Button variant={plan?.planId === p.id ? 'secondary' : 'primary'} block loading={busy} onClick={() => run(() => p4.buyOrgPlan(user, p.id, method), method === 'bank' ? t('p2.pending.h') : t('p2.ok.h'))}>{plan ? t('p4.org.renew') : t('p2.buy')}</Button>}
+      />
       {plan && (
         <div className="panel">
           <h3>{t('p4.org.topup')}</h3>

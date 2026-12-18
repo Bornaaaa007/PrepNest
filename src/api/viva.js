@@ -11,10 +11,20 @@ export const isStudent = (user) => user?.role === 'personal' && user?.kind === '
 /** A viva needs the backend session (scoring and the weak-topic report happen there). */
 export const vivaAvailable = () => import.meta.env.VITE_USE_BACKEND_SESSION === 'true' && !!API;
 
+// The free Render server sleeps when idle and takes 30 to 60 seconds to wake up, so wait longer than 10 seconds and try twice
+// before telling the student the courses could not be loaded.
 export async function listCourses() {
-  const res = await fetch(url('/viva/courses'), { signal: AbortSignal.timeout(10000) });
-  if (!res.ok) throw new Error(`courses ${res.status}`);
-  return res.json();
+  let lastErr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url('/viva/courses'), { signal: AbortSignal.timeout(45000) });
+      if (!res.ok) throw new Error(`courses ${res.status}`);
+      return await res.json();
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr;
 }
 
 export async function planViva(course, minutes, excludeIds = []) {

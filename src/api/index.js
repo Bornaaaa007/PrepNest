@@ -10,6 +10,7 @@ import { available, spend } from './quota';
 import { findInviter } from './invites';
 import { pickQuestions } from '../utils/mix';
 import { ensureStaffSeed } from './admin';
+import { charge } from './wallet';
 import { cloudEnabled, isCloudId } from '../lib/supabase';
 import * as cloud from './cloud';
 import { getOrgQuestion, orgIdOf, orgQuestions } from './orgsets';
@@ -228,6 +229,7 @@ export async function createRetrySession(user, ids) {
   return startSession(user, { ids: ids.slice(0, 15), mode: 'practice', negative: false, label: 'Mistake retry', retry: true });
 }
 async function startSession(user, { ids, mode, negative, label, retry, type = 'mcq' }) {
+  if (!retry && user.bought?.mcq && !(user.mcqUnlimitedUntil > Date.now()) && user.quota?.mcq > 0) ids = ids.slice(0, 10); // a pack MCQ set is 10 questions
   const session = {
     id: uid('s'), userId: user.id, mode, type, ids, negative: !!negative, label, retry: !!retry,
     answers: {}, marked: [], index: 0, elapsed: 0,
@@ -235,11 +237,10 @@ async function startSession(user, { ids, mode, negative, label, retry, type = 'm
     status: 'active', createdAt: Date.now(),
   };
   // Retry sessions do not use up a session; they are revision. Otherwise the organization pool is used first (FR-10.6).
-  const charge = retry ? null : spend(user, 'mcq');
-  if (charge) session.funding = charge.source;
+  const paid = retry ? null : await charge(user, 'mcq');
+  if (paid) session.funding = paid.source;
   write(`vm_session_${session.id}`, session);
-  const updatedUser = charge ? await updateUser(user.id, charge.patch) : user;
-  return { session, user: updatedUser };
+  return { session, user: paid?.user || user };
 }
 export async function getSession(id) { return read(`vm_session_${id}`, null); }
 export async function saveSession(session) {

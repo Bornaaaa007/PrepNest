@@ -39,9 +39,13 @@ import p20en from './p20.en';
 import p20bn from './p20.bn';
 import p21en from './p21.en';
 import p21bn from './p21.bn';
+import p22en from './p22.en';
+import p22bn from './p22.bn';
+import p23en from './p23.en';
+import p23bn from './p23.bn';
 import { toBangla } from './messages';
 
-const dicts = { en: { ...en, ...p4en, ...p5en, ...p5ben, ...p6en, ...p7en, ...p8en, ...p9en, ...p10en, ...p11en, ...p12en, ...p13en, ...p14en, ...p15en, ...p16en, ...p17en, ...p18en, ...p19en, ...p20en, ...p21en }, bn: { ...bn, ...p4bn, ...p5bn, ...p5bbn, ...p6bn, ...p7bn, ...p8bn, ...p9bn, ...p10bn, ...p11bn, ...p12bn, ...p13bn, ...p14bn, ...p15bn, ...p16bn, ...p17bn, ...p18bn, ...p19bn, ...p20bn, ...p21bn } };
+const dicts = { en: { ...en, ...p4en, ...p5en, ...p5ben, ...p6en, ...p7en, ...p8en, ...p9en, ...p10en, ...p11en, ...p12en, ...p13en, ...p14en, ...p15en, ...p16en, ...p17en, ...p18en, ...p19en, ...p20en, ...p21en, ...p22en, ...p23en }, bn: { ...bn, ...p4bn, ...p5bn, ...p5bbn, ...p6bn, ...p7bn, ...p8bn, ...p9bn, ...p10bn, ...p11bn, ...p12bn, ...p13bn, ...p14bn, ...p15bn, ...p16bn, ...p17bn, ...p18bn, ...p19bn, ...p20bn, ...p21bn, ...p22bn, ...p23bn } };
 const Ctx = createContext(null);
 
 export function I18nProvider({ children }) {

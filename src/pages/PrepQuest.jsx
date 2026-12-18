@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { charge } from '../api/wallet';
 import { Badge, Button, EmptyState, Field, Loading, ProgressBar } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -201,6 +202,9 @@ function Editor({ problems, onRun, onSolved }) {
   const [busy, setBusy] = useState(false);
   const gutter = useRef(null);
   const job = useRef(0);
+  const { user, setUser } = useAuth();
+  const nav = useNavigate();
+  const opened = user.codingUnlocked || [];
   const [solved, setSolved] = useState([]);
   const [note, setNote] = useState('');
   useEffect(() => { loadSolved().then(setSolved, (e) => setNote(e.message)); }, []);
@@ -222,8 +226,14 @@ function Editor({ problems, onRun, onSolved }) {
 
   const run = async () => {
     if (busy) return;
+    setBusy(true);
+    if (!opened.includes(problem.id)) { // the first run of a new problem uses one; re-runs are free
+      try {
+        setUser((await charge(user, 'coding', problem.id)).user);
+      } catch (e) { setBusy(false); if (e.code === 'quota') nav('/pricing'); else setNote(e.message); return; }
+    }
     const id = ++job.current;
-    setBusy(true); setOut(null);
+    setOut(null);
     const result = await runTests(lang, code, problem).catch((e) => ({ error: e.message }));
     if (id === job.current) { setOut(result); setBusy(false); }
     if (result.results?.length) onRun(problem.id, result.results.every((r) => r.pass));

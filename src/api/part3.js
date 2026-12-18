@@ -1,7 +1,8 @@
 
 // Mock API for Part 3: readiness check, AI mock interview, coins and streaks.
+import { charge } from './wallet';
 import { updateUser } from './index';
-import { available, spend } from './quota';
+import { available, spend, canViva, spendViva } from './quota';
 import { settleInvite } from './invites';
 import { basics, levelFor } from '../data/basics';
 import { INTERVIEW_PLAN, bankRequestCount, buildQuestions, common, githubRequestCount, plannedBase, plannedTotal, verifyPlan } from '../data/interviewBank';
@@ -285,7 +286,7 @@ export async function createInterview(
 ) {
   await delay(300);
 
-  if (available(user, 'interview') <= 0) {
+  if (course ? !canViva(user, course) : available(user, 'interview') <= 0) {
     throw fail('quota', 'No mock interviews left.');
   }
 
@@ -426,14 +427,12 @@ export async function createInterview(
 }
 
 async function commitSession(user, session) {
-  const charge = spend(user, 'interview');
-  session.funding = charge.source;
+  const paid = session.course ? await charge(user, 'viva', session.course) : await charge(user, 'interview');
+  session.funding = paid.source;
 
   write(`vm_interview_${session.id}`, session);
 
-  const updated = await updateUser(user.id, charge.patch);
-
-  return { session, user: updated };
+  return { session, user: paid.user };
 }
 
 export async function getInterview(id) {
