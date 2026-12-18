@@ -19,7 +19,7 @@
 
 ---
 
-## Table of Contentss
+## Table of Contents
 
 1. [Competition Entry](#competition-entry)
 2. [The Problem](#the-problem)
