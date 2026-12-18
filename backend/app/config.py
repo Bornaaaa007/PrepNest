@@ -14,9 +14,9 @@ MODE = os.getenv("API_MODE", "stub").strip().lower()
 # Frontend origins allowed to call this API. Comma separated.
 ALLOWED_ORIGINS = [
     o.strip()
-    for o in os.getenv(
-        "ALLOWED_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173,https://prep-nest-edu.vercel.app",
+    for o in (
+        os.getenv("ALLOWED_ORIGINS")
+        or "http://localhost:5173,http://127.0.0.1:5173,https://prep-nest-edu.vercel.app"
     ).split(",")
     if o.strip()
 ]
