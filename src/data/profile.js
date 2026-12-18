@@ -49,7 +49,7 @@ export const targetRoles = [
   },
   {
     id: 'ml', designation: 'tech-ml', en: 'Data / ML Engineer', bn: 'ডেটা / এমএল ইঞ্জিনিয়ার',
-    fields: ['cse', 'eee', 'economics'],
+    fields: ['cse', 'eee'],
     skills: ['python', 'ml', 'dl', 'stats', 'pandas', 'sql', 'dsa', 'git'],
   },
   {
@@ -59,12 +59,12 @@ export const targetRoles = [
   },
   {
     id: 'da', designation: 'tech-ba', en: 'Data / Business Analyst', bn: 'ডেটা / বিজনেস অ্যানালিস্ট',
-    fields: ['cse', 'eee', 'economics', 'bba', 'management', 'finance'],
+    fields: ['cse', 'eee'],
     skills: ['sql', 'python', 'pandas', 'stats'],
   },
   {
     id: 'pm', designation: 'tech-pm', en: 'Product Manager', bn: 'প্রোডাক্ট ম্যানেজার',
-    fields: ['cse', 'eee', 'economics', 'bba', 'management'],
+    fields: ['cse', 'eee'],
     skills: ['sql', 'stats', 'testing'],
   },
 ];

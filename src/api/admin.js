@@ -83,7 +83,7 @@ function seed() {
     key: `df_${i + 1}`, qid, reason: REASONS[i % 4], note: ['I think the answer should be 250.', 'Option B and C look the same.', 'Spelling mistake in option A.', 'This fact changed in 2024.', '', 'Needs a source.', 'Duplicate of another question.'][i],
     userName: NAMES[(i * 3) % NAMES.length], at: now - (i + 1) * 5 * 3600e3, status: i === 5 ? 'resolved' : i === 6 ? 'dismissed' : 'open', demo: true,
   }));
-  const audit = [{ id: uid('a'), at: now - 2 * DAY, actor: 'system', role: 'system', action: 'seed', target: 'demo data', detail: 'Demo data created' }];
+  const audit = [{ id: uid('a'), at: now - 2 * DAY, actor: 'system', role: 'system', action: 'seed', target: 'platform', detail: 'Initial data created' }];
   return { v: 1, users, orgs, questions, flags, flagState: {}, audit };
 }
 function load() { let s = read(KEY, null); if (!s) { s = seed(); save(s); } return s; }

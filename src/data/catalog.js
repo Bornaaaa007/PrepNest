@@ -2,17 +2,6 @@
 export const majors = [
   { id: 'cse', en: 'CSE / Computer Science', bn: 'সিএসই / কম্পিউটার সায়েন্স' },
   { id: 'eee', en: 'EEE', bn: 'ইইই' },
-  { id: 'bba', en: 'BBA', bn: 'বিবিএ' },
-  { id: 'accounting', en: 'Accounting', bn: 'হিসাববিজ্ঞান' },
-  { id: 'finance', en: 'Finance', bn: 'ফিন্যান্স' },
-  { id: 'marketing', en: 'Marketing', bn: 'মার্কেটিং' },
-  { id: 'economics', en: 'Economics', bn: 'অর্থনীতি' },
-  { id: 'english', en: 'English', bn: 'ইংরেজি' },
-  { id: 'law', en: 'Law', bn: 'আইন' },
-  { id: 'pharmacy', en: 'Pharmacy', bn: 'ফার্মেসি' },
-  { id: 'civil', en: 'Civil Engineering', bn: 'সিভিল ইঞ্জিনিয়ারিং' },
-  { id: 'management', en: 'Management', bn: 'ব্যবস্থাপনা' },
-  { id: 'other', en: 'Other', bn: 'অন্যান্য' },
 ];
 
 // track = which question pool the designation draws from. Only 'tech' is live (alignment slice 7); the rest are legacy.
@@ -94,11 +83,11 @@ export const expectations = {
   'gov-officer': { majors: null },
   'gov-acc': { majors: ['accounting', 'finance', 'bba', 'management'], basics: 'accounting' },
   'tech-swe': { majors: TECH_MAJORS, basics: 'tech' },
-  'tech-ba': { majors: [...TECH_MAJORS, 'bba', 'management', 'economics', 'finance'], basics: 'tech' },
+  'tech-ba': { majors: TECH_MAJORS, basics: 'tech' },
   'tech-qa': { majors: TECH_MAJORS, basics: 'tech' },
-  'tech-ml': { majors: [...TECH_MAJORS, 'economics'], basics: 'tech' },
+  'tech-ml': { majors: TECH_MAJORS, basics: 'tech' },
   'tech-net': { majors: TECH_MAJORS, basics: 'tech' },
-  'tech-pm': { majors: [...TECH_MAJORS, 'bba', 'management', 'economics'], basics: 'tech' },
+  'tech-pm': { majors: TECH_MAJORS, basics: 'tech' },
 };
 /** Returns the basics domain ('accounting' | 'tech' | 'banking') if the major does not normally fit the designation, else null. */
 export function crossFieldDomain(majorId, designationId) {
