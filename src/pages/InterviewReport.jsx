@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { flagInterview, getInterview, getInterviewReport, rateInterview, recordings } from '../api/part3';
 import { getBackendReport } from '../api/backendSession';
 import { Badge, Button, EmptyState, Field, Loading, ProgressBar } from '../components/ui';
 import { findDesignation, findEmployer } from '../data/catalog';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
+import '../styles/reviews.css';
 import PracticeNext from '../components/PracticeNext';
 import QuestionText from '../components/QuestionText';
+import ReviewModal from '../components/ReviewModal';
+import { canReview, markAsked, wasAskedBefore } from '../api/reviews';
 
 const tone = { correct: '', acceptable: 'amber', weak: 'red', skipped: 'red' };
 const scoreTone = (n) => (n >= 4 ? '' : n >= 2.5 ? 'amber' : 'red'); // backend per-question score is 0 to 5
@@ -31,6 +34,7 @@ export default function InterviewReport() {
   const { id } = useParams();
   const { t, tr } = useI18n();
   const { user } = useAuth();
+  const loc = useLocation();
   const [r, setR] = useState(undefined);          // local report: null = missing
   const [sess, setSess] = useState(undefined);    // local session (holds backendId): null = missing
   const [rating, setRating] = useState(null);
@@ -41,10 +45,30 @@ export default function InterviewReport() {
   const [srvMsg, setSrvMsg] = useState('');
   const [warn, setWarn] = useState([]);           // report differs from what was asked (shown, not hidden)
   const [tries, setTries] = useState(0);          // Retry button
+  const [reviewOpen, setReviewOpen] = useState(false); // the review pop-up (first interview)
+  const [canRev, setCanRev] = useState(false);         // this person has not reviewed PrepNest yet
 
   useEffect(() => {
     Promise.all([getInterviewReport(user.id, id), getInterview(id)]).then(([x, s]) => { setR(x); setSess(s); setRating(x?.rating ?? null); });
   }, [id, user.id]);
+
+  // First finished interview: ask for a review once, a moment after the score appears. If they skip it, a card stays on this page.
+  const hasReport = !!r;
+  const userId = user.id;
+  const justFinished = Boolean(loc.state?.justFinished);
+  useEffect(() => {
+    if (!hasReport) return undefined;
+    let live = true;
+    let timer = 0;
+    canReview({ id: userId }).then((can) => {
+      if (!live) return;
+      setCanRev(can);
+      if (can && justFinished && !wasAskedBefore(userId)) {
+        timer = setTimeout(() => { if (!live) return; markAsked(userId); setReviewOpen(true); }, 1200);
+      }
+    });
+    return () => { live = false; clearTimeout(timer); };
+  }, [hasReport, userId, justFinished]);
 
   // Step 8: fetch the backend report for this interview and check it matches what was just asked.
   const rReady = !!r;
@@ -99,8 +123,14 @@ export default function InterviewReport() {
   const meta = `${r.course ? t('p21.label', { course: r.courseLabel || r.course }) : `${tr(emp)} · ${tr(des)}`} · ${r.lang === 'bn' ? 'বাংলা' : 'English'} · ${new Date(r.finishedAt).toLocaleString()}`;
   const overall = ok ? server.overall : r.overall;
 
+  const closeReview = (saved) => {
+    setReviewOpen(false);
+    if (saved) { setCanRev(false); setRating(saved.rating); }
+  };
+
   return (
     <div className="page container stack">
+      {reviewOpen && <ReviewModal user={user} interviewId={id} onClose={closeReview} />}
       {/* ---------- header ---------- */}
       {(ok || local) ? (
         <div className="panel lift row" style={{ gap: '2rem' }}>
@@ -333,6 +363,13 @@ export default function InterviewReport() {
           <h2 style={{ fontSize: 'var(--step-2)' }}>{t('p3.rep.recording')}</h2>
           <p className="muted">{t('p17.retention')}</p>
           {video ? (<><video controls src={video} style={{ width: '100%', maxHeight: 360, borderRadius: 10, background: '#000' }} /><div style={{ marginTop: '.8rem' }}><Button variant="danger" size="small" onClick={dropVideo}>{t('p3.rep.recording.del')}</Button></div></>) : <p className="muted">{t('p3.rep.recording.none')}</p>}
+        </div>
+      )}
+
+      {canRev && (
+        <div className="panel rv-nudge">
+          <div><h3>{t('p23.rv.card.h')}</h3><p className="muted">{t('p23.rv.card.p')}</p></div>
+          <Button onClick={() => setReviewOpen(true)}>{t('p23.rv.card.btn')}</Button>
         </div>
       )}
 

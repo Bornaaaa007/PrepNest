@@ -248,7 +248,7 @@ export default function InterviewRoom() {
       console.log(`[verify finish] ${r ? 'PASS' : 'FAIL'} | /finish ${r ? `returned a report with ${r.answers?.length} answers (overall ${r.overall})` : 'did not answer: the results page will show an error with a Retry button instead of a score'}`, r);
     } else console.log('[verify] no backend session for this interview: the whole interview ran on the local list (check the [session] start line above for the reason)');
     setUser(await earnCoins(userRef.current, 'interview', COIN_RULES.interviewSession, 'Mock interview completed'));
-    nav(`/interview/report/${id}`, { replace: true });
+    nav(`/interview/report/${id}`, { replace: true, state: { justFinished: true } });
   };
 
   // ---------- weak connection (NFR 6.2): drop the video, keep the microphone ----------

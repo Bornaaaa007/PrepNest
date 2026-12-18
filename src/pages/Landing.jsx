@@ -1,5 +1,8 @@
 import { Button, MazeArt } from '../components/ui';
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import Roadmap from '../components/Roadmap';
+import Reviews from '../components/Reviews';
 import SampleQuestion from '../components/SampleQuestion';
 import { useI18n } from '../i18n';
 import { questions } from '../data/questions';
@@ -17,6 +20,13 @@ const perks = [
 
 export default function Landing() {
   const { t, tr } = useI18n();
+  const { hash } = useLocation();
+  // /#reviews (the link in the review pop-up) scrolls to the review section once it has rendered
+  useEffect(() => {
+    if (hash !== '#reviews') return undefined;
+    const timer = setTimeout(() => document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    return () => clearTimeout(timer);
+  }, [hash]);
   return (
     <>
       <section className="hero hero-pro">
@@ -37,6 +47,8 @@ export default function Landing() {
       </section>
 
       <Roadmap />
+
+      <Reviews />
 
       <section className="section lp-for">
         <div className="container">
