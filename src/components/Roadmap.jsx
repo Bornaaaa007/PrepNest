@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
-import { ArtDefs, Guide, Mic, Clipboard, Flask, Code, Chart, Institution, Trophy } from './RoadmapArt';
+import { ArtDefs, Guide, Mic, Clipboard, Flask, Chart, Institution, Trophy } from './RoadmapArt';
 import '../styles/home.css';
 
 const L = (en, bn) => ({ en, bn });
@@ -11,7 +11,6 @@ const steps = [
   { to: '/interview/setup', art: Mic, title: L('AI Mock Interview', 'এআই মক ইন্টারভিউ'), text: L('Practice with an AI interviewer and get instant feedback.', 'এআই ইন্টারভিউয়ারের সাথে অনুশীলন করুন, সাথে সাথে ফিডব্যাক পান।') },
   { to: '/practice/setup', art: Clipboard, title: L('MCQ Practice', 'এমসিকিউ প্র্যাকটিস'), text: L('Test your knowledge with focused quizzes.', 'ফোকাসড কুইজে নিজের জ্ঞান যাচাই করুন।') },
   { to: '/interview/setup', art: Flask, title: L('Lab Viva', 'ল্যাব ভাইভা'), text: L('Prepare for practical exams with confidence.', 'আত্মবিশ্বাসের সাথে ব্যবহারিক পরীক্ষার প্রস্তুতি নিন।') },
-  { to: '/code', art: Code, title: L('Coding Practice', 'কোডিং প্র্যাকটিস'), text: L('Solve coding problems and sharpen your skills.', 'কোডিং সমস্যা সমাধান করে দক্ষতা শানিয়ে নিন।') },
   { to: '/analytics', art: Chart, title: L('AI Analysis & Reports', 'এআই বিশ্লেষণ ও রিপোর্ট'), text: L('Understand your performance with detailed insights.', 'বিস্তারিত বিশ্লেষণে আপনার পারফরম্যান্স বুঝুন।') },
   { to: '/signup/organization', art: Institution, title: L('Organization Assessment', 'প্রতিষ্ঠানের মূল্যায়ন'), text: L('Assess your skills with custom question sets.', 'কাস্টম প্রশ্নসেটে নিজের দক্ষতা যাচাই করুন।') },
 ];

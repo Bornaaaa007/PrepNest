@@ -788,18 +788,18 @@ export async function deleteInterview(userId, id) {
 export const recordings = new Map();
 
 export const COIN_RULES = {
-  baseDaily: 5,
-  streakBonusPerDay: 1,
-  maxDaily: 15,
+  baseDaily: 5, // slides: 5 coins per daily login (flat), so 25 coins = 5 logins, 200 coins = 40 logins
+  streakBonusPerDay: 0,
+  maxDaily: 5,
   graceDays: 1,
   streakGoal: 30,
   profile: 20,
-  mcqSession: 10,
-  interviewSession: 25,
+  mcqSession: 10, // finish bonus, first completion only
+  interviewSession: 10, // finish bonus, first completion only
   invite: 50,
   invited: 20,
-  redeemMcq: 100,
-  redeemInterview: 250,
+  redeemMcq: 25, // 1 MCQ package
+  redeemInterview: 200, // 1 mock interview
 };
 
 const offsetDays = () =>

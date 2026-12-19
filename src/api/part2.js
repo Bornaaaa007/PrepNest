@@ -15,7 +15,7 @@ const fail = (code, message) => Object.assign(new Error(message), { code });
 export const PLANS = [
   { id: 'st-1', aud: 'student', en: 'Single course', bn: 'একটি কোর্স', courses: 1, mcq: 0, interview: 0, price: 40 },
   { id: 'st-5', aud: 'student', en: '5 courses', bn: '৫টি কোর্স', courses: 5, mcq: 0, interview: 0, price: 150 },
-  { id: 'st-8', aud: 'student', en: '8 courses', bn: '৮টি কোর্স', courses: 8, mcq: 0, interview: 0, price: 250 },
+  { id: 'st-8', aud: 'student', en: '8 courses', bn: '৮টি কোর্স', courses: 8, mcq: 0, interview: 0, price: 220 },
   { id: 'iv-single', aud: 'candidate', en: 'Single pack', bn: 'সিঙ্গেল প্যাক', mcq: 4, interview: 1, coding: 3, price: 50 },
   { id: 'iv-week', aud: 'candidate', en: 'Weekly', bn: 'সাপ্তাহিক', mcq: 0, unlimited: true, days: 7, interview: 5, coding: 5, price: 220 },
   { id: 'iv-month', aud: 'candidate', en: 'Monthly', bn: 'মাসিক', mcq: 0, unlimited: true, days: 30, interview: 12, coding: 10, price: 520 },

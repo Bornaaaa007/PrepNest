@@ -49,7 +49,7 @@ export default function McqSession() {
     if (submitting.current) return;
     submitting.current = true; setBusy(true);
     await api.submitSession(session);
-    if (!session.retry) setUser(await earnCoins(user, 'mcq', COIN_RULES.mcqSession, 'MCQ session completed')); // coins for finishing a session
+    if (!session.retry) setUser(await earnCoins(user, 'mcq', COIN_RULES.mcqSession, 'MCQ session completed', 'mcq_first')); // coins for finishing a session
     nav(`/practice/result/${session.id}`, { replace: true });
   }, [nav, user, setUser]);
 

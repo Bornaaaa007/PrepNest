@@ -21,6 +21,7 @@ const KEY = 'vm_adm2';
 const BASE = structuredClone({ majors, employers, questions, PLANS, ORG_PLANS, TOPUP, COIN_RULES });
 const BASE_QUOTAS = { freeMcq: FREE_MCQ, freeInterview: FREE_INTERVIEW, unlockMcq: UNLOCK_MCQ, unlockInterview: UNLOCK_INTERVIEW };
 const rng = (seed) => { let s = seed; return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296; };
+const NON_TECH_SUBJECTS = ['mathematics', 'english', 'mental-ability']; // catalog is CSE / tech only
 const act = (x) => ({ ...x, active: x.active !== false });
 
 // =====================================================================
@@ -43,7 +44,7 @@ function seed() {
   const catalog = {
     majors: BASE.majors.map((m) => act(m)),
     employers: BASE.employers.map((e) => act({ ...e, designations: e.designations.map(act) })),
-    subjects: Object.entries(subjects).map(([name, topics]) => ({ id: slug(name), en: name, bn: '', active: true, topics: [...topics].map((t) => ({ id: slug(t), en: t, bn: '', active: true })) })),
+    subjects: Object.entries(subjects).filter(([name]) => !NON_TECH_SUBJECTS.includes(slug(name))).map(([name, topics]) => ({ id: slug(name), en: name, bn: '', active: true, topics: [...topics].map((t) => ({ id: slug(t), en: t, bn: '', active: true })) })),
   };
   const sale = BASE.PLANS.filter((p) => p.price);
   const orders = Array.from({ length: 30 }, (_, i) => {
@@ -69,6 +70,9 @@ function seed() {
   return { v: 1, catalog, config: defaultConfig(), orders, interviews, orderState: {}, reviews: {} };
 }
 function load() { let s = read(KEY, null); if (!s) { s = seed(); save(s); }
+  // drop majors that are no longer in the built-in list from catalogs saved by an earlier version
+  if (s.catalog?.subjects?.some((x) => NON_TECH_SUBJECTS.includes(x.id))) { s.catalog.subjects = s.catalog.subjects.filter((x) => !NON_TECH_SUBJECTS.includes(x.id)); save(s); }
+  if (s.catalog?.majors?.some((m) => !BASE.majors.some((b) => b.id === m.id))) { s.catalog.majors = s.catalog.majors.filter((m) => BASE.majors.some((b) => b.id === m.id)); save(s); }
   if (!s.config.plans.some((p) => p.id === 'st-1')) { const d = defaultConfig(); s.config.plans = d.plans; s.config.orgPlans = d.orgPlans; save(s); } return s; }
 const save = (s) => { write(KEY, s); window.dispatchEvent(new Event('vm:content')); };
 export async function resetAdmin2Demo() { localStorage.removeItem(KEY); load(); }

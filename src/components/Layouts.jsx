@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import PageOutlet from './PageOutlet';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { isStudent } from '../api/viva';
 import { useI18n } from '../i18n';
 import { Button, MazeArt, Modal } from './ui';
 import SidebarShell from './Sidebar';
@@ -35,7 +36,7 @@ function Shell({ children }) {
   const home = role === 'org' ? '/org' : '/dashboard';
   const learner = [
     { to: '/practice/mistakes', label: t('nav.mistakes'), icon: 'book' },
-    { to: '/prepquest', label: <><span className="pq-star" aria-hidden="true">★</span> {t('p19.nav.prepquest')}</> },
+    ...(isStudent(user) ? [] : [{ to: '/prepquest', label: <><span className="pq-star" aria-hidden="true">★</span> {t('p19.nav.prepquest')}</> }]), // job candidates only
     { to: '/analytics', label: t('p4.nav.analytics'), icon: 'chart' },
     { to: '/rewards', label: t('p3.nav.rewards'), icon: 'coin' },
     { to: '/certificates', label: t('p8.nav.cert'), icon: 'award' },

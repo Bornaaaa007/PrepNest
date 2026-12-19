@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import '../styles/reviews.css';
 import PracticeNext from '../components/PracticeNext';
+import { isStudent } from '../api/viva';
 import QuestionText from '../components/QuestionText';
 import ReviewModal from '../components/ReviewModal';
 import { canReview, markAsked, wasAskedBefore } from '../api/reviews';
@@ -202,7 +203,7 @@ export default function InterviewReport() {
             </div>
           )}
 
-          <PracticeNext reportId={server.report_id} />
+          {!isStudent(user) && <PracticeNext reportId={server.report_id} />}
 
           {server.progress?.length > 1 && (
             <div className="panel">

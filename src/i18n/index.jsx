@@ -46,7 +46,14 @@ import p23bn from './p23.bn';
 import { toBangla } from './messages';
 
 const dicts = { en: { ...en, ...p4en, ...p5en, ...p5ben, ...p6en, ...p7en, ...p8en, ...p9en, ...p10en, ...p11en, ...p12en, ...p13en, ...p14en, ...p15en, ...p16en, ...p17en, ...p18en, ...p19en, ...p20en, ...p21en, ...p22en, ...p23en }, bn: { ...bn, ...p4bn, ...p5bn, ...p5bbn, ...p6bn, ...p7bn, ...p8bn, ...p9bn, ...p10bn, ...p11bn, ...p12bn, ...p13bn, ...p14bn, ...p15bn, ...p16bn, ...p17bn, ...p18bn, ...p19bn, ...p20bn, ...p21bn, ...p22bn, ...p23bn } };
+
 const Ctx = createContext(null);
+
+/** Student accounts take course vivas, so "interview" becomes "viva" in their screens only (job candidates keep "interview"). */
+const vivaWord = (s) => (typeof s !== 'string' ? s : s
+  .replace(/\bInterviews\b/g, 'Vivas').replace(/\binterviews\b/g, 'vivas')
+  .replace(/\bInterview\b/g, 'Viva').replace(/\binterview\b/g, 'viva')
+  .replace(/ইন্টারভিউ(গুলো|গুলি|র)?/g, 'ভাইভা$1'));
 
 export function I18nProvider({ children }) {
   const [lang, setLang] = useState(() => localStorage.getItem('vm_lang') || 'en');
@@ -55,16 +62,17 @@ export function I18nProvider({ children }) {
     localStorage.setItem('vm_lang', lang);
   }, [lang]);
 
+  const [viva, setViva] = useState(false); // set by AuthProvider: true for student accounts
   const t = useCallback((key, vars) => {
     let s = dicts[lang][key] ?? dicts.en[key] ?? key;
     if (vars) Object.entries(vars).forEach(([k, v]) => { s = s.split(`{${k}}`).join(v); });
-    return s;
-  }, [lang]);
+    return viva ? vivaWord(s) : s;
+  }, [lang, viva]);
   // tr({en, bn}) picks the right language from catalog-style objects
-  const tr = useCallback((obj) => (obj ? obj[lang] || obj.en : ''), [lang]);
+  const tr = useCallback((obj) => { const s = obj ? obj[lang] || obj.en : ''; return viva ? vivaWord(s) : s; }, [lang, viva]);
   // msg() translates text that comes from the API (errors, reward history)
-  const msg = useCallback((s) => (lang === 'bn' ? toBangla(s) : s), [lang]);
-  const value = useMemo(() => ({ lang, setLang, t, tr, msg }), [lang, t, tr, msg]);
+  const msg = useCallback((s) => { const r = lang === 'bn' ? toBangla(s) : s; return viva ? vivaWord(r) : r; }, [lang, viva]);
+  const value = useMemo(() => ({ lang, setLang, setViva, t, tr, msg }), [lang, t, tr, msg]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 export const useI18n = () => useContext(Ctx);

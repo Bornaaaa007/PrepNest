@@ -268,8 +268,8 @@ export async function confirmBankOrder(orderId) {
 // Viva packs: interviews = vivas per student. 90-day validity.
 export const ORG_PLANS = [
   { id: 'viva-1', en: '1 viva', bn: '১টি ভাইভা', seats: 50, interviews: 1, mcq: 0, days: 90, price: 3000 },
+  { id: 'viva-3', en: '3 vivas', bn: '৩টি ভাইভা', seats: 50, interviews: 3, mcq: 0, days: 90, price: 8000 },
   { id: 'viva-5', en: '5 vivas', bn: '৫টি ভাইভা', seats: 50, interviews: 5, mcq: 0, days: 90, price: 12000 },
-  { id: 'viva-10', en: '10 vivas', bn: '১০টি ভাইভা', seats: 50, interviews: 10, mcq: 0, days: 90, price: 22000 },
 ];
 export const TOPUP = { seat: 250, interview: 40, mcq: 12 }; // Tk per extra seat / interview / MCQ session
 

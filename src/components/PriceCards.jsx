@@ -5,9 +5,9 @@ const TAGS = {
   'st-5': ['Best value per course', 'কোর্সপ্রতি সেরা দাম'],
   'iv-week': ['Interview this week?', 'এই সপ্তাহে ইন্টারভিউ?'],
   'iv-month': ['Most interviews', 'সবচেয়ে বেশি ইন্টারভিউ'],
-  'viva-10': ['Lowest price per viva', 'ভাইভাপ্রতি সবচেয়ে কম'],
+  'viva-5': ['Lowest price per viva', 'ভাইভাপ্রতি সবচেয়ে কম'],
 };
-const HOT = ['st-5', 'iv-month', 'viva-10'];
+const HOT = ['st-5', 'iv-month', 'viva-5'];
 
 export default function PriceCards({ plans, action }) {
   const { tr } = useI18n();

@@ -234,15 +234,14 @@ function StudentsTab({ user, students, codes, reload, t, tr, toast }) {
           <Button variant="secondary" disabled={!list.length} onClick={() => window.print()}>{t('p4.org.pdf')}</Button>
         </div>
       </div>
-      {p4.hasOrgDemo(user.id) ? <Button size="small" variant="ghost" onClick={async () => { await p4.clearOrgDemo(user.id); reload(); }}>{t('p4.org.demo.clear')}</Button> : null}
       {students.length === 0 ? (
-        <EmptyState title={t('p2.students.empty')} text={t('p2.students.empty.p')} action={<Button variant="secondary" onClick={async () => { await p4.seedOrgDemo(user); reload(); toast(t('p4.org.demo.done')); }}>{t('p4.org.demo.load')}</Button>} />
+        <EmptyState title={t('p2.students.empty')} text={t('p2.students.empty.p')} />
       ) : (
         <div className="scroll-x"><table className="table">
           <thead><tr><th>{t('auth.name')}</th><th>{t('p4.org.joined')}</th><th>{t('p2.sort.sessions')}</th><th>{t('res.acc')}</th><th>{t('p4.org.interviews')}</th><th>{t('p2.last')}</th><th /></tr></thead>
           <tbody>{list.map((s) => (
             <tr key={s.id}>
-              <td>{s.name}{s.demo && <> <Badge tone="amber">{t('p7.demo')}</Badge></>}</td><td>{dateOf(s.joinedAt)}</td><td>{s.sessions}</td>
+              <td>{s.name}</td><td>{dateOf(s.joinedAt)}</td><td>{s.sessions}</td>
               <td>{s.accuracy == null ? '-' : `${s.accuracy}%`}</td><td>{s.interviews.length}{s.interviewAvg != null && ` (${s.interviewAvg})`}</td><td>{dateOf(s.lastAt)}</td>
               <td><Button size="small" variant="secondary" onClick={() => setOpen(s)}>{t('res.view')}</Button></td>
             </tr>
@@ -257,7 +256,7 @@ function StudentsTab({ user, students, codes, reload, t, tr, toast }) {
           {open.profile?.role ? (
             <p style={{ margin: 0 }}><b>{tr(findRole(open.profile.role))}</b> · {t(`p11.lv.${open.profile.level}`)} · {t(`p11.fit.${open.profile.fit}`)}<br />
               <span className="muted">{[...open.profile.skills.map((id) => tr(findSkill(id))), ...open.profile.extra].join(', ') || '-'}</span></p>
-          ) : <p className="muted">{open.demo ? t('p17.org.profile.demo') : t('p17.org.profile.none')}</p>}
+          ) : <p className="muted">{t('p17.org.profile.none')}</p>}
           <h4>{t('p4.org.marks')}</h4>
           {open.trend.length ? <LineChart series={[{ name: t('res.acc'), points: open.trend.map((p) => ({ label: dateOf(p.at).slice(0, 5), y: p.pct })) }]} height={150} label={t('p4.org.marks')} /> : <p className="muted">{t('p4.org.nodata')}</p>}
           {Object.keys(open.topics).length > 0 && <>

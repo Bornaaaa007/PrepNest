@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import * as api from '../api';
+import { useI18n } from '../i18n';
 
 const Ctx = createContext(null);
 const IDLE_MS = 30 * 60 * 1000; // session timeout: 30 minutes without activity
@@ -9,6 +10,8 @@ export function AuthProvider({ children }) {
   const [ready, setReady] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const timer = useRef();
+  const { setViva } = useI18n();
+  useEffect(() => { setViva(user?.role === 'personal' && user?.kind === 'student'); }, [user, setViva]); // students see "viva" instead of "interview"
 
   useEffect(() => {
     (async () => {

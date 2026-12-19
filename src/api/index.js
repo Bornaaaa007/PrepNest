@@ -108,6 +108,7 @@ export async function login(identifier, password, otp) {
     try { return await cloud.signIn(identifier, password); }
     catch (e) { if (e.code !== 'credentials') throw e; /* not a cloud account: fall through to the demo accounts */ }
   }
+  await (await import('./seedAccounts')).ensureDemoAccounts(hash, identifier); // 5 showcase accounts, see api/seedAccounts.js
   ensureStaffSeed(hash); // demo staff: admin@prepnest.test / admin123, editor@prepnest.test / editor123
   const user = read('vm_users', []).find((u) => u.key === normalize(identifier));
   if (!user || user.password !== hash(password)) throw fail('credentials', 'Phone, email or password is incorrect.');

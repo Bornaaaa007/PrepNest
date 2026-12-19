@@ -29,7 +29,7 @@ export default function AdminFlags() {
       {!shown.length ? <EmptyState title={t('p5.flag.empty')} /> : shown.map((f) => (
         <article key={f.key} className="panel rule stack">
           <div className="row between">
-            <div className="row"><Badge tone={TONE[f.status]}>{t(`p5.flag.st.${f.status}`)}</Badge><Badge tone="red">{t(`p5.flag.reason.${f.reason}`) === `p5.flag.reason.${f.reason}` ? f.reason : t(`p5.flag.reason.${f.reason}`)}</Badge>{f.demo && <Badge tone="amber">{t('p7.demo')}</Badge>}</div>
+            <div className="row"><Badge tone={TONE[f.status]}>{t(`p5.flag.st.${f.status}`)}</Badge><Badge tone="red">{t(`p5.flag.reason.${f.reason}`) === `p5.flag.reason.${f.reason}` ? f.reason : t(`p5.flag.reason.${f.reason}`)}</Badge></div>
             <small className="muted">{f.userName} · {new Date(f.at).toLocaleString()}</small>
           </div>
           {f.question ? (

@@ -53,6 +53,12 @@ const Invoice = lazy(() => import('./pages/Billing').then((m) => ({ default: m.I
 const Billing = lazy(() => import('./pages/Billing'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 
+// PrepQuest (LeetCode / Codeforces practice) is for job candidates only; students go back to the dashboard.
+function CandidateOnly({ children }) {
+  const { user } = useAuth();
+  return isStudent(user) ? <Navigate to="/dashboard" replace /> : children;
+}
+
 // Students get their own short onboarding; job candidates keep the full job-profile one.
 function OnboardingRoute() {
   const { user } = useAuth();
@@ -82,7 +88,7 @@ export default function App() {
             <Route path="/practice/setup" element={<McqSetup />} />
             <Route path="/practice/result/:id" element={<McqResult />} />
             <Route path="/practice/mistakes" element={<MistakeNotebook />} />
-            <Route path="/prepquest" element={<PrepQuest />} />
+            <Route path="/prepquest" element={<CandidateOnly><PrepQuest /></CandidateOnly>} />
             <Route path="/code" element={<Navigate to="/prepquest" replace />} />
             <Route path="/interview/setup" element={<InterviewSetup />} />
             <Route path="/interview/report/:id" element={<InterviewReport />} />
