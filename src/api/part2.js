@@ -12,6 +12,8 @@ const fail = (code, message) => Object.assign(new Error(message), { code });
 
 // ---------- plans ----------
 // aud = who can buy it. interview 1 = one mock interview; mcq 4 = 4 sets of 10 questions.
+// Bump when the built-in plans, org plans or coin rules change, so prices saved by an older build are replaced.
+export const PRICE_VERSION = 2;
 export const PLANS = [
   { id: 'st-1', aud: 'student', en: 'Single course', bn: 'একটি কোর্স', courses: 1, mcq: 0, interview: 0, price: 40 },
   { id: 'st-5', aud: 'student', en: '5 courses', bn: '৫টি কোর্স', courses: 5, mcq: 0, interview: 0, price: 150 },
