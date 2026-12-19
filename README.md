@@ -14,7 +14,7 @@
 
 *AI and Software for Social Good with a Sustainable Business Model*
 
-**Team Neko Shinobi · Jagannath University**
+**Team Neko Shinobi**
 
 [Live app](https://prep-nest-edu.vercel.app/) · [Video pitch](https://www.youtube.com/watch?v=DSSfJ_hC9s0) · [How to demo](#how-to-demo)
 
