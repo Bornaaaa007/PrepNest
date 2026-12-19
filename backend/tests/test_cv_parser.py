@@ -156,3 +156,16 @@ def test_cv_endpoint_returns_the_full_profile():
     assert profile.detected_role == Role.developer
     assert profile.experience
     assert profile.gap_years is None or profile.gap_years >= 0
+
+def test_a_sentence_ending_in_skills_is_not_a_heading():
+    assert cv.find_heading("Helps students practice typing skills") is None
+    assert cv.find_heading("Built an app to improve typing skills") is None
+    for heading in ("Skills", "TECHNICAL SKILLS", "Key Skills:", "Skills & Proficiencies", "Areas of Expertise"):
+        assert cv.find_heading(heading) == "skills", heading
+
+
+def test_projects_section_is_not_cut_by_a_line_about_skills():
+    text = "Projects\nTyping Tutor - web app\n• Helps students practice typing skills\nWeather App | React\nShows forecasts for any city.\n"
+    names = [p["name"] for p in cv.find_project_details(text)]
+    assert names == ["Typing Tutor", "Weather App"]
+    assert cv.extract_skill_entries(text) == []

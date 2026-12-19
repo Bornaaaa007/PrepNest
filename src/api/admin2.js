@@ -2,7 +2,7 @@
 // Own store (`vm_adm2`) so Batch 1 data is untouched. Keep function names, swap bodies for fetch() later.
 import { majors, employers } from '../data/catalog';
 import { questions } from '../data/questions';
-import { PLANS } from './part2';
+import { PLANS, PRICE_VERSION } from './part2';
 import { ORG_PLANS, TOPUP, confirmBankOrder } from './part4';
 import { COIN_RULES } from './part3';
 import { FREE_MCQ, FREE_INTERVIEW, UNLOCK_MCQ, UNLOCK_INTERVIEW } from './index';
@@ -33,6 +33,7 @@ const defaultConfig = () => structuredClone({
   topup: BASE.TOPUP,
   quotas: BASE_QUOTAS,
   coins: BASE.COIN_RULES,
+  priceVersion: PRICE_VERSION,
 });
 const NAMES = ['Rahim Uddin', 'Nusrat Jahan', 'Tanvir Ahmed', 'Sadia Islam', 'Mahmudul Hasan', 'Farhana Akter', 'Imran Hossain', 'Sabbir Khan', 'Tasnim Sultana', 'Arif Chowdhury'];
 const METHODS = ['bkash', 'nagad', 'rocket', 'card', 'bank'];
@@ -73,7 +74,9 @@ function load() { let s = read(KEY, null); if (!s) { s = seed(); save(s); }
   // drop majors that are no longer in the built-in list from catalogs saved by an earlier version
   if (s.catalog?.subjects?.some((x) => NON_TECH_SUBJECTS.includes(x.id))) { s.catalog.subjects = s.catalog.subjects.filter((x) => !NON_TECH_SUBJECTS.includes(x.id)); save(s); }
   if (s.catalog?.majors?.some((m) => !BASE.majors.some((b) => b.id === m.id))) { s.catalog.majors = s.catalog.majors.filter((m) => BASE.majors.some((b) => b.id === m.id)); save(s); }
-  if (!s.config.plans.some((p) => p.id === 'st-1')) { const d = defaultConfig(); s.config.plans = d.plans; s.config.orgPlans = d.orgPlans; save(s); } return s; }
+  // plans, org plans and coin rules saved by an older build (old prices, old coin costs): replace them with the current defaults
+  if (s.config.priceVersion !== PRICE_VERSION) { const d = defaultConfig(); Object.assign(s.config, { plans: d.plans, orgPlans: d.orgPlans, coins: d.coins, priceVersion: PRICE_VERSION }); save(s); }
+  return s; }
 const save = (s) => { write(KEY, s); window.dispatchEvent(new Event('vm:content')); };
 export async function resetAdmin2Demo() { localStorage.removeItem(KEY); load(); }
 

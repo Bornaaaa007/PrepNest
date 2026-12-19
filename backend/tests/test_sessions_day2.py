@@ -7,11 +7,24 @@ from fastapi.testclient import TestClient
 
 from app import config
 from app.main import app
+from app.routers import session as session_router
 from app.schemas import AnswerResponse, Report
 from app.services import sessions
 from app.services.store import SessionStore, store
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _token_is_the_user_id(monkeypatch):
+    """Session start takes the user id from the login token. In these tests the token is simply the user id."""
+    monkeypatch.setattr(config, "SUPABASE_URL", "http://supabase.test")
+    monkeypatch.setattr(config, "SUPABASE_SERVICE_ROLE_KEY", "service-key")
+
+    async def fake_user_id(authorization=None):
+        return authorization.split(" ", 1)[1]
+
+    monkeypatch.setattr(session_router, "current_user_id", fake_user_id)
 AUDIO = ("a.webm", b"\x1aE\xdf\xa3fake", "audio/webm")
 USER = str(uuid.uuid4())
 
@@ -69,7 +82,8 @@ def qs(n):
 
 
 def start(user=USER, n=3):
-    r = client.post("/session/start", json={"user_id": user, "role": "Developer", "level": "junior", "minutes": 10, "questions": qs(n)})
+    r = client.post("/session/start", json={"user_id": user, "role": "Developer", "level": "junior", "minutes": 10, "questions": qs(n)},
+                    headers={"Authorization": f"Bearer {user}"})
     assert r.status_code == 200, r.text
     return r.json()["session_id"]
 
