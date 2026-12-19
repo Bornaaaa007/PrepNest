@@ -931,7 +931,8 @@ export async function chooseStreakReward(user, which) {
 export async function earnCoins(user, type, amount, label, once) {
   const c = getRewards(user);
 
-  if (once && c.history.some((h) => h.type === once)) {
+  // older builds paid every session under the plain type ('mcq', 'interview'): that also counts as the first one
+  if (once && c.history.some((h) => h.type === once || (once === `${type}_first` && h.type === type))) {
     return user;
   }
 
