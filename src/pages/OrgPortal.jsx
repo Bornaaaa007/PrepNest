@@ -77,7 +77,7 @@ export default function OrgPortal() {
       {tab === 'overview' && <Overview {...{ students, codes, plan, usedMcq, usedInt, batch, daysLeft, t }} />}
       {tab === 'plan' && <PlanTab {...{ user, plan, students, reload: load, t, tr, toast }} />}
       {tab === 'codes' && <CodesTab {...{ user, codes, plan, students, reload: load, t, toast }} />}
-      {tab === 'students' && <StudentsTab {...{ user, students, codes, reload: load, t, tr, toast }} />}
+      {tab === 'students' && <StudentsTab {...{ user, students, reload: load, t, tr, toast }} />}
       {tab === 'analytics' && <BatchTab {...{ students, batch, t }} />}
       {tab === 'questions' && <OrgQuestionSets user={user} students={students} />}
       {tab === 'billing' && <BillingTable compact />}
@@ -210,7 +210,7 @@ function CodesTab({ user, codes, plan, students, reload, t, toast }) {
   );
 }
 
-function StudentsTab({ user, students, codes, reload, t, tr, toast }) {
+function StudentsTab({ user, students, reload, t, tr, toast }) {
   const [q, setQ] = useState(''); const [sort, setSort] = useState('name'); const [filter, setFilter] = useState('all'); const [code, setCode] = useState('all');
   const [open, setOpen] = useState(null); const [removing, setRemoving] = useState(null);
   const list = useMemo(() => {

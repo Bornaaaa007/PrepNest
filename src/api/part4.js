@@ -241,12 +241,10 @@ export async function syncNotifications(user) {
 // =====================================================================
 // 3. Billing (FR-10.3 to FR-10.5): history, invoices, refunds, bank confirmation
 // =====================================================================
-export const VAT_RATE = 0.15; // placeholder: confirm the applicable VAT treatment with an accountant
 export const ALL_PLANS = PLANS;
 export const planName = (o) => ALL_PLANS.find((p) => p.id === o.planId) || ORG_PLANS.find((p) => p.id === o.planId) || { en: o.planId, bn: o.planId };
 export const planIncludes = (p) => ({ mcq: p.mcq, interview: p.interview });
 export async function getOrder(id) { return read('vm_orders', []).find((o) => o.id === id) || null; }
-export const invoiceParts = (amount) => { const net = Math.round((amount / (1 + VAT_RATE)) * 100) / 100; return { net, vat: Math.round((amount - net) * 100) / 100, total: amount }; };
 export async function requestRefund(orderId) {
   await delay(300);
   write('vm_orders', read('vm_orders', []).map((o) => (o.id === orderId && o.status === 'paid' ? { ...o, status: 'refund_requested' } : o)));

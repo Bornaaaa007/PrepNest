@@ -653,10 +653,19 @@ export async function finishInterview(session) {
     try {
       await cloud.saveReport(report);
     } catch {
-      write(
-        pendKey(session.userId),
-        [report, ...read(pendKey(session.userId), [])]
-      );
+      let saved = false;
+      try {
+        // The login token may have expired during a long session: refresh it and try once more.
+        await supabase?.auth.refreshSession();
+        await cloud.saveReport(report);
+        saved = true;
+      } catch { /* still failing: keep the report locally and retry later */ }
+      if (!saved) {
+        write(
+          pendKey(session.userId),
+          [report, ...read(pendKey(session.userId), [])]
+        );
+      }
     }
   } else {
     const key = `vm_interviews_${session.userId}`;
@@ -931,7 +940,8 @@ export async function chooseStreakReward(user, which) {
 export async function earnCoins(user, type, amount, label, once) {
   const c = getRewards(user);
 
-  if (once && c.history.some((h) => h.type === once)) {
+  // older builds paid every session under the plain type ('mcq', 'interview'): that also counts as the first one
+  if (once && c.history.some((h) => h.type === once || (once === `${type}_first` && h.type === type))) {
     return user;
   }
 
