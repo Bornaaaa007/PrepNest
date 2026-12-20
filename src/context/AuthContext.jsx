@@ -4,6 +4,9 @@ import { useI18n } from '../i18n';
 
 const Ctx = createContext(null);
 const IDLE_MS = 30 * 60 * 1000; // session timeout: 30 minutes without activity
+// An interview, viva or practice session is mostly speaking and listening, with no clicks for long stretches,
+// so the idle timer must not log the user out while one is running.
+const inActiveSession = () => /^\/(interview\/room|practice\/session)\//.test(window.location.pathname);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -41,7 +44,10 @@ export function AuthProvider({ children }) {
     if (!user) return undefined;
     const reset = () => {
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => { setTimedOut(true); signOut(); }, IDLE_MS);
+      timer.current = setTimeout(() => {
+        if (inActiveSession()) { reset(); return; } // still in a session: check again after another idle period
+        setTimedOut(true); signOut();
+      }, IDLE_MS);
     };
     const events = ['click', 'keydown', 'mousemove', 'touchstart'];
     events.forEach((e) => window.addEventListener(e, reset));
