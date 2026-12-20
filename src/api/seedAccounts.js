@@ -98,3 +98,29 @@ export async function ensureDemoAccounts(hash, identifier) {
   if (hit.analytics) await seedAnalyticsDemo(user); // 14 MCQ sessions, mock interviews / vivas, mistake notebook
   pushNotification(user.id, { key: 'seed_welcome', type: 'system', title: { en: 'Welcome back', bn: 'স্বাগতম' }, body: { en: 'Your demo history, coins and plan are loaded.', bn: 'আপনার ডেমো ইতিহাস, কয়েন ও প্ল্যান লোড হয়েছে।' } });
 }
+
+/**
+ * Fills the account that is logged in right now with showcase data (history, coins, quota, plan).
+ * Run it from the browser console (npm run dev):
+ *   const m = await import('/src/api/seedAccounts.js'); await m.seedCurrentUser(); location.reload();
+ * Works for a student or a job candidate; keeps the person's name, email and password.
+ */
+export async function seedCurrentUser() {
+  const id = localStorage.getItem('vm_auth');
+  const users = read('vm_users', []);
+  const me = users.find((u) => u.id === id);
+  if (!me) throw new Error('Log in first, then run this again.');
+  if (me.role !== 'personal') throw new Error('This helper fills student and candidate accounts only.');
+  const student = me.kind === 'student';
+  const base = SEEDS.find((s) => s.kind === (student ? 'student' : 'candidate') && s.analytics);
+  const now = Date.now();
+  const coins = JSON.parse(JSON.stringify(base.coins).replaceAll(base.id, me.id));
+  const user = {
+    ...me, prep: me.prep?.track ? me.prep : base.prep, ...base.patch, coins, createdAt: Math.min(me.createdAt || now, now - 30 * DAY),
+    orders: base.patch.orders.map((o) => ({ ...o, id: `ord_seed_${me.id}`, userId: me.id })),
+  };
+  write('vm_users', users.map((u) => (u.id === me.id ? user : u)));
+  await seedAnalyticsDemo(user); // 14 MCQ sessions, mock interviews / vivas, mistake notebook
+  pushNotification(me.id, { key: 'seed_welcome', type: 'system', title: { en: 'Welcome back', bn: 'স্বাগতম' }, body: { en: 'Your demo history, coins and plan are loaded.', bn: 'আপনার ডেমো ইতিহাস, কয়েন ও প্ল্যান লোড হয়েছে।' } });
+  return user.id;
+}
