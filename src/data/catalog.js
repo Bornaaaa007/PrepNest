@@ -3,20 +3,6 @@ export const majors = [
   { id: 'cse', en: 'CSE / Computer Science', bn: 'সিএসই / কম্পিউটার সায়েন্স' },
   { id: 'eee', en: 'EEE', bn: 'ইইই' },
 ];
-// Majors no longer offered (the catalog is CSE / tech only). Kept only so older profiles still show their label.
-const retiredMajors = [
-  { id: 'bba', en: 'BBA', bn: 'বিবিএ' },
-  { id: 'accounting', en: 'Accounting', bn: 'হিসাববিজ্ঞান' },
-  { id: 'finance', en: 'Finance', bn: 'ফিন্যান্স' },
-  { id: 'marketing', en: 'Marketing', bn: 'মার্কেটিং' },
-  { id: 'economics', en: 'Economics', bn: 'অর্থনীতি' },
-  { id: 'english', en: 'English', bn: 'ইংরেজি' },
-  { id: 'law', en: 'Law', bn: 'আইন' },
-  { id: 'pharmacy', en: 'Pharmacy', bn: 'ফার্মেসি' },
-  { id: 'civil', en: 'Civil Engineering', bn: 'সিভিল ইঞ্জিনিয়ারিং' },
-  { id: 'management', en: 'Management', bn: 'ব্যবস্থাপনা' },
-  { id: 'other', en: 'Other', bn: 'অন্যান্য' },
-];
 
 // track = which question pool the designation draws from. Only 'tech' is live (alignment slice 7); the rest are legacy.
 const allEmployers = [
@@ -78,7 +64,7 @@ export const legacyEmployers = allEmployers.filter((e) => e.track !== 'tech');
 export const findEmployer = (id) => employers.find((e) => e.id === id) || legacyEmployers.find((e) => e.id === id);
 export const findDesignation = (empId, desId) =>
   findEmployer(empId)?.designations.find((d) => d.id === desId);
-export const findMajor = (id) => majors.find((m) => m.id === id) || retiredMajors.find((m) => m.id === id);
+export const findMajor = (id) => majors.find((m) => m.id === id);
 
 // ---------- cross-field mapping (FR-4.1) ----------
 // designation id -> { majors it normally suits, basics domain used for the readiness check }.

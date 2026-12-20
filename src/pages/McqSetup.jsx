@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams, Navigate } from 'react-router-dom';
 import * as api from '../api';
-import { Badge, Button, Field } from '../components/ui';
+import { Badge, Button, Field, Modal } from '../components/ui';
 import { questions, topicsFor } from '../data/questions';
 import { offeredTypes } from '../data/questionTypes';
 import { available, orgAllowance } from '../api/quota';
@@ -33,7 +33,7 @@ export default function McqSetup() {
   const [difficulty, setDifficulty] = useState('auto');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [paywall] = useState(available(user, 'mcq') <= 0); // checked once on open: no sessions left sends them to Pricing
+  const [paywall] = useState(available(user, 'mcq') <= 0);
 
   const own = ownCount > 0 && source === 'org';
   const matching = own ? ownCount : api.mcqPool({ track, mode, subject, lang, difficulty, type }).length;
@@ -96,6 +96,11 @@ export default function McqSetup() {
       {err && <p role="alert" style={{ color: 'var(--red)', fontWeight: 600 }}>{msg(err)}</p>}
       <Button loading={busy} disabled={!matching} onClick={start}>{t('setup.start')}</Button>
 
+      {paywall && (
+        <Modal title={t('pay.h')} onClose={() => setPaywall(false)} actions={<><Button variant="secondary" onClick={() => nav('/practice/mistakes')}>{t('nav.mistakes')}</Button><Button to="/pricing">{t('nav.pricing')}</Button></>}>
+          <p>{t('pay.p')}</p>
+        </Modal>
+      )}
     </div>
   );
 }

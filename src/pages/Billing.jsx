@@ -72,6 +72,7 @@ export function Invoice() {
   useEffect(() => { p4.getOrder(id).then(setO); }, [id]);
   if (o === undefined) return <Loading />;
   if (!o || o.userId !== user.id) return <div className="page narrow"><EmptyState title={t('p4.bill.missing')} action={<Button to={user.role === 'org' ? '/org' : '/billing'}>{t('p4.bill.h')}</Button>} /></div>;
+  const { net, vat, total } = p4.invoiceParts(o.amount);
   const p = p4.planName(o);
   const billTo = user.role === 'org' ? user.orgInfo.name : user.name;
   return (
@@ -86,9 +87,11 @@ export function Invoice() {
         <div className="muted">{t('p2.order')}: {o.id} · {date(o.paidAt || o.at)} · {t(`p2.m.${o.method}`)}</div>
         <table className="table"><thead><tr><th>{t('p4.bill.item')}</th><th style={{ textAlign: 'right' }}>Tk</th></tr></thead>
           <tbody>
-            <tr><td>{o.planId === 'topup' ? `${t('p4.org.topup')} (${o.note})` : tr(p)}</td><td style={{ textAlign: 'right' }}>{o.amount.toFixed(2)}</td></tr>
-            <tr><td><b>{t('p4.bill.total')}</b></td><td style={{ textAlign: 'right' }}><b>{o.amount.toFixed(2)}</b></td></tr>
+            <tr><td>{o.planId === 'topup' ? `${t('p4.org.topup')} (${o.note})` : tr(p)}</td><td style={{ textAlign: 'right' }}>{net.toFixed(2)}</td></tr>
+            <tr><td>{t('p4.bill.vat', { n: 15 })}</td><td style={{ textAlign: 'right' }}>{vat.toFixed(2)}</td></tr>
+            <tr><td><b>{t('p4.bill.total')}</b></td><td style={{ textAlign: 'right' }}><b>{total.toFixed(2)}</b></td></tr>
           </tbody></table>
+        <p className="muted" style={{ fontSize: '.8rem' }}>{t('p4.bill.vat.note')}</p>
       </div>
     </div>
   );

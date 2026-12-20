@@ -65,18 +65,13 @@ ROLE_HINTS = {
 # Skills, Skill, Key Skills, Major Skills, Technical Skills,
 # Core Competencies, Programming Skills, Areas of Proficiency,
 # Skills & Proficiencies, etc.
-# The words before the key word must look like a heading: at most 4, each capitalised (or a joining word such
-# as "of", "and", "&"). So "Technical Skills" or "Programming & Tools Skills" is a heading, but a sentence like
-# "Helps students practice typing skills" is not, and does not cut the Projects section short.
-_HEAD_WORD = r"(?-i:[A-Z][\w+#/().-]*|&|/|and|of|in)"  # case sensitive even inside the re.I pattern
 SKILL_HEADING = re.compile(
-    rf"^(?:{_HEAD_WORD}\s+){{0,4}}"
+    r"^(?:(?:[\w&/+()-]+)\s+){0,7}"
     r"(?:skills?|proficiencies|competencies|expertise)"
     r"(?:\s*(?:&|and)\s*(?:skills?|proficiencies|competencies|tools|technologies))?"
     r"\s*:?$",
     re.I,
 )
-
 
 # Common CV headings. A section runs from its heading until the NEXT heading in this list,
 # so Education stops where Experience (or any other common heading) starts.

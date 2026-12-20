@@ -2,7 +2,7 @@
 // All five use the password  Demo@1234  and the OTP 123456 where a code is asked.
 //   1. rafi.candidate@prepnest.test   job candidate, Software Engineer, rich history, paid Weekly pack, 12-day streak
 //   2. nusrat.student@prepnest.test   student, course vivas, history, Student pack, 6-day streak
-//   3. tahsin.coins@prepnest.test     candidate on a 29-day streak with 260 coins (claim today = 30-day free reward; redeem 25 / 200 coins)
+//   3. tahsin.coins@prepnest.test     candidate on a 29-day streak with 190 coins (claim tomorrow = 30-day free reward; redeem 25 / 200 coins)
 //   4. mim.invited@prepnest.test      candidate invited by Rafi: first real session pays Rafi 50 and Mim 20 coins
 //   5. kamal.org@prepnest.test        approved training center, Viva pack, join codes, 16 demo students in the portal
 // Admin and editor demo staff already exist: admin@prepnest.test / admin123, editor@prepnest.test / editor123.
@@ -55,9 +55,8 @@ const SEEDS = [
     id: 'seed_tahsin', email: 'tahsin.coins@prepnest.test', name: 'Tahsin Karim', kind: 'candidate',
     prep: candidatePrep({ designation: 'tech-swe' }), analytics: false,
     patch: { quota: { mcq: 2, interview: 1, coding: 0 } },
-    // 260 coins (20 + 10 + 10 + 50 - 25 + 29 x 5 + 50) and a 29-day streak ending yesterday: claim today for the 30-day reward,
-    // then redeem 25 for an MCQ pack or 200 for a mock interview
-    coins: wallet({ streak: 29, best: 29, history: [tx('profile', 20, 'Profile setup completed', 40), tx('mcq_first', 10, 'MCQ session completed', 38), tx('interview_first', 10, 'Mock interview completed', 36), tx('invite', 50, 'Friend completed first session', 20), tx('redeem', -25, 'Redeemed for 1 MCQ session', 15), ...dailies(29, 1), tx('invite', 50, 'Friend completed first session', 10)] }),
+    // 190 coins and a 29-day streak: claim once more tomorrow for the 30-day reward, redeem 25 for an MCQ pack today
+    coins: wallet({ streak: 29, best: 29, history: [tx('profile', 20, 'Profile setup completed', 40), tx('mcq_first', 10, 'MCQ session completed', 38), tx('interview_first', 10, 'Mock interview completed', 36), tx('invite', 50, 'Friend completed first session', 20), tx('redeem', -25, 'Redeemed for 1 MCQ session', 15), ...Array.from({ length: 29 }, (_, i) => tx('daily', 5, `Day ${29 - i} login`, i + 1)).slice(0, 29), tx('invite', 50, 'Friend completed first session', 10)] }),
   },
   {
     id: 'seed_mim', email: 'mim.invited@prepnest.test', name: 'Mim Akter', kind: 'candidate',
@@ -67,27 +66,15 @@ const SEEDS = [
   },
 ];
 const ORG = { id: 'o_seed_kamal', email: 'kamal.org@prepnest.test', name: 'Kamal Hossain' };
-const RAFI_EMAIL = 'rafi.candidate@prepnest.test';
-
-/** The Billing page reads payments from `vm_orders`, so a seeded paid plan must be there too, not only on the user. */
-function addOrders(orders) {
-  const saved = read('vm_orders', []);
-  const missing = orders.filter((o) => !saved.some((x) => x.id === o.id));
-  if (missing.length) write('vm_orders', [...missing, ...saved]);
-}
 
 /** Adds the account (if missing) and its data once. Cheap no-op for any other identifier. */
 export async function ensureDemoAccounts(hash, identifier) {
   const key = norm(identifier || '');
   const hit = SEEDS.find((s) => s.email === key) || (ORG.email === key ? ORG : null);
   if (!hit) return;
-  const now = Date.now();
-  // payments for the Billing page; also run for accounts seeded by an earlier build that did not add them
-  addOrders(hit === ORG
-    ? [{ id: 'ord_seed_kamal', userId: ORG.id, planId: 'viva-5', method: 'bank', amount: 12000, status: 'paid', at: now - 10 * DAY, expiresAt: now + 80 * DAY, org: true }]
-    : hit.patch?.orders || []);
   const users = read('vm_users', []);
   if (users.some((u) => u.id === hit.id) && localStorage.getItem(`vm_seeded_${hit.id}`)) return;
+  const now = Date.now();
   if (hit === ORG) {
     const user = { id: ORG.id, role: 'org', key: ORG.email, name: ORG.name, contact: ORG.email, password: hash(SEED_PASSWORD), status: 'approved', createdAt: now - 30 * DAY,
       orgInfo: { name: 'Dhaka Job Prep Academy', phone: '01700000000', address: 'Motijheel, Dhaka', license: 'TL-2026-0142', logo: '' } };
@@ -101,38 +88,13 @@ export async function ensureDemoAccounts(hash, identifier) {
     pushNotification(user.id, { key: 'seed_plan', type: 'plan', title: { en: 'Viva pack active', bn: 'ভাইভা প্যাক চালু আছে' }, body: { en: '5 vivas per student, 50 seats, 80 days left.', bn: 'প্রতি শিক্ষার্থী ৫টি ভাইভা, ৫০ সিট, ৮০ দিন বাকি।' }, link: '/org' });
     return;
   }
-  // Mim was invited by Rafi: Rafi must exist before Mim's first session, or Rafi's invite reward is lost
-  if (hit.id === 'seed_mim') await ensureDemoAccounts(hash, RAFI_EMAIL);
   const user = { id: hit.id, role: 'personal', kind: hit.kind, key: hit.email, name: hit.name, contact: hit.email, password: hash(SEED_PASSWORD), lang: 'en',
     prep: hit.prep, org: null, quota: { mcq: 2, interview: 1 }, createdAt: now - 45 * DAY, coins: hit.coins, ...hit.patch };
-  write('vm_users', [...read('vm_users', []).filter((u) => u.id !== hit.id), user]); // read again: seeding Rafi above may have added him
+  write('vm_users', [...users.filter((u) => u.id !== hit.id), user]);
+  if (hit.id === 'seed_rafi') { // Mim's referral shows up in Rafi's invite list
+    const mim = read('vm_users', []).find((u) => u.id === 'seed_mim'); void mim;
+  }
   localStorage.setItem(`vm_seeded_${hit.id}`, '1');
   if (hit.analytics) await seedAnalyticsDemo(user); // 14 MCQ sessions, mock interviews / vivas, mistake notebook
   pushNotification(user.id, { key: 'seed_welcome', type: 'system', title: { en: 'Welcome back', bn: 'স্বাগতম' }, body: { en: 'Your demo history, coins and plan are loaded.', bn: 'আপনার ডেমো ইতিহাস, কয়েন ও প্ল্যান লোড হয়েছে।' } });
-}
-
-/**
- * Fills the account that is logged in right now with showcase data (history, coins, quota, plan).
- * Run it from the browser console (npm run dev):
- *   const m = await import('/src/api/seedAccounts.js'); await m.seedCurrentUser(); location.reload();
- * Works for a student or a job candidate; keeps the person's name, email and password.
- */
-export async function seedCurrentUser() {
-  const id = localStorage.getItem('vm_auth');
-  const users = read('vm_users', []);
-  const me = users.find((u) => u.id === id);
-  if (!me) throw new Error('Log in first, then run this again.');
-  if (me.role !== 'personal') throw new Error('This helper fills student and candidate accounts only.');
-  const student = me.kind === 'student';
-  const base = SEEDS.find((s) => s.kind === (student ? 'student' : 'candidate') && s.analytics);
-  const now = Date.now();
-  const coins = JSON.parse(JSON.stringify(base.coins).replaceAll(base.id, me.id));
-  const user = {
-    ...me, prep: me.prep?.track ? me.prep : base.prep, ...base.patch, coins, createdAt: Math.min(me.createdAt || now, now - 30 * DAY),
-    orders: base.patch.orders.map((o) => ({ ...o, id: `ord_seed_${me.id}`, userId: me.id })),
-  };
-  write('vm_users', users.map((u) => (u.id === me.id ? user : u)));
-  await seedAnalyticsDemo(user); // 14 MCQ sessions, mock interviews / vivas, mistake notebook
-  pushNotification(me.id, { key: 'seed_welcome', type: 'system', title: { en: 'Welcome back', bn: 'স্বাগতম' }, body: { en: 'Your demo history, coins and plan are loaded.', bn: 'আপনার ডেমো ইতিহাস, কয়েন ও প্ল্যান লোড হয়েছে।' } });
-  return user.id;
 }

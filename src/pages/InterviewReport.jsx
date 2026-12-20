@@ -321,9 +321,6 @@ export default function InterviewReport() {
         </>
       )}
 
-      {/* course viva without a backend session (seeded demo data): the same weakest-first topic list */}
-      {local && r.viva && <VivaPanel viva={r.viva} t={t} />}
-
       {/* ---------- answer by answer: local (no backend session) ---------- */}
       {local && (
         <>

@@ -4,7 +4,7 @@ import { questions, bank, retiredQuestions } from '../data/questions';
 import { majors, employers } from '../data/catalog';
 import { common, technical } from '../data/interviewBank';
 import { skillList, skillBank, targetRoles, roleBank, BASE_SKILLS, BASE_ROLES } from '../data/profile';
-import { PLANS, PRICE_VERSION } from './part2';
+import { PLANS } from './part2';
 import { COIN_RULES } from './part3';
 import { ORG_PLANS, TOPUP, ANALYTICS_MIN } from './part4';
 import { setQuotas, FREE_MCQ, FREE_INTERVIEW, UNLOCK_MCQ, UNLOCK_INTERVIEW } from './index';
@@ -49,12 +49,10 @@ export function applyLive() {
   swap(majors, catalog?.majors || base.majors);
   swap(employers, (catalog?.employers || base.employers).filter((e) => e.track === 'tech')); // BCS / bank employers are retired (still resolvable through findEmployer)
 
-  // saved prices / coin rules count only if they were saved for the current price list; an older build's copy is ignored
-  const fresh = config?.priceVersion === PRICE_VERSION;
-  swap(PLANS, fresh && config.plans ? config.plans : base.PLANS);
-  swap(ORG_PLANS, fresh && config.orgPlans ? config.orgPlans : base.ORG_PLANS);
+  swap(PLANS, config?.plans?.some((p) => base.PLANS.some((x) => x.id === p.id)) ? config.plans : base.PLANS); // ignores saved plans from the old price list
+  swap(ORG_PLANS, config?.orgPlans?.some((p) => base.ORG_PLANS.some((x) => x.id === p.id)) ? config.orgPlans : base.ORG_PLANS); // ignores saved plans from the old price list
   Object.assign(TOPUP, base.TOPUP, config?.topup);
-  Object.assign(COIN_RULES, base.COIN_RULES, fresh ? config.coins : null);
+  Object.assign(COIN_RULES, base.COIN_RULES, config?.coins);
   const q = { ...base.quotas, ...config?.quotas };
   setQuotas(q);
   Object.assign(ANALYTICS_MIN, { mcq: q.unlockMcq, interview: q.unlockInterview });

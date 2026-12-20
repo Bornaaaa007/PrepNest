@@ -7,23 +7,10 @@ from fastapi.testclient import TestClient
 
 from app import config
 from app.main import app
-from app.routers import session as session_router
 from app.services import limits
 from app.services.store import store
 
 client = TestClient(app)
-
-
-@pytest.fixture(autouse=True)
-def _token_is_the_user_id(monkeypatch):
-    """Session start takes the user id from the login token. In these tests the token is simply the user id."""
-    monkeypatch.setattr(config, "SUPABASE_URL", "http://supabase.test")
-    monkeypatch.setattr(config, "SUPABASE_SERVICE_ROLE_KEY", "service-key")
-
-    async def fake_user_id(authorization=None):
-        return authorization.split(" ", 1)[1]
-
-    monkeypatch.setattr(session_router, "current_user_id", fake_user_id)
 BODY = {"role": "Developer", "level": "junior"}
 FREE_USER = str(uuid.uuid4())
 PAID_USER = str(uuid.uuid4())
@@ -54,7 +41,7 @@ def on(monkeypatch):
 
 def start(user, ip="1.1.1.1"):
     # Render appends the caller's address to X-Forwarded-For; anything the caller wrote sits to its left.
-    return client.post("/session/start", json={"user_id": user, **BODY}, headers={"X-Forwarded-For": ip, "Authorization": f"Bearer {user}"})
+    return client.post("/session/start", json={"user_id": user, **BODY}, headers={"X-Forwarded-For": ip})
 
 
 def test_off_means_no_limit():
