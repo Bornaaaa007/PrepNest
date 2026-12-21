@@ -274,7 +274,7 @@ A full walkthrough takes about 10 to 12 minutes. The app has five logins and thr
 | Course viva | `GET /viva/courses`, `POST /viva/plan` (the viva runs through the session endpoints) |
 | PrepQuest | `GET /prepquest/problems`, `GET` and `POST /prepquest/progress`, `GET /prepquest/recommend` |
 
-The exact shapes live in `backend/app/schemas.py`, `docs/openapi.json` and the interactive docs at `/docs`. See [`backend/README.md`](backend/README.md) and [`speech-service/README.md`](speech-service/README.md) for details.
+The exact shapes live in `backend/app/schemas.py`, `docs/openapi.json` and the interactive Swagger UI at [prepnest-api-vbne.onrender.com/docs](https://prepnest-api-vbne.onrender.com/docs) (the free plan sleeps, so the first load can take a minute). See [`backend/README.md`](backend/README.md) and [`speech-service/README.md`](speech-service/README.md) for details.
 
 ---
 
