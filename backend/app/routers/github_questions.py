@@ -1280,16 +1280,21 @@ def bearer_token(authorization):
 # ---------- Routes
 
 
-@router.get("/github/health")
+@router.get("/github/health", summary="GitHub question service health")
 async def github_health():
+    """Is the GitHub question service up, and is the database configured?"""
     return {"ok": True, "database": has_db()}
 
 
-@router.post("/github/sync")
+@router.post("/github/sync", summary="Sync the signed-in user's GitHub repos")
 async def github_sync(
     body: GithubSyncBody,
     authorization: str = Header(""),
 ):
+    """Read the user's public repositories and store a digest of each.
+
+    Needs `Authorization: Bearer <Supabase access token>`. Returns how many repos were saved.
+    """
     token = bearer_token(authorization)
     username = username_from(body.profile)
 
@@ -1305,11 +1310,15 @@ async def github_sync(
     return {"status": "ok", "repos": count}
 
 
-@router.post("/interview-questions")
+@router.post("/interview-questions", summary="Interview questions from the user's GitHub projects")
 async def interview_questions(
     body: InterviewBody,
     authorization: str = Header(""),
 ):
+    """Pick `count` questions about the user's own repositories for the given role.
+
+    Needs `Authorization: Bearer <Supabase access token>`. Questions come back in the question bank's shape.
+    """
     token = bearer_token(authorization)
 
     try:

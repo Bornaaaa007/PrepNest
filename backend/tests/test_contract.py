@@ -177,3 +177,14 @@ def test_session_start_rejects_empty_question_list_and_missing_audio():
     assert client.post("/session/start", json={**base, "questions": []}).status_code == 422
     s = client.post("/session/start", json={**base, "questions": _custom_questions(2)}).json()
     assert client.post(f"/session/{s['session_id']}/answer").status_code == 422  # no audio and not skipped
+
+def test_swagger_ui_documents_every_route():
+    assert client.get("/docs").status_code == 200
+    assert client.get("/redoc").status_code == 200
+    spec = client.get("/openapi.json").json()
+    assert len(spec["paths"]) >= 19
+    for path, methods in spec["paths"].items():
+        for method, op in methods.items():
+            assert op.get("tags"), f"{method} {path} has no tag"
+            assert op.get("description"), f"{method} {path} has no description"
+    assert {t["name"] for t in spec["tags"]} >= {"profile", "session", "prepquest", "viva"}

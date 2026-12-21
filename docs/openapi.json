@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "PrepNest API",
-    "description": "AI mock interview backend. Endpoints return fixed stub JSON until each piece goes live.",
+    "description": "\nPrepNest AI mock interview backend. Every endpoint is listed below, grouped by area.\nOpen a group, press **Try it out**, fill the fields and press **Execute**.\n\n**Signing in.** Endpoints marked with a lock (PrepQuest progress, GitHub questions) need\n`Authorization: Bearer <Supabase access token>`. Press **Authorize**, paste the token and try again.\nThe other endpoints work without signing in.\n\n**Errors.** Every error has one shape, `{\"detail\": \"...\", \"request_id\": \"...\"}`, and the same id is sent in the\n`X-Request-ID` header, so you can search for it in the Render logs.\n\n**Waking the server.** The free Render plan sleeps after 15 minutes idle. The first call can take up to a minute.\n",
     "version": "0.1.0"
   },
   "paths": {
@@ -12,7 +12,7 @@
           "profile"
         ],
         "summary": "Parse Cv",
-        "description": "Skills and project names from a CV. Years of experience is not calculated yet.",
+        "description": "Extract skills, experience, education, projects and education gaps from a CV.",
         "operationId": "parse_cv_profile_cv_post",
         "requestBody": {
           "content": {
@@ -54,7 +54,7 @@
           "profile"
         ],
         "summary": "Analyse Github",
-        "description": "Languages, repos and skills from a GitHub username. STUB: returns fixed data.\n\nThe real analysis already exists in src/backend/server.py; Member 2 moves it behind this route on Day 2.",
+        "description": "Analyse languages, repositories and skills from a public GitHub profile.",
         "operationId": "analyse_github_profile_github_post",
         "requestBody": {
           "content": {
@@ -73,6 +73,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GithubProfile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profile/merge": {
+      "post": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Merge Profiles",
+        "description": "Merge CV and GitHub data into one candidate profile.",
+        "operationId": "merge_profiles_profile_merge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergedProfile"
                 }
               }
             }
@@ -138,17 +180,35 @@
           "session"
         ],
         "summary": "Start Session",
-        "description": "Create a session, save it (database rows when configured) and return the first question.\n\nThe question list comes from the frontend (`questions`); without it the fixed stub questions are used.\naudio_url is null until the interviewer voice is built (Day 3): the frontend then uses the browser's\nspeechSynthesis, which is also the permanent fallback.",
+        "description": "Create a session, save it (database rows when configured) and return the first question.\n\nThe question list comes from the frontend (`questions`); without it the fixed stub questions are used.\naudio_url / next_audio_url: the interviewer voice (MP3 from the speech service, cached per question). null when\nthe speech service is not configured: then use the browser's speechSynthesis, which is also the fallback if the\naudio fails to load.\n\nRate limits and the per-user quota run first (services/limits.py): 429 with a readable `detail` and a\n`Retry-After` header when a limit is hit.",
         "operationId": "start_session_session_start_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SessionStartRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -352,13 +412,490 @@
         }
       }
     },
+    "/questions/followups": {
+      "post": {
+        "tags": [
+          "questions"
+        ],
+        "summary": "Followups",
+        "description": "An empty list means: the frontend keeps its usual question list. This never breaks an interview.",
+        "operationId": "followups_questions_followups_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowupRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/prepquest/problems": {
+      "get": {
+        "tags": [
+          "prepquest"
+        ],
+        "summary": "List Problems",
+        "description": "The practice list. All filters are optional; the page usually fetches everything once and filters itself.",
+        "operationId": "list_problems_prepquest_problems_get",
+        "parameters": [
+          {
+            "name": "difficulty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "easy",
+                    "medium",
+                    "hard"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Difficulty"
+            }
+          },
+          {
+            "name": "topic",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Topic"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Role"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/prepquest/progress": {
+      "get": {
+        "tags": [
+          "prepquest"
+        ],
+        "summary": "Get Progress",
+        "description": "The signed-in user's ticks and per-level counts.",
+        "operationId": "get_progress_prepquest_progress_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "prepquest"
+        ],
+        "summary": "Set Progress",
+        "description": "Tick (solved=true) or untick (solved=false) one problem. Both are idempotent. Returns the new progress.",
+        "operationId": "set_progress_prepquest_progress_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgressRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/prepquest/recommend": {
+      "get": {
+        "tags": [
+          "prepquest"
+        ],
+        "summary": "Recommend",
+        "description": "Up to 5 problems for the \"Practice next\" card, picked from the report's weak answers.",
+        "operationId": "recommend_prepquest_recommend_get",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "title": "Report Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/viva/courses": {
+      "get": {
+        "tags": [
+          "viva"
+        ],
+        "summary": "Courses",
+        "description": "The courses a student can be examined on, with their topics.",
+        "operationId": "courses_viva_courses_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VivaCourse"
+                  },
+                  "type": "array",
+                  "title": "Response Courses Viva Courses Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/viva/plan": {
+      "post": {
+        "tags": [
+          "viva"
+        ],
+        "summary": "Plan",
+        "description": "A whole-course viva: 6, 8 or 10 questions (10, 15, 20 minutes) spread over the course's topics, easy first.",
+        "operationId": "plan_viva_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VivaPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VivaPlan"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/github/health": {
+      "get": {
+        "tags": [
+          "GitHub interview questions"
+        ],
+        "summary": "GitHub question service health",
+        "description": "Is the GitHub question service up, and is the database configured?",
+        "operationId": "github_health_github_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/github/sync": {
+      "post": {
+        "tags": [
+          "GitHub interview questions"
+        ],
+        "summary": "Sync the signed-in user's GitHub repos",
+        "description": "Read the user's public repositories and store a digest of each.\n\nNeeds `Authorization: Bearer <Supabase access token>`. Returns how many repos were saved.",
+        "operationId": "github_sync_github_sync_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GithubSyncBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/interview-questions": {
+      "post": {
+        "tags": [
+          "GitHub interview questions"
+        ],
+        "summary": "Interview questions from the user's GitHub projects",
+        "description": "Pick `count` questions about the user's own repositories for the given role.\n\nNeeds `Authorization: Bearer <Supabase access token>`. Questions come back in the question bank's shape.",
+        "operationId": "interview_questions_interview_questions_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterviewBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
           "meta"
         ],
         "summary": "Health",
-        "description": "Cheap check used by Render and by the frontend's offline detection.",
+        "description": "Health check used by Render and frontend offline detection.",
         "operationId": "health_health_get",
         "responses": {
           "200": {
@@ -380,8 +917,25 @@
       "Answer": {
         "properties": {
           "question_id": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
             "title": "Question Id"
+          },
+          "keywords": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KeywordRow"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "transcript": {
             "type": "string",
@@ -511,7 +1065,7 @@
             "maximum": 5.0,
             "minimum": 0.0,
             "title": "Completeness",
-            "description": "Covers the key points and goes beyond the bare definition."
+            "description": "Covers key points and goes beyond the bare definition."
           },
           "structure": {
             "anyOf": [
@@ -525,14 +1079,14 @@
               }
             ],
             "title": "Structure",
-            "description": "STAR for behavioral questions. null = not applicable, left out of the average."
+            "description": "STAR for behavioral questions. null = not applicable."
           },
           "overall": {
             "type": "number",
             "maximum": 5.0,
             "minimum": 0.0,
             "title": "Overall",
-            "description": "Average of the criteria that apply, one decimal."
+            "description": "Average of applicable criteria, one decimal."
           },
           "feedback": {
             "type": "string",
@@ -549,6 +1103,20 @@
             ],
             "title": "Better Answer",
             "description": "A model answer shown on the results page."
+          },
+          "scored": {
+            "type": "boolean",
+            "title": "Scored",
+            "description": "false = the answer could not be evaluated; it is left out of the overall score.",
+            "default": true
+          },
+          "missed_points": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missed Points",
+            "description": "Core keyword points the answer did not mention (first spelling of each). Used by the course viva weak-topic report."
           }
         },
         "type": "object",
@@ -560,12 +1128,13 @@
           "feedback"
         ],
         "title": "AnswerScore",
-        "description": "Rubric from FR-6.15. Same four criteria the results page already shows. Each is 0 to 5."
+        "description": "Rubric from FR-6.15. Each criterion is scored from 0 to 5."
       },
       "Body_parse_cv_profile_cv_post": {
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "CV as PDF or DOCX, up to 5 MB."
@@ -583,6 +1152,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "format": "binary",
                 "contentMediaType": "application/octet-stream"
               },
               {
@@ -644,6 +1214,13 @@
             "type": "array",
             "title": "Projects"
           },
+          "experience": {
+            "items": {
+              "$ref": "#/components/schemas/ExperienceEntry"
+            },
+            "type": "array",
+            "title": "Experience"
+          },
           "education": {
             "anyOf": [
               {
@@ -654,6 +1231,13 @@
               }
             ],
             "title": "Education"
+          },
+          "gap_years": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Gap Years",
+            "description": "Largest gap between consecutive education periods, in years.",
+            "default": 0.0
           },
           "detected_role": {
             "anyOf": [
@@ -673,6 +1257,74 @@
           "projects"
         ],
         "title": "CvProfile"
+      },
+      "ExperienceEntry": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "org": {
+            "type": "string",
+            "title": "Org"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "org"
+        ],
+        "title": "ExperienceEntry"
+      },
+      "FollowupRequest": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "level": {
+            "type": "string",
+            "title": "Level",
+            "default": "fresher"
+          },
+          "bank_questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Bank Questions"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Skills"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectInfo"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Projects"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 2.0,
+            "title": "Count",
+            "default": 2
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "bank_questions"
+        ],
+        "title": "FollowupRequest"
       },
       "GithubProfile": {
         "properties": {
@@ -766,6 +1418,19 @@
         ],
         "title": "GithubRequest"
       },
+      "GithubSyncBody": {
+        "properties": {
+          "profile": {
+            "type": "string",
+            "title": "Profile"
+          }
+        },
+        "type": "object",
+        "required": [
+          "profile"
+        ],
+        "title": "GithubSyncBody"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -808,6 +1473,88 @@
         ],
         "title": "Health"
       },
+      "InterviewBody": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "default": ""
+          },
+          "level": {
+            "type": "string",
+            "title": "Level",
+            "default": "fresher"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "title": "InterviewBody"
+      },
+      "KeywordRow": {
+        "properties": {
+          "core_keywords": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Core Keywords",
+            "description": "Must-mention points, e.g. 'index~indexes | b tree~btree'."
+          },
+          "support_keywords": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Support Keywords",
+            "description": "Nice-to-have points. Same syntax.",
+            "default": ""
+          },
+          "negative_keywords": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Negative Keywords",
+            "description": "Wrong claims that lose points, split by |.",
+            "default": ""
+          },
+          "required_core": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Required Core",
+            "description": "How many core points a full answer needs.",
+            "default": 2
+          },
+          "support_cap": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Support Cap",
+            "default": 3
+          },
+          "neg_penalty_each": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Neg Penalty Each",
+            "default": 15
+          },
+          "neg_penalty_cap": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Neg Penalty Cap",
+            "default": 40
+          }
+        },
+        "type": "object",
+        "required": [
+          "core_keywords"
+        ],
+        "title": "KeywordRow",
+        "description": "Scoring keywords supplied with a question that is not in the built-in keyword file (organization question sets).\nSame syntax and meaning as the columns of interview_answer_keywords.csv: groups split by |, spellings inside a group by ~."
+      },
       "Language": {
         "type": "string",
         "enum": [
@@ -824,6 +1571,103 @@
           "senior"
         ],
         "title": "Level"
+      },
+      "MergeRequest": {
+        "properties": {
+          "cv": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CvProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "github": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GithubProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "MergeRequest",
+        "description": "POST /profile/merge. Send the CV profile, GitHub profile, or both."
+      },
+      "MergedProfile": {
+        "properties": {
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/Skill"
+            },
+            "type": "array",
+            "title": "Skills",
+            "description": "One entry per skill. \"sources\" lists where it was found."
+          },
+          "years_of_experience": {
+            "type": "number",
+            "title": "Years Of Experience"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            },
+            "type": "array",
+            "title": "Projects"
+          },
+          "experience": {
+            "items": {
+              "$ref": "#/components/schemas/ExperienceEntry"
+            },
+            "type": "array",
+            "title": "Experience"
+          },
+          "education": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Education"
+          },
+          "gap_years": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap Years"
+          },
+          "detected_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "skills",
+          "years_of_experience",
+          "projects"
+        ],
+        "title": "MergedProfile"
       },
       "Mode": {
         "type": "string",
@@ -908,6 +1752,27 @@
         "title": "PostureSummary",
         "description": "Sent by the frontend with each answer; also stored on the answer row."
       },
+      "ProgressRequest": {
+        "properties": {
+          "problem_id": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Problem Id"
+          },
+          "solved": {
+            "type": "boolean",
+            "title": "Solved",
+            "description": "true ticks, false unticks.",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "problem_id"
+        ],
+        "title": "ProgressRequest"
+      },
       "Project": {
         "properties": {
           "name": {
@@ -932,6 +1797,31 @@
           "name"
         ],
         "title": "Project"
+      },
+      "ProjectInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "tech": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tech"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ProjectInfo"
       },
       "Question": {
         "properties": {
@@ -981,6 +1871,17 @@
               }
             ],
             "title": "Model Answer"
+          },
+          "keywords": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KeywordRow"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional scoring keywords (organization question sets). Used when the question is not in the built-in keyword file."
           }
         },
         "type": "object",
@@ -1144,6 +2045,17 @@
             "title": "Stub",
             "description": "true while the data is fixed demo JSON.",
             "default": false
+          },
+          "viva": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VivaSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Course viva sessions only: the weak-topic report."
           }
         },
         "type": "object",
@@ -1316,7 +2228,7 @@
           "delivery_score"
         ],
         "title": "ReportDelivery",
-        "description": "Whole-interview speech and posture numbers. Field names follow the existing results page."
+        "description": "Whole-interview speech and posture numbers."
       },
       "Role": {
         "type": "string",
@@ -1398,6 +2310,18 @@
             "title": "Minutes",
             "description": "Chosen interview length (10, 15 or 20). Logged and stored."
           },
+          "course": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course",
+            "description": "Course viva: the course id from GET /viva/courses. Set = this session is a viva (no follow-ups, weak-topic report)."
+          },
           "questions": {
             "anyOf": [
               {
@@ -1447,7 +2371,7 @@
               }
             ],
             "title": "Audio Url",
-            "description": "Interviewer voice for this question. null means: use browser speechSynthesis."
+            "description": "Interviewer voice for this question. null means use browser speechSynthesis."
           }
         },
         "type": "object",
@@ -1621,7 +2545,252 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VivaCourse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Topics"
+          },
+          "question_count": {
+            "type": "integer",
+            "title": "Question Count"
+          },
+          "has_code_questions": {
+            "type": "boolean",
+            "title": "Has Code Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "topics",
+          "question_count",
+          "has_code_questions"
+        ],
+        "title": "VivaCourse"
+      },
+      "VivaPlan": {
+        "properties": {
+          "course": {
+            "type": "string",
+            "title": "Course"
+          },
+          "course_name": {
+            "type": "string",
+            "title": "Course Name"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course",
+          "course_name",
+          "questions"
+        ],
+        "title": "VivaPlan"
+      },
+      "VivaPlanRequest": {
+        "properties": {
+          "course": {
+            "type": "string",
+            "title": "Course"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes",
+            "description": "10, 15 or 20 gives 6, 8 or 10 questions (default 8)."
+          },
+          "exclude_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Exclude Ids",
+            "description": "Question ids to avoid (from recent vivas)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "course"
+        ],
+        "title": "VivaPlanRequest"
+      },
+      "VivaSummary": {
+        "properties": {
+          "course": {
+            "type": "string",
+            "title": "Course"
+          },
+          "course_name": {
+            "type": "string",
+            "title": "Course Name"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/VivaTopicResult"
+            },
+            "type": "array",
+            "title": "Topics",
+            "description": "Weakest first."
+          },
+          "not_covered": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Covered",
+            "description": "Course topics with no question this time."
+          },
+          "strongest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strongest"
+          },
+          "weakest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weakest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course",
+          "course_name",
+          "topics"
+        ],
+        "title": "VivaSummary"
+      },
+      "VivaTopicResult": {
+        "properties": {
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "asked": {
+            "type": "integer",
+            "title": "Asked"
+          },
+          "answered": {
+            "type": "integer",
+            "title": "Answered",
+            "description": "Asked questions that were not skipped."
+          },
+          "score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "\"weak\" (< 40), \"revise\" (40 to 69) or \"strong\" (70 and above)."
+          },
+          "missed_points": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missed Points",
+            "description": "Most frequent first, at most 6."
+          },
+          "question_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Question Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "topic",
+          "asked",
+          "answered",
+          "score",
+          "status"
+        ],
+        "title": "VivaTopicResult"
       }
     }
-  }
+  },
+  "tags": [
+    {
+      "name": "meta",
+      "description": "Health check."
+    },
+    {
+      "name": "profile",
+      "description": "Read a CV or a GitHub account and merge them into one candidate profile."
+    },
+    {
+      "name": "questions",
+      "description": "Rank interview questions for a profile and suggest follow-ups."
+    },
+    {
+      "name": "session",
+      "description": "One mock interview: start it, submit each answer (audio), finish and get the report."
+    },
+    {
+      "name": "reports",
+      "description": "Fetch a finished report for the dashboard."
+    },
+    {
+      "name": "score",
+      "description": "Keyword-based 0-100 answer scoring."
+    },
+    {
+      "name": "prepquest",
+      "description": "PrepQuest practice list, per-user progress and recommendations."
+    },
+    {
+      "name": "viva",
+      "description": "Course viva: pick a course and get a question plan."
+    },
+    {
+      "name": "GitHub interview questions",
+      "description": "Interview questions generated from the user's own GitHub projects."
+    }
+  ]
 }

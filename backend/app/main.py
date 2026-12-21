@@ -44,11 +44,41 @@ async def lifespan(_app: FastAPI):
         await store.db.aclose()
 
 
+API_DESCRIPTION = """
+PrepNest AI mock interview backend. Every endpoint is listed below, grouped by area.
+Open a group, press **Try it out**, fill the fields and press **Execute**.
+
+**Signing in.** Endpoints marked with a lock (PrepQuest progress, GitHub questions) need
+`Authorization: Bearer <Supabase access token>`. Press **Authorize**, paste the token and try again.
+The other endpoints work without signing in.
+
+**Errors.** Every error has one shape, `{"detail": "...", "request_id": "..."}`, and the same id is sent in the
+`X-Request-ID` header, so you can search for it in the Render logs.
+
+**Waking the server.** The free Render plan sleeps after 15 minutes idle. The first call can take up to a minute.
+"""
+
+TAGS = [
+    {"name": "meta", "description": "Health check."},
+    {"name": "profile", "description": "Read a CV or a GitHub account and merge them into one candidate profile."},
+    {"name": "questions", "description": "Rank interview questions for a profile and suggest follow-ups."},
+    {"name": "session", "description": "One mock interview: start it, submit each answer (audio), finish and get the report."},
+    {"name": "reports", "description": "Fetch a finished report for the dashboard."},
+    {"name": "score", "description": "Keyword-based 0-100 answer scoring."},
+    {"name": "prepquest", "description": "PrepQuest practice list, per-user progress and recommendations."},
+    {"name": "viva", "description": "Course viva: pick a course and get a question plan."},
+    {"name": "GitHub interview questions", "description": "Interview questions generated from the user's own GitHub projects."},
+]
+
 app = FastAPI(
     lifespan=lifespan,
     title="PrepNest API",
-    description="PrepNest AI mock interview backend.",
+    description=API_DESCRIPTION,
     version=config.VERSION,
+    openapi_tags=TAGS,
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
 )
 
 logging_setup.install(app)
