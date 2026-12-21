@@ -1,15 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import * as api from '../api';
 import { useI18n } from '../i18n';
 
 const Ctx = createContext(null);
-const IDLE_MS = 30 * 60 * 1000; // session timeout: 30 minutes without activity
+// No idle timeout: users stay signed in until they log out (Supabase refreshes the access token automatically).
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
-  const timer = useRef();
   const { setViva } = useI18n();
   useEffect(() => { setViva(user?.role === 'personal' && user?.kind === 'student'); }, [user, setViva]); // students see "viva" instead of "interview"
 
@@ -35,19 +34,6 @@ export function AuthProvider({ children }) {
     setUser(u);
     return u;
   }, [user]);
-
-  // idle timeout
-  useEffect(() => {
-    if (!user) return undefined;
-    const reset = () => {
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => { setTimedOut(true); signOut(); }, IDLE_MS);
-    };
-    const events = ['click', 'keydown', 'mousemove', 'touchstart'];
-    events.forEach((e) => window.addEventListener(e, reset));
-    reset();
-    return () => { clearTimeout(timer.current); events.forEach((e) => window.removeEventListener(e, reset)); };
-  }, [user, signOut]);
 
   return (
     <Ctx.Provider value={{ user, ready, signIn, signOut, setUser, update, timedOut, clearTimedOut: () => setTimedOut(false) }}>
