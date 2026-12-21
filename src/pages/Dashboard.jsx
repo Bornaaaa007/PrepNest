@@ -95,7 +95,7 @@ export default function Dashboard() {
                   <td>{t(`mode.${r.mode}`)}{r.retry ? ` (${t('mode.retry')})` : ''}</td>
                   <td>{r.score}/{r.total}</td>
                   <td>{Math.round((r.correct / r.total) * 100)}%</td>
-                  <td>{r.demo ? '-' : <Link to={`/practice/result/${r.id}`}>{t('res.view')}</Link>}</td>
+                  <td>{r.demo && r.type !== 'mcq' ? '-' : <Link to={`/practice/result/${r.id}`}>{t('res.view')}</Link>}</td>
                 </tr>
               ))}
             </tbody>

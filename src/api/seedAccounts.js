@@ -13,6 +13,8 @@ const read = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f; 
 const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 const DAY = 864e5;
 export const SEED_PASSWORD = 'Demo@1234';
+// Bump when the seeded data changes: browsers that were seeded by an older version are seeded again on the next login.
+const SEED_VERSION = '2';
 const norm = (s) => s.trim().toLowerCase().replace(/\s+/g, '');
 
 const tx = (type, amount, label, daysAgo) => ({ id: `tx_seed_${type}_${daysAgo}_${amount}`, type, amount, label, at: Date.now() - daysAgo * DAY, day: dayKey(-daysAgo) });
@@ -66,15 +68,27 @@ const SEEDS = [
   },
 ];
 const ORG = { id: 'o_seed_kamal', email: 'kamal.org@prepnest.test', name: 'Kamal Hossain' };
+const RAFI_EMAIL = 'rafi.candidate@prepnest.test';
+
+/** The Billing page reads payments from `vm_orders`, so a seeded paid plan must be there too, not only on the user. */
+function addOrders(orders) {
+  const saved = read('vm_orders', []);
+  const missing = orders.filter((o) => !saved.some((x) => x.id === o.id));
+  if (missing.length) write('vm_orders', [...missing, ...saved]);
+}
 
 /** Adds the account (if missing) and its data once. Cheap no-op for any other identifier. */
 export async function ensureDemoAccounts(hash, identifier) {
   const key = norm(identifier || '');
   const hit = SEEDS.find((s) => s.email === key) || (ORG.email === key ? ORG : null);
   if (!hit) return;
-  const users = read('vm_users', []);
-  if (users.some((u) => u.id === hit.id) && localStorage.getItem(`vm_seeded_${hit.id}`)) return;
   const now = Date.now();
+  // payments for the Billing page; also run for accounts seeded by an earlier build that did not add them
+  addOrders(hit === ORG
+    ? [{ id: 'ord_seed_kamal', userId: ORG.id, planId: 'viva-5', method: 'bank', amount: 12000, status: 'paid', at: now - 10 * DAY, expiresAt: now + 80 * DAY, org: true }]
+    : hit.patch?.orders || []);
+  const users = read('vm_users', []);
+  if (users.some((u) => u.id === hit.id) && localStorage.getItem(`vm_seeded_${hit.id}`) === SEED_VERSION) return;
   if (hit === ORG) {
     const user = { id: ORG.id, role: 'org', key: ORG.email, name: ORG.name, contact: ORG.email, password: hash(SEED_PASSWORD), status: 'approved', createdAt: now - 30 * DAY,
       orgInfo: { name: 'Dhaka Job Prep Academy', phone: '01700000000', address: 'Motijheel, Dhaka', license: 'TL-2026-0142', logo: '' } };
@@ -83,18 +97,17 @@ export async function ensureDemoAccounts(hash, identifier) {
     const codes = read('vm_codes', []).filter((c) => c.orgId !== ORG.id);
     write('vm_codes', [{ code: 'DJPA2026', orgId: ORG.id, orgName: 'Dhaka Job Prep Academy', limit: 50, expiresAt: now + 80 * DAY, active: true, createdAt: now - 10 * DAY },
       { code: 'DJPAEVE1', orgId: ORG.id, orgName: 'Dhaka Job Prep Academy', limit: 25, expiresAt: now + 80 * DAY, active: true, createdAt: now - 5 * DAY }, ...codes]);
-    localStorage.setItem(`vm_seeded_${ORG.id}`, '1');
+    localStorage.setItem(`vm_seeded_${ORG.id}`, SEED_VERSION);
     await seedOrgDemo(user);
     pushNotification(user.id, { key: 'seed_plan', type: 'plan', title: { en: 'Viva pack active', bn: 'ভাইভা প্যাক চালু আছে' }, body: { en: '5 vivas per student, 50 seats, 80 days left.', bn: 'প্রতি শিক্ষার্থী ৫টি ভাইভা, ৫০ সিট, ৮০ দিন বাকি।' }, link: '/org' });
     return;
   }
+  // Mim was invited by Rafi: Rafi must exist before Mim's first session, or Rafi's invite reward is lost
+  if (hit.id === 'seed_mim') await ensureDemoAccounts(hash, RAFI_EMAIL);
   const user = { id: hit.id, role: 'personal', kind: hit.kind, key: hit.email, name: hit.name, contact: hit.email, password: hash(SEED_PASSWORD), lang: 'en',
     prep: hit.prep, org: null, quota: { mcq: 2, interview: 1 }, createdAt: now - 45 * DAY, coins: hit.coins, ...hit.patch };
-  write('vm_users', [...users.filter((u) => u.id !== hit.id), user]);
-  if (hit.id === 'seed_rafi') { // Mim's referral shows up in Rafi's invite list
-    const mim = read('vm_users', []).find((u) => u.id === 'seed_mim'); void mim;
-  }
-  localStorage.setItem(`vm_seeded_${hit.id}`, '1');
+  write('vm_users', [...read('vm_users', []).filter((u) => u.id !== hit.id), user]); // read again: seeding Rafi above may have added him
+  localStorage.setItem(`vm_seeded_${hit.id}`, SEED_VERSION);
   if (hit.analytics) await seedAnalyticsDemo(user); // 14 MCQ sessions, mock interviews / vivas, mistake notebook
   pushNotification(user.id, { key: 'seed_welcome', type: 'system', title: { en: 'Welcome back', bn: 'স্বাগতম' }, body: { en: 'Your demo history, coins and plan are loaded.', bn: 'আপনার ডেমো ইতিহাস, কয়েন ও প্ল্যান লোড হয়েছে।' } });
 }

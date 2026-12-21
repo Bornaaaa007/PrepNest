@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams, Navigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import * as api from '../api';
 import { Badge, Button, Field, Modal } from '../components/ui';
 import { questions, topicsFor } from '../data/questions';
@@ -33,13 +33,11 @@ export default function McqSetup() {
   const [difficulty, setDifficulty] = useState('auto');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [paywall] = useState(available(user, 'mcq') <= 0);
+  const [paywall, setPaywall] = useState(available(user, 'mcq') <= 0);
 
   const own = ownCount > 0 && source === 'org';
   const matching = own ? ownCount : api.mcqPool({ track, mode, subject, lang, difficulty, type }).length;
   const adjusted = adjustedBy({ readiness: user.prep.readiness?.level, level: user.prep.level });
-
-  if (paywall) return <Navigate to="/pricing" replace />;
 
   const start = async () => {
     setBusy(true); setErr('');

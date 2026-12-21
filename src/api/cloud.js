@@ -160,3 +160,40 @@ export async function cameraTrend(userId) {
   if (error) throw error;
   return data;
 }
+
+// ---------- MCQ practice results and the Mistake Notebook (feed the analytics page) ----------
+export async function saveMcqResults(results) {
+  if (!results.length) return;
+  const rows = results.map((r) => ({ user_id: r.userId, id: r.id, finished_at: new Date(r.finishedAt || Date.now()).toISOString(), result: r }));
+  const { error } = await supabase.from('mcq_results').upsert(rows);
+  if (error) throw error;
+}
+
+export async function listMcqResults(userId) {
+  const { data, error } = await supabase.from('mcq_results')
+    .select('result').eq('user_id', userId).order('finished_at', { ascending: false }).limit(500);
+  if (error) throw error;
+  return data.map((r) => r.result);
+}
+
+export async function listMistakes(userId) {
+  const { data, error } = await supabase.from('mcq_mistakes').select('qid').eq('user_id', userId);
+  if (error) throw error;
+  return data.map((r) => r.qid);
+}
+
+/** Make the saved notebook equal to `ids`. */
+export async function setMistakes(userId, ids) {
+  const have = await listMistakes(userId);
+  const want = new Set(ids);
+  const gone = have.filter((q) => !want.has(q));
+  if (gone.length) {
+    const { error } = await supabase.from('mcq_mistakes').delete().eq('user_id', userId).in('qid', gone);
+    if (error) throw error;
+  }
+  const add = ids.filter((q) => !have.includes(q));
+  if (add.length) {
+    const { error } = await supabase.from('mcq_mistakes').upsert(add.map((qid) => ({ user_id: userId, qid })));
+    if (error) throw error;
+  }
+}
