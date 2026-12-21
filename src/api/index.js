@@ -284,13 +284,49 @@ export async function submitSession(session) {
   });
   write(mKey, notebook);
   write(`vm_session_${session.id}`, { ...session, status: 'done' });
+  if (isCloudId(session.userId)) { localStorage.setItem(`vm_mcq_dirty_${session.userId}`, '1'); await mcqSync(session.userId, true); }
   return result;
 }
-export async function listResults(userId) { return read(`vm_results_${userId}`, []); }
-export async function getResult(userId, id) { return read(`vm_results_${userId}`, []).find((r) => r.id === id) || null; }
-export async function getMistakes(userId) { return read(`vm_mistakes_${userId}`, []).map(getQuestion).filter(Boolean); }
+
+// Real (Supabase) accounts keep their MCQ results and Mistake Notebook in the database (tables mcq_results, mcq_mistakes),
+// so analytics survives a new device or cleared browser data. localStorage stays as a cache and as the offline queue:
+// `vm_mcq_dirty_<id>` means "local changes not saved yet", `vm_mcq_synced_<id>` means the first merge already happened.
+let lastMcqSync = 0;
+async function mcqSync(userId, force = false) {
+  if (!isCloudId(userId)) return;
+  if (!force && Date.now() - lastMcqSync < 15000) return;
+  const rKey = `vm_results_${userId}`; const mKey = `vm_mistakes_${userId}`;
+  const sKey = `vm_mcq_synced_${userId}`; const dKey = `vm_mcq_dirty_${userId}`;
+  try {
+    const byTime = (a, b) => (b.finishedAt || 0) - (a.finishedAt || 0);
+    if (!localStorage.getItem(sKey) || localStorage.getItem(dKey)) {
+      // first run on this browser, or unsaved changes: merge what the database has with what this browser has, then save the result
+      const [cloudResults, cloudMistakes] = await Promise.all([cloud.listMcqResults(userId), cloud.listMistakes(userId)]);
+      const local = read(rKey, []); const have = new Set(local.map((r) => r.id));
+      const merged = [...local, ...cloudResults.filter((r) => !have.has(r.id))].sort(byTime);
+      const first = !localStorage.getItem(sKey);
+      const mistakes = first ? [...new Set([...read(mKey, []), ...cloudMistakes])] : read(mKey, []);
+      write(rKey, merged); write(mKey, mistakes);
+      await cloud.saveMcqResults(merged.filter((r) => !r.demo));
+      await cloud.setMistakes(userId, mistakes);
+      localStorage.setItem(sKey, '1'); localStorage.removeItem(dKey);
+    } else {
+      // up to date: pick up anything done on another device
+      const [cloudResults, cloudMistakes] = await Promise.all([cloud.listMcqResults(userId), cloud.listMistakes(userId)]);
+      const local = read(rKey, []); const have = new Set(local.map((r) => r.id));
+      const extra = cloudResults.filter((r) => !have.has(r.id));
+      if (extra.length) write(rKey, [...local, ...extra].sort(byTime));
+      write(mKey, cloudMistakes);
+    }
+    lastMcqSync = Date.now();
+  } catch { /* offline or not set up yet: keep working from this browser and try again on the next call */ }
+}
+export async function listResults(userId) { await mcqSync(userId); return read(`vm_results_${userId}`, []); }
+export async function getResult(userId, id) { await mcqSync(userId); return read(`vm_results_${userId}`, []).find((r) => r.id === id) || null; }
+export async function getMistakes(userId) { await mcqSync(userId); return read(`vm_mistakes_${userId}`, []).map(getQuestion).filter(Boolean); }
 export async function removeMistake(userId, qid) {
   write(`vm_mistakes_${userId}`, read(`vm_mistakes_${userId}`, []).filter((x) => x !== qid));
+  if (isCloudId(userId)) { localStorage.setItem(`vm_mcq_dirty_${userId}`, '1'); await mcqSync(userId, true); }
 }
 export async function reportQuestion(userId, qid, reason, note) {
   await delay(200);

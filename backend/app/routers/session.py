@@ -6,7 +6,7 @@ answer (transcript, metrics, score) in services/analysis.py. This file only vali
 import json
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile
 from pydantic import ValidationError
 
 from .. import config, stubs
@@ -21,6 +21,8 @@ from ..schemas import (
     SessionStartResponse,
 )
 from ..services import limits, sessions
+from ..services.auth import current_user_id
+from ..services.store import is_uuid, store
 from ..services.analysis import analyze_answer
 
 router = APIRouter(prefix="/session", tags=["session"])
@@ -35,7 +37,12 @@ def _stub_fallback_allowed() -> bool:
 
 
 @router.post("/start", response_model=SessionStartResponse)
-async def start_session(body: SessionStartRequest, request: Request, _: None = Depends(require_pass)):
+async def start_session(
+    body: SessionStartRequest,
+    request: Request,
+    _: None = Depends(require_pass),
+    authorization: Optional[str] = Header(None),
+):
     """Create a session, save it (database rows when configured) and return the first question.
 
     The question list comes from the frontend (`questions`); without it the fixed stub questions are used.
@@ -46,8 +53,25 @@ async def start_session(body: SessionStartRequest, request: Request, _: None = D
     Rate limits and the per-user quota run first (services/limits.py): 429 with a readable `detail` and a
     `Retry-After` header when a limit is hit.
     """
+    body.user_id = await _caller_id(body.user_id, authorization)
     await limits.check_start(request, body.user_id)
     return await sessions.start(body, stubs.STUB_QUESTIONS)
+
+
+async def _caller_id(claimed: str, authorization: Optional[str]) -> str:
+    """The user id to save the session and count the quota under.
+
+    A signed-in caller always gets the id from their login token, whatever `user_id` the body says. Without a token,
+    a real account id (a uuid, which is what gets saved to the database) is refused, so nobody can write sessions
+    into another person's history or use someone else's quota. Guest / demo ids (not uuids) are never saved and stay
+    as sent.
+    """
+    token = (authorization or "").split(" ", 1)[1].strip() if (authorization or "").lower().startswith("bearer ") else ""
+    if token and config.SUPABASE_URL and config.SUPABASE_SERVICE_ROLE_KEY:
+        return await current_user_id(authorization)
+    if store.db and is_uuid(claimed):
+        raise HTTPException(401, "Sign in again to start an interview.")
+    return claimed
 
 
 @router.post("/{session_id}/answer", response_model=AnswerResponse)
