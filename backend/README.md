@@ -15,7 +15,7 @@ cp .env.example .env
 uvicorn app.main:app --reload --port 8000
 ```
 
-Open http://localhost:8000/docs to try every endpoint. Run the tests with `pytest`.
+Open http://localhost:8000/docs to try every endpoint. The deployed Swagger UI is at https://prepnest-api-vbne.onrender.com/docs. Run the tests with `pytest`.
 
 ## Endpoints
 
